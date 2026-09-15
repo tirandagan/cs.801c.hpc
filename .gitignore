@@ -1,0 +1,14 @@
+# Build artifacts
+bin/
+build/
+*.o
+*.obj
+*.dSYM/
+
+# OS noise
+.DS_Store
+
+# Python
+__pycache__/
+.venv/
+*.pyc
