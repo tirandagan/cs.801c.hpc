@@ -6,11 +6,13 @@ This project evaluates how effectively CUDA can accelerate exact cosine-similari
 
 The broader application is semantic retrieval, such as Retrieval-Augmented Generation (RAG), where stored records and user queries are represented as numerical embedding vectors.
 
-A production vector database may contain millions of vectors. Rather than compare a query exactly against every stored vector, an approximate nearest-neighbor index such as **HNSW — Hierarchical Navigable Small World** is commonly used to identify a much smaller set of likely matches.
+A production vector database may contain millions of vectors. Rather than compare a query exactly against every stored vector, an approximate first-pass index — such as **HNSW (Hierarchical Navigable Small World)** or **IVF-PQ** — is used to identify a much smaller set of likely matches.
 
-This project begins **after** that lookup.
+At scale, that first pass typically runs on **compressed vectors**, because compressed vectors are cheaper to store and traverse. pgvector's binary-quantized HNSW index and Faiss/cuVS IVF-PQ are production examples. The compressed scores are good enough to *select* candidates but too coarse to *rank* them, so these systems finish with an **exact re-ranking stage**: recomputing full-precision similarity between the query and each candidate. pgvector documents this as a re-rank subquery over the original vectors; NVIDIA cuVS and Faiss call the same stage *refinement*.
 
-We will not implement HNSW. Instead, we will assume that an HNSW search has already returned a fixed candidate set that now needs exact similarity scoring.
+This project begins **after** the approximate lookup.
+
+We will not implement the index itself. Instead, we will assume the first pass has already returned a candidate set of **N vectors** that now needs exact similarity scoring, and we will sweep N from 100 to 100,000 to find where GPU execution becomes worthwhile.
 
 The project therefore isolates this computational stage:
 
@@ -18,24 +20,28 @@ The project therefore isolates this computational stage:
 Millions of Stored Vectors
           |
           v
-       HNSW Search
+Approximate First-Pass Search
+ (quantized HNSW / IVF-PQ)
           |
           v
-100 Candidate Vectors
+N Candidate Vectors
+  (100 ... 100,000)
           |
           v
 Exact Cosine-Similarity Scoring
           |
           v
-100 Similarity Scores
+N Similarity Scores
           |
           v
 Ranked Results
 ```
 
-The central question is:
+The central questions are:
 
-> **How much performance improvement comes from moving exact vector similarity scoring from serial CPU execution to GPU execution, and how much of that improvement specifically comes from CUDA parallelism?**
+> **1. How much performance improvement comes from moving exact vector similarity scoring from serial CPU execution to GPU execution, and how much of that improvement specifically comes from CUDA parallelism?**
+
+> **2. At what candidate count N does the fixed overhead of GPU execution — kernel launch and PCIe data transfer — stop dominating, making CUDA re-ranking faster than the CPU, and how does the speedup scale beyond that crossover point?**
 
 ---
 
@@ -44,11 +50,13 @@ The central question is:
 The benchmark input consists of:
 
 - **1 query vector**
-- **100 candidate vectors**
+- **N candidate vectors**, swept across **100, 1,000, 10,000, and 100,000**
 - **1,536 dimensions per vector**
 - **FP32 floating-point values**
 
 The 1,536-dimensional size matches the default output size of OpenAI's `text-embedding-3-small` embedding model.
+
+**N = 100 is the baseline case** and is used for every worked example in this document. All other sweep points scale the identical structure linearly; nothing about the algorithm or kernel design changes with N. The sweep itself is specified in Section 15.
 
 Conceptually:
 
@@ -93,13 +101,22 @@ Candidate 99 → similarity score
 
 The results can then be ranked from highest similarity to lowest similarity.
 
-The benchmark contains:
+At the baseline, the benchmark contains:
 
 \[
 100 \times 1,536 = 153,600
 \]
 
 query/candidate element pairs.
+
+Across the sweep:
+
+| N (candidates) | Element pairs | Candidate data (FP32) |
+|---:|---:|---:|
+| 100 | 153,600 | 600 KiB |
+| 1,000 | 1,536,000 | 5.86 MiB |
+| 10,000 | 15,360,000 | 58.6 MiB |
+| 100,000 | 153,600,000 | 586 MiB |
 
 ---
 
@@ -267,6 +284,8 @@ which exactly matches:
 \]
 
 query/candidate element pairs.
+
+The mapping generalizes directly across the sweep: N candidates always launch \(6N\) first-stage blocks — 600 at the baseline, 600,000 at \(N = 100{,}000\). The per-candidate structure (6 blocks × 256 threads, one dimension per thread) never changes; only the grid size scales.
 
 ---
 
@@ -714,6 +733,8 @@ The GPU scheduler decides how those blocks are distributed over the available St
 
 The 600 blocks do not necessarily execute simultaneously; they are scheduled according to available GPU resources.
 
+Note that at the baseline N = 100, a 600-block launch is far too small to occupy a modern GPU — this under-occupancy is one of the reasons the CPU is expected to win at small N. At the top of the sweep the same kernel launches 600,000 blocks, which is where the SMs finally saturate and the GPU's throughput advantage can appear (Section 15).
+
 ---
 
 ## 13. CUDA Memory Model
@@ -726,10 +747,10 @@ The CPU holds:
 
 ```text
 1 query vector
-100 candidate vectors
+N candidate vectors
 ```
 
-representing the input produced by the simulated HNSW stage.
+representing the input produced by the simulated approximate-index stage.
 
 The CPU transfers the required input data to the GPU before kernel execution.
 
@@ -759,7 +780,9 @@ which is:
 
 **600 KiB**
 
-of candidate-vector data.
+of candidate-vector data at the baseline.
+
+Across the sweep, the candidate buffer grows linearly: 5.86 MiB at N = 1,000, 58.6 MiB at N = 10,000, and 586 MiB at N = 100,000. Every sweep point fits comfortably in the memory of a modern discrete GPU, but the host-to-device transfer time grows linearly with N and is measured separately (Section 17).
 
 The query contains:
 
@@ -839,8 +862,9 @@ Shared memory is appropriate here because:
 The first kernel produces:
 
 ```text
-600 partial dot products
-600 partial candidate norms
+6N partial dot products
+6N partial candidate norms
+(600 of each at the baseline)
 ```
 
 These intermediate values must be visible to the second kernel, so they are written to global memory.
@@ -848,7 +872,7 @@ These intermediate values must be visible to the second kernel, so they are writ
 The second kernel reads them and produces:
 
 ```text
-100 final cosine similarity scores
+N final cosine similarity scores
 ```
 
 ---
@@ -898,7 +922,7 @@ Launch:
 That single CUDA thread loops through:
 
 ```text
-100 candidates
+N candidates
 ×
 1,536 dimensions
 ```
@@ -916,11 +940,12 @@ Its purpose is to isolate the effect of merely moving the work from CPU hardware
 The full CUDA implementation uses:
 
 ```text
-100 candidates
+N candidates
 ×
 6 blocks per candidate
 =
-600 CUDA blocks
+6N CUDA blocks
+(600 at the N = 100 baseline)
 ```
 
 with:
@@ -946,11 +971,88 @@ This implementation is intended to exploit the GPU's parallel architecture.
 
 ---
 
-## 15. Benchmark Hypothesis
+## 15. Candidate-Count Sweep and Crossover Analysis
+
+A single candidate count cannot answer the feasibility question, because GPU execution carries fixed costs that the CPU never pays:
+
+- kernel launch latency,
+- host-to-device transfer of the candidate vectors,
+- device-to-host transfer of the results.
+
+At the baseline \(N = 100\), the entire workload is roughly 150,000 multiply-add pairs — a few tens of microseconds on a single CPU core — so these fixed costs are expected to dominate and the CPU should win end-to-end. As \(N\) grows, compute grows linearly while launch overhead stays roughly constant, so at some candidate count the GPU overtakes the CPU.
+
+The sweep exists to find that point and to characterize the speedup beyond it.
+
+### 15.1 Sweep Design
+
+All three implementations are run at each sweep point:
+
+\[
+N \in \{100,\ 1{,}000,\ 10{,}000,\ 100{,}000\}
+\]
+
+The kernel structure is unchanged across the sweep — only the grid size scales:
+
+| N (candidates) | First-stage blocks (6 × N) | Threads in flight | Candidate data |
+|---:|---:|---:|---:|
+| 100 | 600 | 153,600 | 600 KiB |
+| 1,000 | 6,000 | 1,536,000 | 5.86 MiB |
+| 10,000 | 60,000 | 15,360,000 | 58.6 MiB |
+| 100,000 | 600,000 | 153,600,000 | 586 MiB |
+
+If GPU Serial (Test 2) becomes impractically slow at the largest sweep points, it may be capped at the largest N where it completes in reasonable time; any cap must be documented in the results.
+
+### 15.2 Two Crossover Definitions
+
+The benchmark reports two distinct crossover points:
+
+**Kernel-only crossover** — the smallest N at which GPU kernel time (kernel 1 + kernel 2, excluding all transfers) beats CPU serial time. This measures the raw compute advantage, and models a deployment where the candidate vectors are already resident in GPU memory.
+
+**End-to-end crossover** — the smallest N at which total GPU time (host-to-device transfer + kernels + device-to-host transfer) beats CPU serial time. This measures deployment feasibility when candidates arrive in host memory, as they would coming out of a CPU-side index such as pgvector.
+
+The gap between the two crossovers quantifies the PCIe transfer penalty — and explains why production GPU vector-search systems (Faiss GPU, NVIDIA cuVS) keep vectors resident in device memory rather than shipping them per query.
+
+### 15.3 Expected Shape of the Results
+
+```text
+time (log scale)
+  |
+  |  GPU end-to-end ----____
+  |                         ----____          ___---
+  |  GPU kernels ---____             ----__---
+  |                     ---___         __--X  <-- end-to-end crossover
+  |                           --__ __--
+  |                          ___--X-__  <-- kernel-only crossover
+  |                    ___---         --__
+  |  CPU serial ___----
+  |        __---
+  |
+  +--------------------------------------------------> N (log scale)
+       100        1,000        10,000       100,000
+```
+
+- CPU serial time grows linearly with N from the start.
+- GPU curves are nearly flat at small N (overhead-bound), then turn linear once the SMs saturate.
+- The kernel-only crossover should occur at a smaller N than the end-to-end crossover; the horizontal distance between them is the cost of crossing PCIe.
+
+### 15.4 Reported Outputs
+
+- execution time versus N for all three implementations (table and log-log plot),
+- speedup versus N relative to CPU serial, under both crossover definitions,
+- the two crossover candidate counts,
+- the fraction of GPU end-to-end time spent in transfers at each N.
+
+---
+
+## 16. Benchmark Hypothesis
 
 The project hypothesis is:
 
 > **Simply moving the cosine-similarity workload from the CPU to the GPU will not necessarily make it faster. The major performance advantage should appear when the algorithm is decomposed to exploit CUDA's large number of concurrent threads and blocks.**
+
+A second hypothesis addresses scale:
+
+> **At small candidate counts, fixed GPU overheads — kernel launch and PCIe transfer — will make the CPU faster end-to-end. GPU parallelism should win only beyond a measurable crossover candidate count, and the speedup should grow with N until memory bandwidth or transfer time becomes the limiting factor.**
 
 The experimental progression is:
 
@@ -975,16 +1077,16 @@ This allows the benchmark to distinguish between:
 
 ---
 
-## 16. Benchmark Measurements
+## 17. Benchmark Measurements
 
-All three implementations must use the same:
+At every sweep point \(N \in \{100,\ 1{,}000,\ 10{,}000,\ 100{,}000\}\), all three implementations must use the same:
 
 - query vector,
-- 100 candidate vectors,
+- N candidate vectors,
 - 1,536 dimensions,
 - floating-point representation.
 
-Measure:
+Measure at each N:
 
 - total execution time,
 - candidate comparisons per second,
@@ -993,17 +1095,26 @@ Measure:
 - speedup relative to CPU serial,
 - speedup relative to GPU serial.
 
-For GPU tests, also measure separately:
+For GPU tests, also measure separately at each N:
 
 - host-to-device transfer time,
 - kernel 1 execution time,
 - kernel 2 execution time,
 - device-to-host transfer time,
-- total end-to-end GPU time.
+- total end-to-end GPU time,
+- fraction of end-to-end time spent in transfers.
+
+From the sweep, derive:
+
+- the kernel-only crossover point (Section 15.2),
+- the end-to-end crossover point (Section 15.2),
+- speedup-versus-N curves for both definitions.
+
+Each timing should be the median of repeated runs (after a documented number of warm-up iterations), because single-run GPU timings at small N are dominated by launch jitter.
 
 ---
 
-## 17. Correctness Validation
+## 18. Correctness Validation
 
 All three implementations should produce numerically equivalent cosine-similarity scores.
 
@@ -1029,7 +1140,7 @@ The tolerance should be selected and documented before performance comparisons a
 
 ---
 
-## 18. Optional Optimization: Pre-Normalized Vectors
+## 19. Optional Optimization: Pre-Normalized Vectors
 
 A later optimization can test pre-normalized vectors.
 
@@ -1084,12 +1195,13 @@ This optimization can be benchmarked separately from the full cosine implementat
 
 ---
 
-## 19. Project Scope
+## 20. Project Scope
 
 ### In Scope
 
 - one 1,536-dimensional query vector,
-- 100 candidate vectors representing HNSW output,
+- candidate sets of 100 to 100,000 vectors representing the output of an approximate first-pass index,
+- candidate-count sweep and crossover analysis,
 - exact cosine-similarity scoring,
 - CPU serial implementation,
 - GPU serial implementation,
@@ -1115,22 +1227,22 @@ This optimization can be benchmarked separately from the full cosine implementat
 
 The initial project will not implement:
 
-- the HNSW algorithm itself,
+- the HNSW / IVF-PQ index algorithms themselves,
 - a vector database,
 - PostgreSQL or pgvector,
 - the embedding model,
 - a complete RAG application,
 - multi-GPU execution.
 
-These components define the broader application context, but the benchmark begins after HNSW has already produced the candidate set.
+These components define the broader application context, but the benchmark begins after the approximate first pass has already produced the candidate set.
 
 ---
 
-## 20. Core Project Question
+## 21. Core Project Question
 
 The project can be summarized as:
 
-> **Given one 1,536-dimensional query vector and 100 candidate vectors returned from an HNSW-style lookup, how effectively can CUDA accelerate exact cosine-similarity scoring when each candidate is divided across six 256-thread CUDA blocks?**
+> **Given one 1,536-dimensional query vector and N candidate vectors (100 to 100,000) returned from an approximate first-pass lookup, how effectively can CUDA accelerate exact cosine-similarity scoring — and at what candidate count does GPU overhead stop dominating, making CUDA re-ranking faster end-to-end than the CPU?**
 
 The benchmark is designed to demonstrate the difference between:
 
