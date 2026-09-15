@@ -53,8 +53,10 @@ Every timing number implies a measurement scope. Use the instrument that matches
 
 | Claim | Instrument |
 |---|---|
-| "Kernel execution took X ms" | `cudaEvent_t` pair around the launch |
-| "End-to-end (H2D + kernel + D2H) took X ms" | `std::chrono::steady_clock` with `cudaDeviceSynchronize()` before the stop timestamp |
+| "Kernel 1 execution took X ms" | `cudaEvent_t` pair around the first-stage launch |
+| "Kernel 2 execution took X ms" | `cudaEvent_t` pair around the second-stage launch |
+| "Kernel-only time took X ms" | `kernel1_ms + kernel2_ms` from those two event pairs |
+| "End-to-end (H2D + kernels + D2H) took X ms" | `std::chrono::steady_clock` with `cudaDeviceSynchronize()` before the stop timestamp |
 | "H2D transfer took X ms" | `cudaEvent_t` pair around the copy |
 | "CPU serial took X ms" | `std::chrono::steady_clock` around the loop, result consumed |
 
@@ -74,33 +76,38 @@ These are the canonical timing gates for this project. Every timing-related chan
 
 1. Warmup run(s) before timed repetitions.
 2. N >= 5 timed repetitions (default 10).
-3. CUDA events for kernel time.
-4. Separate H2D / kernel / D2H / end-to-end measurements for GPU implementations.
-5. Identical seeded input data across all three implementations.
-6. Consistent compile flags across all three implementations (`-O3`, same `-arch=sm_XX`, never `-G` in performance builds).
-7. Numerical parity first: all three implementations agree with the CPU reference within FP32 tolerance (1e-5 relative) before any performance number is interpreted.
+3. CUDA events for kernel time - one event pair per kernel.
+4. Separate H2D / kernel-1 / kernel-2 / D2H / end-to-end measurements for GPU implementations, plus the derived transfer fraction (spec §17).
+5. Every implementation measured at **every sweep point** the session claims to cover: N ∈ {100, 1,000, 10,000, 100,000} (spec §15.1). A GPU-Serial cap at large N is allowed but must be recorded in the results.
+6. Identical seeded input data across all three implementations, at each sweep point.
+7. Consistent compile flags across all three implementations (`-O3`, same `-arch=sm_XX`, never `-G` in performance builds).
+8. Numerical parity first: all three implementations agree with the CPU reference within FP32 tolerance (1e-5 relative) before any performance number is interpreted.
 
 **Why this matters:** these are the same gates enforced by the `task_review.md` and `pr_review.md` workflows. A benchmark that fails any one of them produces numbers that cannot be compared, and comparison is the entire point of this project.
 
 ### Identical Seeded Inputs Across All Three Implementations
 
-All three implementations must consume byte-identical input data generated once from a fixed seed.
+All three implementations must consume byte-identical input data generated once from a fixed seed, at each sweep point.
 
 ```cpp
+#include <array>
 #include <cstdint>
 #include <random>
 #include <vector>
 
-constexpr int kCandidates    = 100;
-constexpr int kDims          = 1036;
+constexpr int kDims           = 1536;          // 6 x 256, spec §5
 constexpr std::uint32_t kSeed = 42;
 
-// Generate ONCE per process; pass the same buffers to every implementation.
-void generate_input(std::vector<float>& query, std::vector<float>& candidates) {
+// The candidate-count sweep (spec §15.1); N = 100 is the baseline.
+constexpr std::array<int, 4> kSweep = {100, 1'000, 10'000, 100'000};
+
+// Generate ONCE per sweep point; pass the same buffers to every implementation.
+void generate_input(int candidate_count, std::vector<float>& query,
+                    std::vector<float>& candidates) {
     std::mt19937 rng(kSeed);
     std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
     query.resize(kDims);
-    candidates.resize(static_cast<std::size_t>(kCandidates) * kDims);
+    candidates.resize(static_cast<std::size_t>(candidate_count) * kDims);
     for (float& q : query)      { q = dist(rng); }
     for (float& c : candidates) { c = dist(rng); }
 }
@@ -110,6 +117,7 @@ void generate_input(std::vector<float>& query, std::vector<float>& candidates) {
 - Re-seed per implementation with different seeds ❌
 - Use `rand()` or an unseeded generator ❌
 - Regenerate data between the correctness check and the timed runs ❌
+- Regenerate with a different seed per sweep point, then compare "speedup vs N" across incomparable datasets ❌
 
 **Why this matters:**
 - Correctness comparison (CPU vs GPU serial vs GPU parallel, 1e-5 relative tolerance) is only meaningful on identical inputs.
@@ -130,7 +138,7 @@ The first execution of any CUDA path pays one-time costs that have nothing to do
 - **Clock ramp-up**: an idle GPU sits at low power-state clocks; it takes real work before the clock generator ramps to boost frequencies. The first iterations run at lower clocks than steady state.
 - **Cache state**: first touches of host and device memory miss everywhere.
 
-**The rule:** run the complete measured path (H2D + kernel(s) + D2H) at least once untimed before any timed repetition, for every implementation.
+**The rule:** run the complete measured path (H2D + kernel 1 + kernel 2 + D2H) at least once untimed before any timed repetition, for every implementation **and at every sweep point**. Warmup does not carry across sweep points for free: a new N means new allocations, a new grid size, and freshly cold candidate buffers.
 
 ```cpp
 constexpr int kWarmupRuns = 2;
@@ -208,7 +216,7 @@ CUDA_CHECK(cudaGetDeviceProperties(&prop, 0));
 
 ### The Full Harness Pattern
 
-Putting the methodology together - this is the canonical shape of a timed benchmark in `main.cpp`:
+Putting the methodology together - this is the canonical shape of a timed benchmark in `main.cpp`. One call measures **one implementation at one sweep point**; the sweep driver loops it over `kSweep` x the three implementations and appends every row to the same CSV (the `candidates` column separates the sweep points):
 
 ```cpp
 #include <vector>
@@ -217,16 +225,16 @@ Putting the methodology together - this is the canonical shape of a timed benchm
 #include "timing.h"       // Summary, summarize()
 #include "validation.h"   // validate_against_cpu (1e-5 relative)
 
-int run_benchmark(const RunConfig& cfg) {
+int run_benchmark(const RunConfig& cfg) {   // cfg.candidates = ONE sweep point
     std::vector<float> query, candidates, scores(cfg.candidates);
-    generate_input(query, candidates);                 // one seed, one dataset
+    generate_input(cfg.candidates, query, candidates);  // one seed, one dataset
 
     // 1. Correctness FIRST - never quote timing from a wrong implementation.
     if (!validate_against_cpu(cfg.impl, query, candidates, /*rel_tol=*/1e-5f)) {
         return report_validation_failure(cfg);
     }
 
-    // 2. Warmup (full path, untimed).
+    // 2. Warmup (full path, untimed) - repeated for each sweep point.
     for (int w = 0; w < cfg.warmup_runs; ++w) {
         run_implementation(cfg.impl, query, candidates, scores);
     }
@@ -234,9 +242,9 @@ int run_benchmark(const RunConfig& cfg) {
     // 3. Timed repetitions, one CSV row each.
     std::vector<double> totals;
     totals.reserve(cfg.timed_runs);
-    for (int rep = 0; rep < cfg.timed_runs; ++rep) {
+    for (int run = 0; run < cfg.timed_runs; ++run) {
         const PhaseTimes t = run_implementation(cfg.impl, query, candidates, scores);
-        append_csv_row(cfg, rep, t);                   // raw data, never pre-aggregated
+        append_csv_row(cfg, run, t, checksum(scores));  // raw data, never aggregated
         totals.push_back(t.total_ms);
     }
 
@@ -246,7 +254,13 @@ int run_benchmark(const RunConfig& cfg) {
 }
 ```
 
-Order matters: **validate, warm up, measure, record raw, summarize.** New timing work that deviates from this shape should be escalated into a proper task via `task_template.md`.
+Order matters: **validate, warm up, measure, record raw, summarize** - then repeat the whole shape at the next sweep point. New timing work that deviates from this shape should be escalated into a proper task via `task_template.md`.
+
+**Sweep-driver rules:**
+
+1. The sweep is a loop over `kSweep`, not four hand-run sessions: one session, one machine state, one CSV, so the time-vs-N curve is internally comparable.
+2. Ascending N. A descending sweep front-loads the biggest allocations and the most heat into the small-N points that are most sensitive to noise.
+3. If GPU Serial is capped (spec §15.1), skip it above the cap and **record the cap** - a missing sweep point must be documented, never silently absent.
 
 ---
 
@@ -261,17 +275,24 @@ Kernel launches are asynchronous: the host call returns immediately while the GP
 ```cpp
 #include "cuda_utils.h"   // CUDA_CHECK
 
-float time_kernel_ms(const float* d_query, const float* d_candidates,
-                     float* d_scores, int candidates, int dims) {
+constexpr int kBlocksPerCandidate = 6;    // 1,536 dims / 256 threads, spec §5
+constexpr int kThreadsPerBlock    = 256;
+
+// Times kernel 1 (per-element products + block-level tree reduction) in isolation.
+float time_kernel1_ms(const float* d_query, const float* d_candidates,
+                      float* d_partial_dot, float* d_partial_norm,
+                      int candidates) {
     cudaEvent_t start = nullptr;
     cudaEvent_t stop  = nullptr;
     CUDA_CHECK(cudaEventCreate(&start));
     CUDA_CHECK(cudaEventCreate(&stop));
 
+    const int blocks = kBlocksPerCandidate * candidates;   // 6N: 600 at N = 100
+
     CUDA_CHECK(cudaEventRecord(start));               // enqueued in the default stream
 
-    cosine_similarity_kernel<<<candidates, 256>>>(d_query, d_candidates,
-                                                  d_scores, dims);
+    partial_reduce_kernel<<<blocks, kThreadsPerBlock>>>(
+        d_query, d_candidates, d_partial_dot, d_partial_norm, candidates);
     CUDA_CHECK(cudaGetLastError());                   // catches bad launch configuration
 
     CUDA_CHECK(cudaEventRecord(stop));
@@ -285,6 +306,8 @@ float time_kernel_ms(const float* d_query, const float* d_candidates,
     return ms;
 }
 ```
+
+Kernel 2 (cross-block reduction over each candidate's 6 partials + the final cosine division) gets its **own** event pair and its own `kernel2_ms` column. Do not fold the two kernels into one measurement: the split is what shows that the second stage is cheap (6 values per candidate, spec §10) and it is a required part of the §17 measurement set.
 
 **Rules for this pattern:**
 
@@ -308,7 +331,7 @@ double time_end_to_end_ms(const std::vector<float>& query,
 
     const auto t0 = std::chrono::steady_clock::now();
 
-    // H2D + kernel(s) + D2H, exactly as a caller would experience it
+    // H2D + kernel 1 + kernel 2 + D2H, exactly as a caller would experience it
     run_gpu_parallel_once(query, candidates, scores);
 
     CUDA_CHECK(cudaDeviceSynchronize());              // GPU work must be FINISHED
@@ -333,10 +356,10 @@ const auto t1 = std::chrono::steady_clock::now();     // may measure ~0 ms
 const auto t0 = std::chrono::steady_clock::now();
 cpu_serial_cosine(query, candidates, scores);
 const auto t1 = std::chrono::steady_clock::now();
-checksum += scores[0] + scores[kCandidates - 1];      // printed after the run
+checksum += scores.front() + scores.back();           // printed after the run
 ```
 
-Any real use works: validating against the reference, writing the ranking, printing a checksum. The point is that the optimizer must be able to see the results escaping.
+Any real use works: validating against the reference, writing the ranking, printing a checksum. The point is that the optimizer must be able to see the results escaping. The CSV's `checksum` column (the sum of all N similarity scores) is the cheapest way to satisfy this rule and doubles as a cross-implementation sanity value.
 
 ### The Sync-Before-Stop Rule
 
@@ -345,12 +368,14 @@ Any real use works: validating against the reference, writing the ranking, print
 ```cpp
 // ❌ Bad - measures launch overhead (~5-10 us), NOT kernel execution
 const auto t0 = std::chrono::steady_clock::now();
-cosine_similarity_kernel<<<100, 256>>>(d_query, d_candidates, d_scores, kDims);
+partial_reduce_kernel<<<600, 256>>>(d_query, d_candidates,          // 6N = 600 at N=100
+                                    d_partial_dot, d_partial_norm, 100);
 const auto t1 = std::chrono::steady_clock::now();     // kernel is still running!
 
 // ✅ Good - host timer with explicit synchronization
 const auto t0 = std::chrono::steady_clock::now();
-cosine_similarity_kernel<<<100, 256>>>(d_query, d_candidates, d_scores, kDims);
+partial_reduce_kernel<<<600, 256>>>(d_query, d_candidates,
+                                    d_partial_dot, d_partial_norm, 100);
 CUDA_CHECK(cudaGetLastError());
 CUDA_CHECK(cudaDeviceSynchronize());
 const auto t1 = std::chrono::steady_clock::now();

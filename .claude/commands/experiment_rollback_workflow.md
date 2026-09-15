@@ -164,7 +164,7 @@ make clean && make || { echo "❌ Build failed after revert"; exit 1; }
 # contention (benchmark runs are user-controlled for machine-state consistency
 # and cluster etiquette; 🤖 AI may only do a quick single-run sanity check).
 ./bin/vecsim --impl all --sweep 100,1000,10000,100000 \
-    --reps 20 --warmup 3 --seed 42 \
+    --runs 20 --warmup 3 --seed 42 \
     --csv "results/rollback_check_$(date +%Y%m%d_%H%M%S).csv"
 # ⚠️ New timestamped file — NEVER write over results/baseline_*.csv
 ```

@@ -163,7 +163,7 @@ Create explicit list of learner-visible capabilities from prep documents:
 
 **From ai_docs/prep/cli_and_functionality.md:**
 - Feature 1: [Name] - [Brief description, e.g., "CPU serial mode with ranked score output"]
-- Feature 2: [Name] - [Brief description, e.g., "--validate parity check against the reference"]
+- Feature 2: [Name] - [Brief description, e.g., "`validate` mode parity check against the reference"]
 - [Continue for all modes and flags...]
 
 **From ai_docs/prep/project_charter.md and the spec:**
@@ -348,8 +348,11 @@ Specifically analyze where correctness gates fit into the build order and separa
 - ❌ **"Phase 3: Kernel Development"** - This suggests building ALL kernels before any is runnable end-to-end
 - ❌ **"Phase 2: Timing Infrastructure"** - This suggests building measurement before anything validated exists to measure
 - ❌ **"Phase 5: Validation"** - This suggests validating everything at the end, after numbers were already collected
+- ❌ **"Optional Phase: Candidate-Count Sweep"** - Treating the §15 sweep as optional trailing work; without it the project answers neither §21 nor the §16 crossover hypothesis
+- ❌ **"Phase 4: Benchmark Harness"** emitting one total time per mode - Benchmarking before the kernel-only / end-to-end split exists makes both crossovers unrecoverable
 - ✅ **Instead**: "Phase 2: GPU Serial Implementation, Validated" (includes memory transfers + kernel + CLI wiring + parity gate for this capability)
-- ✅ **Then**: "Phase 3: GPU Parallel Implementation, Validated" (includes strided accumulation + reduction + parity + sanitizer for this capability)
+- ✅ **Then**: "Phase 3: GPU Parallel Implementation, Validated" (includes kernel 1's block reduction + the 6N partials buffers + kernel 2's cross-block reduction + parity + sanitizer for this capability)
+- ✅ **Then**: "Phase 5: Candidate-Count Sweep & Crossover Analysis" (includes the per-N run driver + transfer fraction + both crossover points + the log-log figure for this capability)
 
 **🚨 WHEN EXISTING CODE CONFLICTS:**
 
@@ -368,12 +371,13 @@ Specifically analyze where correctness gates fit into the build order and separa
 - [What ACTUALLY exists in the repo now - today: planning docs only, no src/, no Makefile]
 
 **Target State (from spec + prep docs):**
-- [The three validated implementations, the measurement harness, CSVs, figures, and report]
+- [The three validated implementations, the measurement harness, the candidate-count sweep with both crossover points, CSVs, figures, and report]
 
 **Major Work Planned:**
 - [Scaffold, build system, and remote smoke build]
 - [Data generation + CPU reference, then the two GPU implementations with gates]
-- [Measurement harness with spec §14 splits and CSV export]
+- [Measurement harness with spec §17 splits (H2D / kernel 1 / kernel 2 / D2H / transfer fraction) and CSV export]
+- [Candidate-count sweep over N ∈ {100, 1,000, 10,000, 100,000} deriving the kernel-only and end-to-end crossovers (spec §15)]
 - [Analysis pipeline and report assembly]
 
 **Development Approach:**
@@ -440,16 +444,17 @@ Does this feature analysis and build sequence make sense before I generate the d
 
 - **Phase 0**: Project Setup (mandatory - scaffold + remote smoke build)
 - **Phase 1**: Data Generation + CPU Serial Reference (the trust anchor)
-- **Phase 2**: GPU Serial Implementation, Validated (the hardware-move effect, spec §15)
-- **Phase 3**: GPU Parallel Implementation, Validated (the decomposition effect, spec §15)
-- **Phase 4**: Benchmark Harness (warmup, repetitions, splits, CSV export)
-- **Phase 5**: Analysis & Plots (uv + pandas/matplotlib figures)
-- **Phase 6**: Report & Presentation (via `generate_report.md`)
+- **Phase 2**: GPU Serial Implementation, Validated (the hardware-move effect, spec §14 Test 2)
+- **Phase 3**: GPU Parallel Implementation, Validated (the decomposition effect - both kernels, spec §14 Test 3)
+- **Phase 4**: Benchmark Harness (warmup, repetitions, the §17 splits, CSV export)
+- **Phase 5**: Candidate-Count Sweep & Crossover Analysis (mandatory - N ∈ {100, 1,000, 10,000, 100,000}, both crossovers, spec §15)
+- **Phase 6**: Analysis & Plots (uv + pandas/matplotlib figures, including the log-log time-vs-N figure)
+- **Phase 7**: Report & Presentation (via `generate_report.md`)
 
 **DYNAMIC PHASES (Based on Feature Analysis & Dependencies):**
 
 - **Task Detail Within Phases**: The specific tasks per phase come from the prep docs (CLI flags, CSV schema, figure list), not from a fixed script
-- **Optimization Experiments**: Recorded experiments from `system_architecture.md` (warp shuffle, `__constant__` query, block-size sweep) become OPTIONAL post-Phase-6 phases run through `improve_performance.md` with journals in `ai_docs/experiments/`
+- **Optimization Experiments**: Recorded experiments from `system_architecture.md` (warp-shuffle reduction, `__constant__` query, the spec §19 pre-normalized-vector variant) become OPTIONAL post-Phase-7 phases run through `improve_performance.md` with journals in `ai_docs/experiments/` - the §15 sweep is NEVER one of these
 - **Final Sweep**: A catch-all phase ensuring every prep-doc requirement is covered
 
 **Feature Analysis Process:**
@@ -462,11 +467,12 @@ Does this feature analysis and build sequence make sense before I generate the d
 2. **Read `data_design.md`** - Understand the dataset, seed handling, layouts, and CSV schema
 3. **Cluster Learner-Facing Capabilities**: Group related work that the learner experiences as one thing
    - Ask: "What does the learner want to RUN?" not "What technical layers do I need?"
-   - Example: "GPU Parallel Implementation, Validated" includes the kernel, the strided accumulation, the reduction, the CLI wiring, and the parity gate - everything needed for that capability
+   - Example: "GPU Parallel Implementation, Validated" includes both kernels, the 6N partials buffers between them, the CLI wiring, and the parity gate - everything needed for that capability
 4. **Map Capability Clusters to Patterns**:
    - One of the three implementations = **Implementation Variant Pattern**
    - Work that moves compute onto the device = **Kernel Development Pattern**
    - Work that produces trustworthy numbers = **Measurement Pattern**
+   - Work that scales the validated implementations across N and derives the crossovers = **Sweep & Crossover Pattern**
    - CSV-to-figure work = **Analysis/Plotting Pattern**
    - Post-v1 optimization = **Experiment Pattern**
    - Anything else = **Custom/Catch-All Pattern** (sequential approach)
@@ -487,9 +493,9 @@ Does this feature analysis and build sequence make sense before I generate the d
 
 - [ ] Implement score comparison in `include/validation.h` computing per-candidate relative difference against the CPU reference
 - [ ] Implement the 1e-5 relative tolerance check with a clearly reported per-candidate maximum difference
-- [ ] Wire a `--validate` mode (per `cli_and_functionality.md`) that runs the implementation and the reference over the same seeded dataset
-- [ ] Implement pass/fail terminal output per `output_design.md` so the gate result is unmistakable
-- [ ] Implement a nonzero exit status on gate failure so scripted runs cannot silently proceed
+- [ ] Wire the `validate` mode (`vecsim validate --impl <impl>` per `cli_and_functionality.md`) so it runs the implementation and the reference over the same seeded dataset at the selected `--candidates` count
+- [ ] Implement pass/fail terminal output per `output_design.md` so the gate result is unmistakable, with the candidate count printed so parity is attributable to a sweep point (spec §18)
+- [ ] Implement the exit-code contract from `cli_and_functionality.md` (0 success/PASS, 1 validation FAIL, 2 usage error, 3 CUDA/runtime error) so scripted runs cannot silently proceed past a failed gate
 
 ### Memory & Synchronization Safety (Parallel Kernel Only)
 
@@ -526,12 +532,13 @@ Does this feature analysis and build sequence make sense before I generate the d
    - **🚨 CRITICAL**: Are there any ANALYSIS tasks that should have been done by AI before roadmap generation?
 
    **Examples of Invalid Tasks That Must Be Fixed:**
-   - ❌ "Test the GPU kernel" → ✅ "Implement `--validate` in `src/main.cpp` comparing GPU scores to the CPU reference within 1e-5 relative"
+   - ❌ "Test the GPU kernel" → ✅ "Implement the `validate` mode in `src/main.cpp` comparing GPU scores to the CPU reference within 1e-5 relative"
    - ❌ "Verify timing is accurate" → ✅ "Implement cudaEvent pair around the kernel launch in `src/gpu_parallel.cu` and a `cudaDeviceSynchronize()` before the host timer stop"
    - ❌ "Ensure the CSV is correct" → ✅ "Implement the CSV writer emitting the `data_design.md` column schema to `results/`"
    - ❌ "Check for memory leaks" → ✅ "Add `make sanitize` target running the binary under compute-sanitizer"
-   - ❌ "Analyze prep documents for CLI requirements" → ✅ "Implement `--mode` and `--runs` flag parsing per `cli_and_functionality.md` in `src/main.cpp`"
+   - ❌ "Analyze prep documents for CLI requirements" → ✅ "Implement positional-mode dispatch (`validate|benchmark|compare|sweep`) plus `--impl`, `--candidates`, and `--runs` parsing per `cli_and_functionality.md` in `src/main.cpp`"
    - ❌ "Review the spec for the reduction design" → ✅ "Implement the 8-stage shared-memory tree reduction with `__syncthreads()` between stages in `src/gpu_parallel.cu`"
+   - ❌ "Find the crossover point" → ✅ "Implement crossover detection in `analysis/analyze.py` returning the smallest `candidates` value where kernel1_ms + kernel2_ms beats cpu total_ms, and separately where GPU total_ms beats cpu total_ms"
 
 1. **🚨 PHASE 0 VALIDATION - CHECK FIRST**
    - Does roadmap start with Phase 0: Project Setup as the very first phase?
@@ -576,15 +583,17 @@ Does this feature analysis and build sequence make sense before I generate the d
    - Are Implementation Variant features following: Interface → Implementation → CLI Wiring → Validation Gate → Timing Hookup?
    - Are Kernel features following: Allocate/Copy → Kernel → Error Check → Copy Back → Parity Check?
    - Are Measurement features following: Timing Points → Warmup/Repetitions → Aggregation → CSV Export?
-   - Do tasks bake in the CUDA quality gates (`CUDA_CHECK` on every call, post-launch checks, paired `cudaFree`, `__syncthreads()` never in divergent branches, bounds guards for 1,036 vs 256 coverage, shared-memory sizing consistent with block size, 1e-5 parity, warmup + N ≥ 5 repetitions, identical flags across implementations)?
+   - Are Sweep & Crossover features following: Sweep Points → Per-N Timed Runs → Transfer Fraction → Crossover Derivation → Log-Log Plot?
+   - Do tasks bake in the CUDA quality gates (`CUDA_CHECK` on every call, post-launch checks, paired `cudaFree` including the 6N partials buffers, `__syncthreads()` never in divergent branches, index arithmetic `dim = (blockIdx.x % 6) * 256 + threadIdx.x` guarded for any N, kernel 2 covering all N candidates, 2 KiB shared memory consistent with the 256-thread block, 1e-5 parity, warmup + N ≥ 5 repetitions, identical flags across implementations)?
    - Do tasks reference specific files to create or modify with exact paths?
-   - Are data structures specified with exact shapes and layouts (100 × 1,036 row-contiguous FP32)?
+   - Are data structures specified with exact shapes and layouts (query 1,536 FP32; candidates N × 1,536 row-contiguous FP32; partials 6N dots + 6N norms in global memory)?
 
 5. **🎯 Prep Document Coverage**
    - Are all modes and flags from `ai_docs/prep/cli_and_functionality.md` included?
    - Does naming match `ai_docs/prep/project_name.md` (binary name, default `vecsim`)?
-   - Are dataset, seed, and CSV decisions aligned with `ai_docs/prep/data_design.md`?
-   - Are architecture decisions from `system_architecture.md` honored (launch shape, reduction, query placement, timing methodology)?
+   - Are dataset, seed, and CSV decisions aligned with `ai_docs/prep/data_design.md` (core columns `impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`)?
+   - Are architecture decisions from `system_architecture.md` honored (6N × 256 launch shape, two-kernel reduction, query-norm placement, timing methodology)?
+   - Are all four sweep points from spec §15 present, with the GPU-serial cap documented if it was capped at the largest N?
    - Are figures and terminal output aligned with `output_design.md` and `visualization_theme.md`?
 
 6. **📊 Development Pattern Compliance**

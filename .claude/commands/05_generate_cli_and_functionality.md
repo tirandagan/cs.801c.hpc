@@ -209,7 +209,8 @@ flags:
   --candidates N           number of candidate vectors (default 100; sweep defaults
                            to the ladder 100,1000,10000,100000, override with a comma list)
   --dims N                 vector dimensionality (default 1536)
-  --runs N                 timed repetitions after documented warmups; median reported (default 5)
+  --runs N                 timed repetitions after warmups; median reported (default 5)
+  --warmup N               untimed warmup repetitions before timing (default 1)
   --seed N                 RNG seed for data generation (default 42)
   --gpu-serial-cap N       skip gpu-serial when candidates exceed N (default 10000; 0 = no cap)
   --csv PATH               append one row per timed repetition to PATH
@@ -220,10 +221,10 @@ flags:
 
 - **All modes**: `--candidates`, `--dims`, `--seed`, `--verbose`
 - **benchmark only**: `--impl` (required there, rejected elsewhere)
-- **benchmark / compare / sweep**: `--runs`, `--csv`
+- **benchmark / compare / sweep**: `--runs`, `--warmup`, `--csv`
 - **compare / sweep**: `--gpu-serial-cap` (any applied cap is echoed in the header and recorded in the results, §15.1)
 - **sweep only**: `--candidates` accepts a comma list (defaults to the canonical ladder `100,1000,10000,100000`)
-- **validate**: ignores `--runs` and `--csv` (one correctness pass, no timing rows)
+- **validate**: ignores `--runs`, `--warmup`, and `--csv` (one correctness pass, no timing rows)
 
 **🧵 Non-Interactive Use (Scripts & Clusters)**
 

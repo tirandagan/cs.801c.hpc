@@ -138,7 +138,7 @@ Comment:  MANUAL INTERVENTION REQUIRED if the baseline commit is lost —
 # APPLY: experiment runs write new timestamped CSVs (full §15 sweep — experiments
 #        are judged across N, not at a single point)
 #   ./bin/vecsim --impl all --sweep 100,1000,10000,100000 \
-#       --reps 20 --warmup 3 --seed 42 \
+#       --runs 20 --warmup 3 --seed 42 \
 #       --csv results/exp001_warpshuffle_$(date +%Y%m%d_%H%M%S).csv
 # ROLLBACK: delete ONLY the experiment's own CSVs
 rm results/exp001_warpshuffle_*.csv
@@ -408,7 +408,7 @@ reducing `__syncthreads()` barriers (8 → 1) and shared-memory traffic
 - Source CSV: `results/baseline_20260912_143005.csv` (DO NOT OVERWRITE)
 - Sweep points covered: N ∈ {100, 1,000, 10,000, 100,000} (full §15 sweep)
 - Run config: `./bin/vecsim --impl all --sweep 100,1000,10000,100000
-  --reps 20 --warmup 3 --seed 42 --csv results/baseline_20260912_143005.csv`
+  --runs 20 --warmup 3 --seed 42 --csv results/baseline_20260912_143005.csv`
 - Environment: NVIDIA A100-SXM4-40GB · driver 560.35 · CUDA 12.4 ·
   `NVCCFLAGS = -O3 -arch=sm_80`
 
@@ -441,7 +441,7 @@ Baseline timings (median of 20 reps per point, CUDA-event kernel timing, §17):
 
     # 👤 USER: re-run the baseline sweep configuration on the same GPU machine
     ./bin/vecsim --impl all --sweep 100,1000,10000,100000 \
-        --reps 20 --warmup 3 --seed 42 \
+        --runs 20 --warmup 3 --seed 42 \
         --csv results/rollback_check_$(date +%Y%m%d_%H%M%S).csv
 
     # Success criterion, per sweep point: gpu_parallel kernel1 median within

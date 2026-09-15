@@ -1472,7 +1472,7 @@ All three implementations consume byte-identical input at each sweep point, gene
 
 ```cpp
 // include/data_gen.h - deterministic inputs shared by all implementations
-constexpr unsigned int kSeed = 801u;
+constexpr unsigned int kSeed = 42u;
 
 inline void generate_vectors(std::vector<float>& query,
                              std::vector<float>& candidates) {

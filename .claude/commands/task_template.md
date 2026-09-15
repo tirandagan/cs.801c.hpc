@@ -430,7 +430,7 @@ AI Agent: MANDATORY - Analyze existing helpers before planning any new ones. Reu
 <!-- Flags to add to the benchmark binary (default `vecsim`, or as chosen in ai_docs/prep/project_name.md) -->
 - [ ] **`--validate`** - [Correctness-only mode: run all three implementations once, report parity vs the CPU reference, record no timings]
 - [ ] **`--n LIST`** - [Candidate count(s) to run, e.g., `--n 100` or `--n 100,1000,10000,100000`; default is the full sweep (spec §15)]
-- [ ] **`--reps R`** - [Number of timed repetitions per sweep point, default ≥ 5, reported as median (spec §17)]
+- [ ] **`--runs R`** - [Number of timed repetitions per sweep point, default ≥ 5, reported as median (spec §17)]
 - [ ] **`--seed S`** - [Data-generation seed, default documented]
 - [ ] **`--csv PATH`** - [Where the results CSV is written, default under `results/`]
 

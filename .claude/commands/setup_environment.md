@@ -659,9 +659,10 @@ ARCH ?= sm_75
 BIN := bin/vecsim
 
 HOST_FLAGS := -O3 -Wall -Wextra
-NVCC_FLAGS := -O3 -arch=$(ARCH) -Iinclude -Xcompiler "$(HOST_FLAGS)"
+NVCC_FLAGS := -O3 -std=c++17 -arch=$(ARCH) -lineinfo -Iinclude -Xcompiler "$(HOST_FLAGS)"
 
-# Debug/diagnostic hook, e.g.:  make EXTRA_NVCC_FLAGS=-lineinfo
+# Extra diagnostic hook, e.g.:  make EXTRA_NVCC_FLAGS=-G   (-lineinfo is already on:
+# it costs nothing measurable and makes compute-sanitizer reports name real lines)
 NVCC_FLAGS += $(EXTRA_NVCC_FLAGS)
 
 CPP_SRC := $(wildcard src/*.cpp)
@@ -1138,7 +1139,7 @@ Before declaring setup complete, verify:
 ### Project Scaffold ✅
 
 - [ ] **Directories created** (`src/ include/ analysis/ results/ report/ bin/`)
-- [ ] **Starter Makefile in place** (`NVCC ?=`, `ARCH ?=`, `-O3 -Wall -Wextra`, targets all/probe/validate/clean)
+- [ ] **Starter Makefile in place** (`NVCC ?=`, `ARCH ?=`, `-O3 -std=c++17 -lineinfo -Wall -Wextra`, one `NVCC_FLAGS` feeding every rule, targets all/probe/validate/clean)
 - [ ] **.gitignore additions applied** (`bin/`, `build/`, `*.o`, analysis venv, scheduler logs)
 - [ ] **git initialized only if it was missing** (no commits made by setup)
 - [ ] **Sync strategy chosen** (rsync push or git push/pull) with exact commands saved

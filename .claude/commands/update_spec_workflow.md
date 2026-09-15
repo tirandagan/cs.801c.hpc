@@ -497,7 +497,7 @@ grep -rn 'kSweepPoints\|100000' include/data_gen.h src/main.cpp analysis/
 # 3. Validate immediately
 make clean && make
 ./bin/vecsim --validate                       # must PASS
-./bin/vecsim --candidates 1000000 --impl gpu_parallel --reps 1 --seed 42 \
+./bin/vecsim --candidates 1000000 --impl gpu_parallel --runs 1 --seed 42 \
                                               # 🤖 feasibility check only
                                               #    (~5.7 GiB must fit device memory)
 
@@ -541,7 +541,7 @@ uv run ruff check analysis/ && uv run mypy analysis/    # if analysis/ was touch
 # 👤 USER: full sweep re-run for the record under the NEW requirements
 #          (controlled machine state; new timestamped CSVs; all sweep points)
 ./bin/vecsim --impl all --sweep 100,1000,10000,100000,1000000 \
-    --reps 20 --warmup 3 --seed 42 \
+    --runs 20 --warmup 3 --seed 42 \
     --csv results/specv2_baseline_$(date +%Y%m%d_%H%M%S).csv
 
 # Final merge (user decision)
