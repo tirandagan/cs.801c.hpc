@@ -41,7 +41,7 @@ Your mission: **identify files modified during the session, generate enhanced re
 For each modified file, present:
 
 ```markdown
-### 📄 path/to/file.ts
+### 📄 path/to/file.cpp
 
 **Summary:** [1-4 sentences based on change size - see guidelines below]
 
@@ -78,15 +78,15 @@ For each modified file, present:
 
 **Medium Changes (11-50 lines modified):**
 - **2 sentences** covering what and why
-- Example: "Refactored authentication middleware to support multiple auth providers. Added JWT validation and improved error responses for invalid tokens."
+- Example: "Refactored the timing harness to support both CPU and GPU measurement paths. Added cudaEvent-based kernel timing and improved error reporting for failed kernel launches."
 
 **Large Changes (51-200 lines modified):**
 - **3 sentences** including what, why, and impact
-- Example: "Implemented complete user profile management system with CRUD operations. Added Drizzle ORM queries for profile data with proper type safety. Integrated with existing auth context to ensure user-specific data access."
+- Example: "Implemented the GPU-serial benchmark path with a single-thread kernel and end-to-end timing. Added cudaEvent measurements for the H2D, kernel, and D2H phases with CUDA_CHECK error handling throughout. Integrated with the existing results writer so per-repetition rows append to the timing CSV."
 
 **Very Large Changes (200+ lines modified):**
 - **4 sentences** with comprehensive overview
-- Example: "Built entire real-time chat system using WebSocket connections and message persistence. Implemented message threading, reactions, and file attachments with Supabase storage. Added optimistic UI updates for instant feedback and background sync. Integrated with existing user system and added proper error handling for network failures."
+- Example: "Built the complete GPU-parallel implementation using a two-kernel reduction pipeline with shared-memory accumulation. Implemented per-thread element products, block-level tree reduction, and a cross-block second kernel producing the final cosine scores. Added warmup passes and repeated timed runs for stable measurements. Integrated with the existing validation harness and added proper error handling for launch and transfer failures."
 
 ### Summary Content Guidelines
 - **Focus on purpose** - What problem does this solve?
@@ -144,44 +144,38 @@ Use this structure for your complete response:
 
 ---
 
-### 📄 src/components/Example.tsx
+### 📄 src/cpu_serial.cpp
 
 **Summary:** [Scaled summary based on change size]
 
 **Changes:**
 ┌─ Before (lines 45-52) ───────────────────────────
-│ 45 | export function Example() {
-│ 46 |   const [count, setCount] = useState(0)
-│ 47 |
-│ 48 |   return (
-│ 49 |     <div>
-│ 50 |       <button onClick={() => setCount(count + 1)}>
-│ 51 |         Count: {count}
-│ 52 |       </button>
+│ 45 | float cosine_similarity(const float* q, const float* c,
+│ 46 |                         int dims) {
+│ 47 |   float dot = 0.0f;
+│ 48 |
+│ 49 |   for (int i = 0; i < dims; i++) {
+│ 50 |     dot += q[i] * c[i];
+│ 51 |   }
+│ 52 |   return dot / (vector_norm(q, dims) * vector_norm(c, dims));
 └──────────────────────────────────────────────────
 
 ┌─ After (lines 45-56) ────────────────────────────
-│ 45 | export function Example() {
-│ 46 |   const [count, setCount] = useState(0)
-│ 47 |   const [loading, setLoading] = useState(false)
-│ 48 |
-│ 49 |   const handleIncrement = () => {
-│ 50 |     setLoading(true)
-│ 51 |     setTimeout(() => {
-│ 52 |       setCount(count + 1)
-│ 53 |       setLoading(false)
-│ 54 |     }, 500)
-│ 55 |   }
-│ 56 |
-│ 57 |   return (
-│ 58 |     <div>
-│ 59 |       <button onClick={handleIncrement} disabled={loading}>
-│ 60 |         Count: {count}
-│ 61 |       </button>
-│ 62 |     </div>
+│ 45 | float cosine_similarity(const float* q, const float* c,
+│ 46 |                         int dims, float query_norm) {
+│ 47 |   float dot = 0.0f;
+│ 48 |   float c_norm_sq = 0.0f;
+│ 49 |
+│ 50 |   // Single pass: accumulate dot product and candidate norm
+│ 51 |   for (int i = 0; i < dims; i++) {
+│ 52 |     dot += q[i] * c[i];
+│ 53 |     c_norm_sq += c[i] * c[i];
+│ 54 |   }
+│ 55 |
+│ 56 |   return dot / (query_norm * sqrtf(c_norm_sq));
 └──────────────────────────────────────────────────
 
-**Impact:** Modified · [+8 lines, -0 lines]
+**Impact:** Modified · [+7 lines, -3 lines]
 
 ---
 
@@ -230,17 +224,17 @@ Use this structure for your complete response:
 
 ### Example 1: Small Change
 ```markdown
-### 📄 src/lib/utils.ts
+### 📄 Makefile
 
-**Summary:** Fixed typo in error message from "occured" to "occurred".
+**Summary:** Added `-lineinfo` to the nvcc flags so profiler output maps back to source lines.
 
 **Changes:**
-┌─ Before (line 23) ───────────────────────────────
-│ 23 |   throw new Error('An error occured during processing')
+┌─ Before (line 8) ────────────────────────────────
+│  8 | NVCCFLAGS = -O3 -arch=sm_86
 └──────────────────────────────────────────────────
 
-┌─ After (line 23) ────────────────────────────────
-│ 23 |   throw new Error('An error occurred during processing')
+┌─ After (line 8) ─────────────────────────────────
+│  8 | NVCCFLAGS = -O3 -arch=sm_86 -lineinfo
 └──────────────────────────────────────────────────
 
 **Impact:** Modified · [+1 line, -1 line]
@@ -248,49 +242,50 @@ Use this structure for your complete response:
 
 ### Example 2: Medium Change
 ```markdown
-### 📄 src/components/LoginForm.tsx
+### 📄 src/gpu_parallel.cu
 
-**Summary:** Enhanced form validation to check email format before submission. Added client-side validation with real-time feedback and improved error messages for better user experience.
+**Summary:** Added a bounds guard so threads mapped past the final dimension contribute zeros instead of reading out of range. Passed the dimension count into the kernel to keep the guard correct for sizes that are not a multiple of the block width.
 
 **Changes:**
-┌─ Before (lines 15-22) ───────────────────────────
-│ 15 | const handleSubmit = async (e: FormEvent) => {
-│ 16 |   e.preventDefault()
-│ 17 |
-│ 18 |   const result = await signIn(email, password)
-│ 19 |   if (result.error) {
-│ 20 |     setError(result.error)
-│ 21 |   }
-│ 22 | }
+┌─ Before (lines 15-23) ───────────────────────────
+│ 15 | __global__ void similarity_kernel(const float* query,
+│ 16 |                                   const float* candidates,
+│ 17 |                                   float* partial_dots,
+│ 18 |                                   float* partial_norms) {
+│ 19 |   int candidate_id = blockIdx.x / 6;
+│ 20 |   int chunk_id = blockIdx.x % 6;
+│ 21 |   int dim = chunk_id * 256 + threadIdx.x;
+│ 22 |   float q = query[dim];
+│ 23 |   float c = candidates[candidate_id * 1536 + dim];
 └──────────────────────────────────────────────────
 
 ┌─ After (lines 15-30) ────────────────────────────
-│ 15 | const handleSubmit = async (e: FormEvent) => {
-│ 16 |   e.preventDefault()
-│ 17 |   setError('')
-│ 18 |
-│ 19 |   // Validate email format
-│ 20 |   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-│ 21 |   if (!emailRegex.test(email)) {
-│ 22 |     setError('Please enter a valid email address')
-│ 23 |     return
-│ 24 |   }
-│ 25 |
-│ 26 |   const result = await signIn(email, password)
-│ 27 |   if (result.error) {
-│ 28 |     setError('Invalid email or password. Please try again.')
-│ 29 |   }
-│ 30 | }
+│ 15 | __global__ void similarity_kernel(const float* query,
+│ 16 |                                   const float* candidates,
+│ 17 |                                   float* partial_dots,
+│ 18 |                                   float* partial_norms,
+│ 19 |                                   int num_dims) {
+│ 20 |   int candidate_id = blockIdx.x / 6;
+│ 21 |   int chunk_id = blockIdx.x % 6;
+│ 22 |   int dim = chunk_id * 256 + threadIdx.x;
+│ 23 |
+│ 24 |   // Bounds guard: threads past the last dimension contribute zeros
+│ 25 |   float q = 0.0f;
+│ 26 |   float c = 0.0f;
+│ 27 |   if (dim < num_dims) {
+│ 28 |     q = query[dim];
+│ 29 |     c = candidates[candidate_id * num_dims + dim];
+│ 30 |   }
 └──────────────────────────────────────────────────
 
-**Impact:** Modified · [+8 lines, -0 lines]
+**Impact:** Modified · [+8 lines, -1 line]
 ```
 
 ### Example 3: Large Change
 ```markdown
-### 📄 src/app/api/chat/route.ts
+### 📄 include/timing.h
 
-**Summary:** Implemented streaming chat API endpoint with OpenRouter integration and conversation history management. Added proper error handling for rate limits, token validation, and network failures. Integrated usage tracking to record token consumption and update user quotas in real-time.
+**Summary:** Implemented a reusable timing helper with paired cudaEvent wrappers for kernel timing and a monotonic wall-clock timer for CPU passes. Added running statistics (mean, min, max, standard deviation) across repeated benchmark runs with warmup exclusion. Wrapped every event call in CUDA_CHECK so failed timings surface immediately instead of corrupting results.
 
 **Changes:**
 [Full diff with before/after sections showing ~150 lines of changes]
@@ -367,9 +362,9 @@ If you'd like me to analyze specific files or review changes, please let me know
 ### Only Deleted Files
 For files that were removed:
 ```markdown
-### 📄 src/deprecated/OldComponent.tsx
+### 📄 analysis/deprecated_quick_plot.py
 
-**Summary:** Removed deprecated component that was replaced by new implementation.
+**Summary:** Removed deprecated plotting script that was replaced by plot_results.py.
 
 **Changes:**
 ┌─ Before (entire file) ───────────────────────────
@@ -386,9 +381,9 @@ For files that were removed:
 ### Binary Files
 For non-text files (images, etc.):
 ```markdown
-### 📄 public/logo.png
+### 📄 report/figures/results-2-speedup.png
 
-**Summary:** Updated company logo with new branding design.
+**Summary:** Regenerated speedup figure from the latest benchmark results CSV.
 
 **Changes:** Binary file modified (image file)
 

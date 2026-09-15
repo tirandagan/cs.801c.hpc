@@ -11,7 +11,7 @@ Your mission: **create isolated development environments for parallel work**, en
 
 **Key Benefits:**
 - Work on multiple features in parallel
-- Each worktree has its own `node_modules` and dev server
+- Each worktree has its own build tree (`bin/`) and working state
 - No need to stash changes or switch branches
 - Perfect for running multiple Claude Code agents simultaneously
 
@@ -33,25 +33,25 @@ The branch prefix is auto-detected based on the name:
 
 | Name contains | Branch prefix | Example |
 |---------------|---------------|---------|
-| `fix`, `bug`, `hotfix` | `fix/` | `fix/login-bug` |
-| anything else | `feat/` | `feat/new-model-support` |
+| `fix`, `bug`, `hotfix` | `fix/` | `fix/reduction-race` |
+| anything else | `feat/` | `feat/warp-shuffle-reduction` |
 
 ### Dynamic Path Resolution
 
 All paths are resolved dynamically based on where the project is cloned:
 
 ```bash
-PROJECT_ROOT=$(pwd)                    # e.g., /Users/dev/projects/rag-saas
-PROJECT_NAME=$(basename "$PROJECT_ROOT") # e.g., rag-saas
-PARENT_DIR=$(dirname "$PROJECT_ROOT")    # e.g., /Users/dev/projects
-WORKTREE_DIR="${PARENT_DIR}/${PROJECT_NAME}-{name}"  # e.g., /Users/dev/projects/rag-saas-auth
+PROJECT_ROOT=$(pwd)                    # e.g., /Users/dev/stevens/cs.801c.hpc
+PROJECT_NAME=$(basename "$PROJECT_ROOT") # e.g., cs.801c.hpc
+PARENT_DIR=$(dirname "$PROJECT_ROOT")    # e.g., /Users/dev/stevens
+WORKTREE_DIR="${PARENT_DIR}/${PROJECT_NAME}-{name}"  # e.g., /Users/dev/stevens/cs.801c.hpc-gpu-parallel
 ```
 
 **Examples:**
-- `/worktree auth` → Folder: `../rag-saas-auth/`, Branch: `feat/auth`
-- `/worktree fix-embeddings` → Folder: `../rag-saas-fix-embeddings/`, Branch: `fix/fix-embeddings`
+- `/worktree warp-shuffle-reduction` → Folder: `../cs.801c.hpc-warp-shuffle-reduction/`, Branch: `feat/warp-shuffle-reduction`
+- `/worktree fix-reduction-race` → Folder: `../cs.801c.hpc-fix-reduction-race/`, Branch: `fix/fix-reduction-race`
 - `/worktree list` → Shows all worktrees
-- `/worktree remove auth` → Removes `../rag-saas-auth/` worktree
+- `/worktree remove warp-shuffle-reduction` → Removes `../cs.801c.hpc-warp-shuffle-reduction/` worktree
 
 ---
 
@@ -71,8 +71,8 @@ git rev-parse --is-inside-work-tree
 # Check current git status
 git status --short
 
-# Fetch latest from remote
-git fetch origin
+# Fetch latest from remote (skip if no remote is configured - this repo may not have one yet)
+git remote | grep -q . && git fetch origin
 ```
 
 ### Step 2 – Determine Branch Prefix
@@ -111,57 +111,43 @@ ls -la "${WORKTREE_DIR}" 2>/dev/null || echo "Directory available"
 ### Step 4 – Create Worktree
 
 ```bash
-# Create worktree with new branch based on origin/main
+# If the repo has a remote, create the worktree with a new branch based on origin/main
 git worktree add "${WORKTREE_DIR}" -b "${BRANCH_NAME}" origin/main
+
+# This repo may have no remote yet - fall back to branching from local main (or HEAD)
+git worktree add "${WORKTREE_DIR}" -b "${BRANCH_NAME}" main
+# (use HEAD instead of main if no main branch exists yet)
 ```
 
 **What this does:**
 - Creates directory as a sibling to the main project
-- Creates new branch `feat/{name}` or `fix/{name}` based on `origin/main`
+- Creates new branch `feat/{name}` or `fix/{name}` based on `origin/main` (or local `main`/`HEAD` when `origin/main` doesn't exist)
 - Checks out the new branch in the worktree
 
-### Step 5 – Copy Environment Files
+### Step 5 – Optional Smoke Build
 
-**This is a monorepo with multiple apps. Copy .env files for each app:**
-
-```bash
-# Copy web app .env files
-if [ -f "./apps/web/.env.local" ]; then
-    cp ./apps/web/.env.local "${WORKTREE_DIR}/apps/web/.env.local"
-    echo "✓ Copied apps/web/.env.local"
-fi
-
-# Copy rag-processor .env files
-if [ -f "./apps/rag-processor/.env.local" ]; then
-    cp ./apps/rag-processor/.env.local "${WORKTREE_DIR}/apps/rag-processor/.env.local"
-    echo "✓ Copied apps/rag-processor/.env.local"
-fi
-
-# Copy any root-level .env files
-if [ -f "./.env.local" ]; then
-    cp ./.env.local "${WORKTREE_DIR}/.env.local"
-    echo "✓ Copied root .env.local"
-fi
-```
-
-### Step 6 – Install Dependencies
+**Worktrees share no build artifacts; run `make` in the new worktree before first use:**
 
 ```bash
-# Navigate to new worktree and install dependencies (root package.json)
+# Build fresh binaries in the new worktree (requires the CUDA toolchain / nvcc,
+# typically on your remote build machine)
 cd "${WORKTREE_DIR}"
-if [ -f "package.json" ]; then
-    npm install
-    echo "✓ Installed npm dependencies"
-fi
-
-# Install Python dependencies for rag-processor
-if [ -f "${WORKTREE_DIR}/apps/rag-processor/pyproject.toml" ]; then
-    cd "${WORKTREE_DIR}/apps/rag-processor" && uv sync
-    echo "✓ Installed Python dependencies for rag-processor"
+if [ -f "Makefile" ]; then
+    make
+    echo "✓ Smoke build passed"
 fi
 ```
 
-### Step 7 – Provide Next Steps
+Run `uv sync` ONLY if you'll be working on `analysis/`:
+
+```bash
+if [ -f "${WORKTREE_DIR}/analysis/pyproject.toml" ]; then
+    cd "${WORKTREE_DIR}/analysis" && uv sync
+    echo "✓ Synced Python environment for analysis/"
+fi
+```
+
+### Step 6 – Provide Next Steps
 
 After creation, display:
 
@@ -169,13 +155,13 @@ After creation, display:
 ✅ Worktree Created Successfully!
 
 **Location:** {WORKTREE_DIR}
-**Branch:** {BRANCH_NAME} (based on origin/main)
+**Branch:** {BRANCH_NAME} (based on origin/main, or local main if no remote exists)
 
 **To start development:**
 1. Open a new terminal
 2. Navigate to: cd {WORKTREE_DIR}
-3. Start dev server: PORT=3001 npm run dev
-   (Use different ports for each worktree: 3001, 3002, 3003, etc.)
+3. Build fresh binaries: make
+   (Worktrees share no build artifacts - each worktree needs its own build)
 
 **To open in your IDE:**
 - VS Code: code {WORKTREE_DIR}
@@ -209,9 +195,9 @@ git worktree list --porcelain
 
 | Directory | Branch | Status |
 |-----------|--------|--------|
-| /path/to/rag-saas | main | (main worktree) |
-| /path/to/rag-saas-auth | feat/auth | active |
-| /path/to/rag-saas-bugfix | fix/bugfix | active |
+| /path/to/cs.801c.hpc | main | (main worktree) |
+| /path/to/cs.801c.hpc-warp-shuffle-reduction | feat/warp-shuffle-reduction | active |
+| /path/to/cs.801c.hpc-bugfix | fix/bugfix | active |
 ```
 
 ---
@@ -339,30 +325,24 @@ C) Cancel removal
 ## 7 · Best Practices
 
 ### Naming Conventions
-- Use descriptive, short names: `auth`, `chat-refactor`, `bug-123`
+- Use descriptive, short names: `warp-shuffle`, `timing-refactor`, `bug-123`
 - Avoid special characters or spaces
 - Worktree folder: `{project}-{name}`, Branch: `feat/{name}` or `fix/{name}`
-
-### Port Management
-When running multiple dev servers, use different ports:
-- Main repo: `PORT=3000 npm run dev`
-- First worktree: `PORT=3001 npm run dev`
-- Second worktree: `PORT=3002 npm run dev`
 
 ### Workflow Pattern
 1. **Create:** `/worktree feature-name`
 2. **Develop:** Make changes, commit frequently
-3. **Push:** `git push -u origin {BRANCH_NAME}`
+3. **Push:** `git push -u origin {BRANCH_NAME}` (once a remote is configured)
 4. **PR:** Create pull request on GitHub
 5. **Merge:** Merge PR to main
 6. **Sync:** In main repo, `git pull`
 7. **Cleanup:** `/worktree remove feature-name`
 
-### Database Considerations
-- All worktrees share the same Supabase database by default
-- Be careful with migrations in parallel worktrees
-- Coordinate migration sequences across worktrees
-- Consider using different database URLs for isolated testing
+### Shared Results Conventions
+- Worktrees share `results/` conventions - use distinct CSV filenames per branch to avoid confusing benchmark comparisons
+- Example: `results/timings_feat_warp_shuffle.csv` alongside `results/timings_main.csv`
+- Record the branch name (and ideally the commit hash) in benchmark output so runs stay attributable
+- Never overwrite another branch's CSV when comparing implementations
 
 ### Claude Code Integration
 - Each worktree can have its own Claude Code instance
@@ -378,23 +358,17 @@ When running multiple dev servers, use different ports:
 ✅ **Worktree created!**
 
 📂 Location: `{WORKTREE_DIR}`
-🌿 Branch: `{BRANCH_NAME}` (from `origin/main`)
-📦 Dependencies: Installed (npm + Python)
-🔐 Environment: `.env.local` files copied for all apps
-
-**Monorepo Apps:**
-- `apps/web/` - Next.js frontend
-- `apps/rag-processor/` - Python RAG processing
+🌿 Branch: `{BRANCH_NAME}` (from `origin/main`, or local `main` if no remote exists)
+🔨 Build: worktrees share no build artifacts - run `make` in the new worktree before first use
 
 **Quick Start:**
 ```bash
-# Start web app
-cd {WORKTREE_DIR}/apps/web
-PORT=3001 npm run dev
+cd {WORKTREE_DIR}
+make                      # build the benchmark binary (default `vecsim`, or as chosen in ai_docs/prep/project_name.md)
+./bin/vecsim --validate   # quick correctness sanity check
 
-# Start rag-processor (in separate terminal)
-cd {WORKTREE_DIR}/apps/rag-processor
-uv run python main.py
+# Only if working on analysis/:
+cd {WORKTREE_DIR}/analysis && uv sync
 ```
 
 **Open in IDE:**
@@ -415,9 +389,9 @@ claude --cwd {WORKTREE_DIR}
 
 | # | Directory | Branch | Purpose |
 |---|-----------|--------|---------|
-| 1 | .../rag-saas | main | Main development |
-| 2 | .../rag-saas-auth | feat/auth | Feature: Authentication |
-| 3 | .../rag-saas-bugfix | fix/bugfix | Bugfix |
+| 1 | .../cs.801c.hpc | main | Main development |
+| 2 | .../cs.801c.hpc-warp-shuffle-reduction | feat/warp-shuffle-reduction | Feature: Warp-shuffle reduction |
+| 3 | .../cs.801c.hpc-bugfix | fix/bugfix | Bugfix |
 
 **Commands:**
 - Create: `/worktree {name}`
@@ -460,18 +434,15 @@ All paths are determined dynamically:
 - If name contains "fix", "bug", or "hotfix" → branch is `fix/{name}`
 - Otherwise → branch is `feat/{name}`
 
-### CREATE Workflow (Monorepo)
+### CREATE Workflow
 1. Validate environment and resolve paths dynamically
 2. Determine branch prefix (feat/ or fix/) based on name
 3. Check for conflicts (existing branch/directory)
-4. git fetch origin
+4. git fetch origin (skip if no remote is configured)
 5. git worktree add {WORKTREE_DIR} -b {BRANCH_NAME} origin/main
-6. Copy .env files for all apps:
-   - apps/web/.env.local
-   - apps/rag-processor/.env.local
-7. Run npm install (if package.json exists)
-8. Run uv sync in apps/rag-processor/
-9. Provide next steps with IDE and dev server instructions
+   (fall back to branching from local main - or HEAD - when origin/main doesn't exist; this repo may have no remote yet)
+6. Note the optional smoke build: worktrees share no build artifacts - run make in the new worktree before first use (uv sync ONLY if working on analysis/)
+7. Provide next steps with IDE and Claude Code instructions
 
 ### REMOVE Workflow
 1. Check for uncommitted changes (warn if found)
@@ -480,9 +451,9 @@ All paths are determined dynamically:
 4. Confirm completion
 
 ### Key Details
-- This is a monorepo with Next.js web app + Python RAG processor
+- This is a CUDA/C++ benchmark project (Makefile build) with a Python analysis/ subproject
 - All worktrees are siblings to the main project folder
-- Use different ports for parallel dev servers (3001, 3002, etc.)
+- Use distinct results CSV filenames per branch to keep benchmark comparisons clear
 - Each worktree can run its own Claude Code instance
 
 Ready to manage worktrees. What would you like to do?

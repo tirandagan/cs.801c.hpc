@@ -37,10 +37,10 @@ Use codebase_search and read_file tools to gather comprehensive information.
 
 **Files/Systems to Analyze:**
 
-- [File path 1: e.g., `/app/api/example/route.ts`]
-- [File path 2: e.g., `/lib/services/example.ts`]
-- [Directory: e.g., `/components/chat/`]
-- [System: e.g., Authentication flow, Database operations]
+- [File path 1: e.g., `src/gpu_parallel.cu`]
+- [File path 2: e.g., `include/cuda_utils.h`]
+- [Directory: e.g., `analysis/`]
+- [System: e.g., Benchmark timing flow, Reduction stages]
 
 ### Flow Analysis
 
@@ -50,7 +50,7 @@ Map out the complete flow including:
 - Entry points and triggers
 - Decision points and conditionals
 - Data transformations
-- External service calls
+- Kernel launches and memory transfers
 - Error handling paths
 - Response/output handling
 -->
@@ -79,8 +79,8 @@ Map out the complete flow including:
 
 **External Dependencies:**
 
-- [Service 1: API calls, database operations]
-- [Service 2: Third-party integrations]
+- [Dependency 1: CUDA runtime calls, device memory operations]
+- [Dependency 2: Build system, analysis scripts]
 
 ---
 
@@ -270,22 +270,29 @@ AI Agent: Follow these steps to create the diagram files:
 ### Example Request Format
 
 ```
-"Please generate a diagram showing the authentication flow in our Next.js app.
-Analyze /lib/auth.ts, /app/api/auth/*, and /middleware.ts to understand how
-users log in, sessions are managed, and protected routes work."
+"Please generate a diagram showing the GPU-parallel execution flow in our benchmark.
+Analyze src/gpu_parallel.cu and include/cuda_utils.h to understand how the host
+allocates and copies data (H2D), how the first kernel's grid of 600 blocks
+(100 candidates × 6 blocks × 256 threads) computes per-thread element products,
+how the shared-memory tree reduction produces per-block partials, how the second
+kernel combines them into cosine scores, and how results return to the host (D2H)."
 ```
+
+Expected output for this request: `ai_docs/diagrams/001_gpu_parallel_execution_flow.md` plus `ai_docs/diagrams/001_gpu_parallel_execution_flow_analysis.md` (assuming 001 is the next free number).
 
 ### Example Diagram Types by Use Case
 
-- **Flowchart (`graph TD`)**: API request flows, business logic, decision trees
-- **Sequence (`sequenceDiagram`)**: User interactions, API communications, service calls
-- **Class (`classDiagram`)**: Component relationships, data models, inheritance
-- **State (`stateDiagram-v2`)**: User states, application states, process states
-- **ER (`erDiagram`)**: Database relationships, data structures
+- **Flowchart (`graph TD`)**: Benchmark pipeline, host-to-device memory flow, decision trees
+- **Sequence (`sequenceDiagram`)**: Host-device interactions, kernel launch and timing sequences, H2D/D2H transfers
+- **Class (`classDiagram`)**: Data structures, timing-harness relationships, header dependencies
+- **State (`stateDiagram-v2`)**: Kernel execution states, reduction stages, benchmark run states
+- **ER (`erDiagram`)**: Results CSV schemas, input-data relationships
 
 ---
 
-_Template Version: 1.0_  
-_Last Updated: 7/26/2025_  
+_Template Version: 1.1_  
+_Last Updated: 2026-09-15_  
 _Created By: Brandon Hancock_  
 _Focus: Mermaid Diagram Generation with Code Analysis_
+
+*Adapted for the CUDA Vector Similarity Benchmark from ShipKit templates (Brandon Hancock)*

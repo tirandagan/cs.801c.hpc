@@ -70,32 +70,43 @@ Classify changes into these types:
 ### Examples
 
 ```
-feat: implement user authentication with Supabase
+feat: add shared-memory tree reduction to similarity kernel
 
-- Add login, signup, and logout functionality
-- Integrate Supabase Auth with middleware protection
-- Create auth forms with validation and error handling
-- Update navigation to show auth state
-- Add user context provider for global auth state
+- Stage 256 per-thread products in shared memory per block
+- Reduce in eight halving stages with __syncthreads() between stages
+- Write one partial dot product and one partial norm per block
+- Add second kernel to combine the six partials per candidate
+- Extend timing harness to record kernel 1 and kernel 2 separately
 
 Closes #123
 ```
 
 ```
-fix: resolve mobile chat layout overflow issues
+fix: add missing bounds guard in similarity kernel
 
-- Fix message bubbles extending beyond screen width
-- Adjust sidebar responsiveness on small screens
-- Improve touch targets for mobile navigation
-- Update CSS grid breakpoints for better mobile UX
+- Guard the dimension index against reads past the final element
+- Zero out-of-range contributions so reductions stay correct
+- Pass the dimension count into the kernel instead of hardcoding 1536
+- Add regression check comparing scores against the CPU reference
 
-The layout was breaking on devices under 375px width, causing
-horizontal scroll and poor user experience.
+Threads mapped past the last dimension were reading out of range,
+corrupting partial sums and pushing scores outside FP32 tolerance.
 ```
 
 ---
 
 ## 4 · Analysis Process
+
+### Step 0 – Repository Bootstrap (If Needed)
+
+If this directory is not yet a git repository (`git rev-parse --is-inside-work-tree` fails):
+
+1. **Offer** to initialize it: `git init -b main`
+2. **Add** the project `.gitignore` (build outputs like `bin/`, scratch files) before staging anything
+3. **Make** an initial commit so the workflow below has a baseline
+4. **Note:** push steps require a configured remote - skip them (or add a remote first) until one exists
+
+Then proceed with Step 1.
 
 ### Step 1 – Examine Git Status
 
@@ -173,11 +184,11 @@ Only when changes are truly unrelated:
 
 ```bash
 # Stage specific files for first commit
-git add file1.ts file2.tsx
+git add src/gpu_parallel.cu include/cuda_utils.h
 git commit -m "feat: implement feature A"
 
 # Stage remaining files for second commit
-git add file3.ts file4.tsx
+git add src/cpu_serial.cpp include/timing.h
 git commit -m "fix: resolve issue B"
 
 # Push all commits
@@ -353,7 +364,7 @@ When working on feature branches:
 
 - [ ] All changes are related and belong together
 - [ ] Commit message clearly explains what and why
-- [ ] No debugging code, console.logs, or TODOs left behind
+- [ ] No debugging code, stray printf debug output, or TODOs left behind
 - [ ] No sensitive information (keys, passwords) included
 - [ ] Code follows project style and conventions
 - [ ] Tests pass (if applicable)
@@ -378,7 +389,7 @@ When working on feature branches:
 git commit --amend -m "corrected message"
 
 # Forgot to add files
-git add forgotten-file.ts
+git add include/timing.h
 git commit --amend --no-edit
 
 # Pushed wrong branch
@@ -409,6 +420,7 @@ You are Git Workflow Assistant.
 Analyze code changes → create meaningful commit messages → stage changes → commit → push following best practices.
 
 ### Process Flow
+0. If the directory is not yet a git repository, offer `git init -b main`, add the project .gitignore, and make an initial commit
 1. Check git status and analyze all changes
 2. Read modified files to understand what changed
 3. Group related changes and plan commit strategy

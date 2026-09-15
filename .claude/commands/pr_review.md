@@ -1,6 +1,6 @@
 # PR Review Template
 
-> **Instructions:** This template provides a systematic code review checklist to ensure quality and architecture compliance before merging. Run this review after completing feature development but before merging to main.
+> **Instructions:** This template provides a systematic code review checklist to ensure CUDA correctness, benchmark integrity, and build discipline before merging. Run this review after completing feature development but before merging to main.
 
 ---
 
@@ -16,13 +16,18 @@
 2. **Generate Appropriate Diff:**
    - **If on `main`:** Run `git diff HEAD` to show uncommitted changes
    - **If on feature branch:** Run `git fetch origin main && git diff origin/main...HEAD` to show branch changes against latest main
+   - **Graceful no-remote fallback:** If there is no `origin` remote (common for coursework repos) or the fetch fails, fall back in this order and continue the review:
+     1. `git diff main...HEAD` — compare against the local `main` branch
+     2. `git diff HEAD~N` — compare against the last N commits that make up this unit of work (state which N you chose and why)
+     3. `git diff HEAD` — uncommitted changes only
+   - **Never abort the review because a remote is missing.** Document which comparison base you used in the Git State Analysis below.
 3. **List Changed Files:** Run `git diff --name-only [appropriate-range]` to identify all modified files
-4. **Categorize Changes:** Group files by type (components, pages, actions, lib, database, etc.)
+4. **Categorize Changes:** Group files by type (CUDA kernels, host C++, headers, build files, analysis scripts, results/report)
 
 ### Git State Analysis
 
 - **Current Branch:** [Branch name from git analysis]
-- **Comparison Base:** [main HEAD / uncommitted changes]
+- **Comparison Base:** [origin/main / local main / HEAD~N / uncommitted changes]
 - **Total Files Changed:** [Number from analysis]
 - **Lines Added:** [From git diff --stat]
 - **Lines Removed:** [From git diff --stat]
@@ -30,315 +35,252 @@
 ### Changed Files by Category
 
 ```
-📁 Database Changes:
-- [ ] lib/drizzle/schema/*.ts
-- [ ] drizzle/migrations/*.sql
+📁 CUDA Kernel Changes:
+- [ ] src/gpu_serial.cu
+- [ ] src/gpu_parallel.cu
+- [ ] src/*.cu (any other kernel files)
 
-📁 Backend/API Changes:
-- [ ] app/actions/*.ts
-- [ ] lib/*.ts
-- [ ] app/api/**/route.ts
+📁 Host/C++ Changes:
+- [ ] src/main.cpp
+- [ ] src/cpu_serial.cpp
 
-📁 Frontend Changes:
-- [ ] app/**/page.tsx
-- [ ] app/**/layout.tsx
-- [ ] components/**/*.tsx
+📁 Header Changes:
+- [ ] include/cuda_utils.h (CUDA_CHECK macro)
+- [ ] include/timing.h
+- [ ] include/data_gen.h
+- [ ] include/validation.h
 
-📁 Configuration Changes:
-- [ ] package.json
-- [ ] *.config.*
-- [ ] middleware.ts
+📁 Build Changes:
+- [ ] Makefile
+- [ ] CMakeLists.txt (if the project uses CMake)
+
+📁 Analysis Changes:
+- [ ] analysis/*.py
+- [ ] analysis/pyproject.toml
+- [ ] analysis/benchmark.mplstyle
+
+📁 Results & Report Changes:
+- [ ] results/*.csv
+- [ ] report/report.md and figures
 
 📁 Other Changes:
+- [ ] ai_docs/** (prep docs, tasks, experiments)
 - [ ] [Additional files]
 ```
 
----
-
-## 2. Architecture Compliance Review
-
-### 🚨 CRITICAL: Data Access Pattern Verification
-
-**Review each backend change against architecture rules:**
-
-#### Server Actions Compliance (`app/actions/[feature].ts`)
-
-- [ ] **✅ Correct Usage:** Only used for mutations (POST, PUT, DELETE operations)
-- [ ] **✅ File Structure:** Located in `app/actions/[feature].ts` files
-- [ ] **✅ Directives:** All functions use `'use server'` directive
-- [ ] **✅ Revalidation:** Mutations call `revalidatePath()` after data changes
-- [ ] **❌ Violations Found:** [List any incorrect usage]
-
-**Severity:** 🔴 **BLOCKING** - Must fix before merge
-
-#### Query Pattern Compliance
-
-- [ ] **✅ Simple Queries:** Direct database calls in server components for single table/basic WHERE
-- [ ] **✅ Complex Queries:** Proper use of `lib/[feature].ts` for JOINs, aggregations, reused logic
-- [ ] **✅ No Query API Routes:** No API routes created for internal data fetching
-- [ ] **❌ Violations Found:** [List any incorrect patterns]
-
-**Severity:** 🔴 **BLOCKING** - Must fix before merge
-
-#### API Routes Analysis (`app/api/**/route.ts`)
-
-- [ ] **✅ Valid Use Cases Only:** Only for webhooks, file exports, external API proxies, or public APIs
-- [ ] **❌ Invalid API Routes Found:** [List any routes that should be Server Actions or lib functions]
-- [ ] **✅ No Internal Data Routes:** No API routes for internal CRUD operations
-
-**Severity:** 🔴 **BLOCKING** - Must fix before merge
-
-### Component Organization Review
-
-#### File Structure Compliance
-
-- [ ] **✅ Component Organization:** All components in `components/[feature]/` directories
-- [ ] **✅ Page Structure:** Pages only contain imports and component usage
-- [ ] **✅ Route Files:** New pages have `loading.tsx` and `error.tsx` alongside `page.tsx`
-- [ ] **❌ Structure Violations:** [List any incorrect file placement]
-
-**Severity:** 🟡 **WARNING** - Should fix but not blocking
+> **Scaffolding note:** If parts of the project do not exist yet (e.g., `analysis/` has not been created), mark those categories N/A and review only what exists. A partially scaffolded repo is a normal state early in the build order.
 
 ---
 
-## 3. Database Safety Review
+## 2. Build & Flags Review
 
-### Migration Safety Protocol
+### 🚨 CRITICAL: Compile-Flag Consistency Verification
 
-#### 🚨 CRITICAL: Down Migration Verification
+**Review every build change against benchmark-fairness rules:**
 
-- [ ] **Migration Files Present:** Any new files in `drizzle/migrations/`?
-- [ ] **Down Migration Created:** For each migration, verify `down.sql` exists in subdirectory
-- [ ] **Safety Checks:** Down migration uses `IF EXISTS` clauses and includes data loss warnings
-- [ ] **Migration Applied Safely:** Verify `npm run db:migrate` was only run AFTER down migration creation
+#### Makefile / Build Changes
 
-**If ANY database migration exists without down migration:**
-**Severity:** 🔴 **BLOCKING** - NEVER merge without down migration files
+- [ ] **✅ Clean Build:** `make clean && make` succeeds with no errors (AI may run this — it is a quick compile check)
+- [ ] **✅ All Three Targets:** The build still produces all three implementations (CPU serial, GPU serial, GPU parallel) in the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+- [ ] **✅ Output Path Stable:** Binary still lands in `bin/` (gitignored); any name change is reflected everywhere it is referenced
+- [ ] **❌ Violations Found:** [List any build problems]
 
-#### Schema Change Analysis
+**Severity:** 🔴 **BLOCKING** — A broken build must never merge
 
-```sql
--- Review any schema changes for:
--- 1. Breaking changes to existing columns
--- 2. Missing indexes on frequently queried columns
--- 3. Data type changes that could cause data loss
--- 4. Foreign key constraints that could fail
+#### Flag Consistency Across Implementations
+
+- [ ] **✅ Identical Optimization Level:** Same `-O3` for every translation unit — no implementation quietly compiled at `-O0`
+- [ ] **✅ Identical Architecture Flag:** Same `-arch=sm_XX` for all `.cu` files
+- [ ] **✅ No Debug Flags in Default Target:** `-G`, `-g`, `-lineinfo` are absent from the default build (they change kernel performance); a separate `debug` target is acceptable
+- [ ] **✅ No Per-File Special-Casing:** No pattern rule that gives one implementation different flags than the others
+- [ ] **❌ Violations Found:** [List any flag divergence]
+
+**Severity:** 🔴 **BLOCKING** — Divergent flags invalidate every cross-implementation comparison
+
+---
+
+## 3. CUDA Correctness Gates
+
+### 🚨 CRITICAL: Canonical Quality-Gate Checklist
+
+**Check every changed kernel and host CUDA call against these gates:**
+
+- [ ] **✅ Error Checking:** Every CUDA API call is error-checked via the `CUDA_CHECK(...)` macro; `cudaGetLastError()` + `cudaDeviceSynchronize()` check after every kernel launch
+- [ ] **✅ Allocation Pairing:** Every `cudaMalloc` is paired with `cudaFree` — including the 6N-partials buffers (partial dots + partial norms) that live in global memory between the two kernels (spec §13.5); no leaks or errors under `compute-sanitizer` (👤 USER-run on the GPU machine when needed)
+- [ ] **✅ `__syncthreads()` Correctness:** Never inside divergent branches; a barrier between every tree-reduction halving stage
+- [ ] **✅ Launch Coverage:** Launch configuration matches the spec mapping (§5–§6): grid = 6N blocks × 256 threads, ONE dimension per thread via `dim = (blockIdx.x % 6) * 256 + threadIdx.x`; index arithmetic guarded for any N; kernel 2 covers all N candidates
+- [ ] **✅ Shared-Memory Sizing:** Shared-memory allocation consistent with block size (2 × 256 FP32 = 2 KiB per block: `sharedDot[256]` + `sharedNorm[256]`, spec §13.4)
+- [ ] **✅ Query Norm Once:** Query norm computed once and reused (spec §11), not recomputed per candidate (unless an intentionally documented naive baseline)
+- [ ] **✅ Numerical Parity:** All three implementations agree with the CPU reference within the documented tolerance (project default 1e-5 relative), at every sweep point tested (spec §18)
+- [ ] **✅ Timing Integrity:** Warmup run(s), ≥ 5 timed repetitions reported as median, CUDA events for kernel times, separate H2D / kernel-1 / kernel-2 / D2H / end-to-end measurements plus transfer fraction (spec §17), identical seeded input data across all implementations at each sweep point
+- [ ] **✅ Flag Consistency:** Consistent compile flags across all three implementations (`-O3`, same `-arch=sm_XX`)
+- [ ] **❌ Gate Violations Found:** [List each with file:line]
+
+**Severity:** 🔴 **BLOCKING** — Must fix before merge
+
+> Deep dives: flags → Section 2, timing → Section 4, numerical parity → Section 5. This section is the canonical gate list; the sections below examine the changed code in detail.
+
+---
+
+## 4. Benchmark-Integrity Review
+
+### Timing Placement Verification
+
+- [ ] **✅ Events Bracket Only Each Kernel:** `cudaEventRecord(start)` → launch → `cudaEventRecord(stop)` → `cudaEventSynchronize(stop)` → `cudaEventElapsedTime`; nothing else inside the event pair — with SEPARATE event pairs for kernel 1 (partials) and kernel 2 (cross-block reduction + final cosine)
+- [ ] **✅ Phase Timers Are Separate:** H2D transfer, kernel 1, kernel 2, D2H transfer, and end-to-end each measured independently (spec §17) — no phase silently absorbed into another; transfer fraction derivable from the parts
+- [ ] **✅ Warmup Preserved:** Warmup run(s) still execute before the timed repetitions (documented count)
+- [ ] **✅ Repetition Protocol Preserved:** ≥ 5 timed repetitions reported as median; any change to the repetition count is documented and applied to all implementations at all sweep points
+- [ ] **❌ Timing Issues Found:** [List with file:line]
+
+**Severity:** 🔴 **BLOCKING** — Broken timing produces unusable results
+
+### Measurement Fairness
+
+- [ ] **✅ Identical Inputs:** All three implementations consume the same seeded query and candidate data — same seed, same generator path, same 1,536 dimensions — at each sweep point N
+- [ ] **✅ Sweep Coverage Preserved:** The candidate-count sweep N ∈ {100, 1,000, 10,000, 100,000} (spec §15) still runs for all implementations; if GPU serial is capped at large N because it is impractically slow, the cap is documented in the results (spec §15.1)
+- [ ] **✅ Symmetric Timing Changes:** Any change to what is timed (or how) is applied to ALL THREE implementations, never just one
+- [ ] **✅ No Debug Output in Timed Regions:** No `printf` inside kernels, no host I/O (`std::cout`, `fprintf`, CSV writes) between a start/stop timing pair
+- [ ] **✅ No Hidden Work Migration:** Allocation, data generation, or query-norm computation has not silently moved into or out of a timed region for one implementation only
+- [ ] **❌ Fairness Issues Found:** [List with file:line]
+
+**Severity:** 🔴 **BLOCKING** — Asymmetric measurement invalidates both hypothesis tests (spec §16) and corrupts the crossover analysis (spec §15)
+
+### CSV Schema Stability
+
+- [ ] **✅ Columns Unchanged:** The results CSV schema (column names, order, units) is unchanged — including the sweep-point column (N) and the per-phase columns (H2D, kernel 1, kernel 2, D2H, end-to-end, transfer fraction) — OR
+- [ ] **✅ Coordinated Update:** Schema changes come with matching updates to `analysis/` scripts and any docs that describe the schema, in the same changeset
+- [ ] **✅ Units Explicit:** New columns state units (ms, comparisons/sec) in the header or docs
+- [ ] **✅ Sweep Rows Intact:** One row (or row group) per sweep point survives — the time-vs-N and speedup-vs-N plots and crossover derivation depend on it
+- [ ] **❌ Schema Issues Found:** [List with file:line]
+
+**Severity:** 🔴 **BLOCKING** if analysis scripts would break; 🟡 **WARNING** for cosmetic drift
+
+---
+
+## 5. Numerical-Correctness Review
+
+### Validation Coverage
+
+- [ ] **✅ Tolerance Checks Present:** Validation compares GPU serial and GPU parallel scores against the CPU reference with the documented tolerance (project default 1e-5 relative, spec §18)
+- [ ] **✅ Validation Passes:** The benchmark binary in quick `--validate` mode reports PASS for all three implementations at the baseline N (AI may run this — it is a quick correctness check); parity at larger sweep points is confirmed during the 👤 USER-run sweep
+- [ ] **✅ Tolerance Unchanged:** The tolerance has NOT been loosened; if it was, a written numerical justification exists (e.g., a deliberate accumulation-order change with error analysis)
+- [ ] **✅ Edge Cases Guarded:** Zero-norm and denormal cases handled (no division by zero in the cosine denominator)
+- [ ] **❌ Validation Issues Found:** [List with file:line]
+
+**Severity:** 🔴 **BLOCKING** — Performance numbers for incorrect code are meaningless
+
+### Floating-Point Change Analysis
+
+```cpp
+// Review any changed reduction or accumulation code for:
+// 1. Reordered FP additions (tree reduction restructure, per-thread multiple accumulators)
+// 2. Changed accumulation precision (float vs double partials)
+// 3. Fused-multiply-add differences introduced by code motion
+// 4. Removed or weakened bounds guards that let garbage values into a sum
 ```
 
-- [ ] **Non-Breaking Changes:** Schema changes are backward compatible
-- [ ] **Index Optimization:** New frequently-queried columns have appropriate indexes
-- [ ] **Data Preservation:** No risk of data loss during migration
-- [ ] **❌ Issues Found:** [List any schema concerns]
+- [ ] **✅ Accumulation Changes Flagged:** Any reordering of FP accumulation is called out and re-validated — it is NOT a no-op
+- [ ] **✅ Bounds Guards Intact:** No index-arithmetic guard (dimension bounds, `candidateID` range checks in kernel 1, `cand < N` coverage checks in kernel 2) removed or weakened
+- [ ] **✅ Parity Re-Confirmed:** Validation re-run after the change, not assumed from before
+- [ ] **❌ Issues Found:** [List any numerical concerns]
 
-**Severity:** 🔴 **BLOCKING** - Must resolve before merge
+**Severity:** 🔴 **BLOCKING** — Must resolve before merge
 
 ---
 
-## 4. Code Quality Review
+## 6. Code Quality Review
 
-### TypeScript & Code Standards
+### C++/CUDA Code Standards
 
 #### Mandatory Code Patterns
 
-- [ ] **✅ Early Returns:** Code uses early returns instead of nested if-else statements
-- [ ] **✅ Async/Await:** Uses async/await instead of .then() chaining
-- [ ] **✅ Error Handling:** Proper try/catch blocks for async operations
-- [ ] **✅ Type Safety:** All TypeScript errors resolved
+- [ ] **✅ Early Returns:** Host code uses early returns instead of nested if-else pyramids
+- [ ] **✅ Resource Cleanup:** Device allocations released on every path — RAII wrapper or a single exit path; no leaked `cudaMalloc` on error returns
+- [ ] **✅ Error Handling:** Host-side failures (file I/O, argument parsing, allocation) handled gracefully with clear messages
+- [ ] **✅ Named Constants:** Dimensions, blocks-per-candidate, and block size come from one constants header — no magic `1536` / `6` / `256` literals scattered through the code (the candidate count N is a runtime sweep parameter, not a hardcoded literal)
 - [ ] **❌ Pattern Violations:** [List any code style issues]
 
-**Severity:** 🟡 **WARNING** - Should fix for maintainability
+**Severity:** 🟡 **WARNING** — Should fix for maintainability
 
 #### Code Quality Checklist
 
 - [ ] **Proper Error Handling:** All error scenarios handled gracefully
-- [ ] **Comprehensive Comments:** Complex logic documented with comments
-- [ ] **No Console Logs:** Development console.log statements removed
-- [ ] **Dead Code Removed:** No commented-out code or unused imports
-- [ ] **Empty Functions Eliminated:** Functions containing only `pass` or empty bodies removed
-- [ ] **Unused Callbacks Removed:** Callback functions that serve no purpose deleted entirely
-- [ ] **Consistent Naming:** Variables, functions, and components follow naming conventions
+- [ ] **Comprehensive Comments:** Non-obvious kernel logic (reduction stages, index math, warp tricks) documented with comments
+- [ ] **No Debug Output Left In:** Stray debug `printf`/`std::cerr` lines removed (intentional program output is fine)
+- [ ] **Dead Code Removed:** No commented-out code, `#if 0` blocks, or unused functions
+- [ ] **Empty Functions Eliminated:** Functions with empty bodies or placeholder comments removed
+- [ ] **Unused Kernels Removed:** Kernel variants kept "for reference" deleted entirely — git history is the reference
+- [ ] **Consistent Naming:** Variables, functions, and kernels follow the project naming conventions
 
 **🚨 CRITICAL DEAD CODE PATTERNS TO REMOVE IMMEDIATELY:**
 
-- [ ] **Empty callback functions** - `def callback(): pass` → DELETE entirely
-- [ ] **Unused initialization functions** - Remove, don't just document
-- [ ] **No-op functions** - If it only contains `pass`, remove it
-- [ ] **Placeholder functions** - Remove rather than keep with TODO comments
+- [ ] **Empty functions** — `void warmup_device() {}` → DELETE entirely
+- [ ] **Commented-out kernel experiments** — `#if 0` blocks and commented launches → DELETE, don't preserve
+- [ ] **No-op functions** — if the body does nothing, remove the function
+- [ ] **Placeholder functions** — remove rather than keep with TODO comments
 
-**Severity:** 🔴 **BLOCKING** - Dead code must be removed, not documented
-
----
-
-## 5. Frontend Quality Review
-
-### Responsive Design Compliance
-
-- [ ] **✅ Mobile-First:** Components use mobile-first approach with Tailwind breakpoints
-- [ ] **✅ Breakpoint Coverage:** Tested on mobile (320px+), tablet (768px+), desktop (1024px+)
-- [ ] **✅ Touch Targets:** Interactive elements are appropriately sized for mobile
-- [ ] **❌ Responsive Issues:** [List any mobile usability problems]
-
-**Severity:** 🟡 **WARNING** - Important for user experience
-
-### Theme Support Verification
-
-- [ ] **✅ Dark Mode Support:** All new components support both light and dark themes
-- [ ] **✅ CSS Variables:** Uses theme CSS variables instead of hardcoded colors
-- [ ] **✅ Dark Mode Testing:** Components tested in both theme modes
-- [ ] **❌ Theme Issues:** [List any theme-related problems]
-
-**Severity:** 🟡 **WARNING** - Required for consistency
-
-### Accessibility Compliance
-
-- [ ] **✅ WCAG AA Guidelines:** Components follow accessibility standards
-- [ ] **✅ Semantic HTML:** Proper use of semantic HTML elements
-- [ ] **✅ ARIA Labels:** Interactive elements have appropriate ARIA labels
-- [ ] **✅ Keyboard Navigation:** All interactive elements accessible via keyboard
-- [ ] **❌ Accessibility Issues:** [List any a11y concerns]
-
-**Severity:** 🟡 **WARNING** - Important for inclusivity
-
-### Context Usage & Prop Drilling Analysis
-
-- [ ] **✅ Context Provider Utilization:** Components use available context providers instead of receiving props for already-available data
-- [ ] **✅ No Duplicate Data Fetching:** Child components don't re-fetch data that parent layouts/providers already have
-- [ ] **✅ Proper Hook Usage:** Components use context hooks when rendered inside corresponding providers
-- [ ] **❌ Context Usage Issues Found:** [List components with prop drilling or unused context]
-
-**Critical Context Providers to Check:**
-
-- **UserContext (`useUser()`)**: User data (userId, email, userRole, subscription info)
-- **UsageContext (`useUsage()`)**: Usage tracking and billing data
-- **[All Other Context Providers]**: Check for any other context providers in the application
-
-**Common Anti-Patterns to Flag:**
-
-```typescript
-// ❌ BAD: Component inside UserProvider but receives user data as props
-<UserProvider value={userData}>
-  <ProfilePage user={userData} subscription={subscriptionData} /> {/* Unnecessary props */}
-</UserProvider>
-
-// ✅ GOOD: Component uses context directly
-<UserProvider value={userData}>
-  <ProfilePage /> {/* Uses useUser() hook inside */}
-</UserProvider>
-
-// ❌ BAD: Duplicate auth/data fetching when layout already handles it
-async function ProtectedPage() {
-  const user = await getCurrentUser(); // Layout already did this!
-  const subscription = await getUserSubscription(); // Available in context!
-}
-
-// ✅ GOOD: Use layout's authentication and context
-function ProtectedPage() {
-  const user = useUser(); // From layout's UserProvider
-  const { subscription } = useUsage(); // From layout's UsageProvider
-}
-```
-
-**Detection Strategy:**
-
-- [ ] **Scan for components inside providers** that receive provider data as props
-- [ ] **Check protected routes** for duplicate authentication/data fetching
-- [ ] **Verify context hook usage** in components rendered inside context providers
-- [ ] **Look for repeated database queries** for data already available in context
-- [ ] **Check all context providers**, not just UserContext/UsageContext
-
-**Severity:** 🟡 **WARNING** - Reduces maintainability and performance
+**Severity:** 🔴 **BLOCKING** — Dead code must be removed, not documented
 
 ---
 
-## 6. Security Review
+## 7. Analysis-Script Review
 
-### Input Validation & Security
+### Python Quality Gates (analysis/)
 
-- [ ] **✅ Input Sanitization:** All user inputs properly validated and sanitized
-- [ ] **✅ XSS Protection:** No potential XSS vulnerabilities in user-generated content
-- [ ] **✅ SQL Injection:** All database queries use parameterized queries (Drizzle ORM)
-- [ ] **✅ Authentication Checks:** Protected routes verify authentication properly
-- [ ] **✅ Authorization Verification:** User permissions checked before sensitive operations
-- [ ] **❌ Security Concerns:** [List any security vulnerabilities]
+- [ ] **✅ Lint Clean:** `uv run ruff check .` passes with zero findings (AI may run this)
+- [ ] **✅ Types Clean:** `uv run mypy .` passes with zero errors (AI may run this)
+- [ ] **✅ No `Any` Types:** No explicit `Any` annotations and no functions left untyped so they degrade to `Any`
+- [ ] **✅ No Suppression Comments:** No new `# type: ignore` or `# noqa` without a written reason
+- [ ] **❌ Quality Issues Found:** [List with file:line]
 
-**Severity:** 🔴 **BLOCKING** - Must fix all security issues
+**Severity:** 🔴 **BLOCKING** — Lint/type errors must be fixed before merge
 
-### Data Exposure Analysis
+### Plot & Schema Consistency
 
-- [ ] **✅ Sensitive Data Protection:** No passwords, API keys, or sensitive data in client code
-- [ ] **✅ Server Action Security:** Server actions validate user permissions
-- [ ] **✅ API Route Protection:** API routes (if any) implement proper authentication
-- [ ] **❌ Data Exposure Risks:** [List any data security concerns]
+- [ ] **✅ Columns Exist:** Every CSV column the scripts reference exists in the current results schema (cross-check against Section 4)
+- [ ] **✅ Style Applied:** Plots load `analysis/benchmark.mplstyle` rather than restyling ad hoc
+- [ ] **✅ Portable Paths:** Scripts read `results/*.csv` via relative/configurable paths — no hardcoded machine-specific paths
+- [ ] **✅ Labels Honest:** Axis labels and units match what the CSV actually contains (ms vs s, log vs linear noted)
+- [ ] **❌ Consistency Issues Found:** [List with file:line]
 
-**Severity:** 🔴 **BLOCKING** - Critical for data protection
-
----
-
-## 7. Performance Review
-
-### Performance Impact Analysis
-
-- [ ] **✅ Bundle Size:** New dependencies don't significantly increase bundle size
-- [ ] **✅ Database Queries:** New queries are optimized with appropriate indexes
-- [ ] **✅ Image Optimization:** Images are properly optimized and sized
-- [ ] **✅ Code Splitting:** Large components or features use proper code splitting
-- [ ] **❌ Performance Issues:** [List any performance concerns]
-
-**Severity:** 🟡 **WARNING** - Monitor for production impact
-
-### Caching & Optimization
-
-- [ ] **✅ Caching Strategy:** Appropriate use of Next.js caching mechanisms
-- [ ] **✅ Revalidation:** Proper revalidation after data mutations
-- [ ] **✅ Static Generation:** Pages that can be static are properly configured
-- [ ] **❌ Optimization Opportunities:** [List any missed optimizations]
-
-**Severity:** 🟡 **WARNING** - Good to optimize
+**Severity:** 🔴 **BLOCKING** if scripts break on the current schema; 🟡 **WARNING** for cosmetic issues
 
 ---
 
-## 8. Testing & Validation Review
+## 8. Docs & Results Review
 
-### Manual Testing Checklist
+### Regeneration Check for Timing-Relevant Changes
 
-- [ ] **✅ Feature Functionality:** All new features work as expected
-- [ ] **✅ Edge Case Testing:** Boundary conditions and edge cases handled
-- [ ] **✅ Error State Testing:** Error conditions display appropriate messages
-- [ ] **✅ Cross-Browser Testing:** Features work in major browsers
-- [ ] **❌ Testing Issues:** [List any functional problems]
+**A change is timing-relevant if it touches:** kernels, the timing harness, compile flags, data generation/sizes, sweep points, or repetition/warmup counts.
 
-**Severity:** 🔴 **BLOCKING** - Must work correctly
+- [ ] **✅ Results Regenerated:** If timing-relevant code changed, the CSVs in `results/` were regenerated AFTER the change across the full sweep N ∈ {100, 1,000, 10,000, 100,000} (👤 USER-run on the GPU machine — flag as a required user step, do not run the sweep yourself)
+- [ ] **✅ Figures Regenerated:** Report figures rebuilt from the fresh CSVs — including the log-log time-vs-N and speedup-vs-N plots
+- [ ] **✅ Report Numbers Current:** `report/report.md` cites the regenerated numbers — no stale speedups, and no stale kernel-only / end-to-end crossover points (spec §15.2), presented as current
+- [ ] **✅ Run Configuration Recorded:** GPU model, `-arch` flag, sweep points, warmup/repetition counts, and seed recorded alongside the results
+- [ ] **❌ Staleness Found:** [List which artifacts are stale and the exact rerun steps]
 
-### Integration Testing
+**Severity:** 🔴 **BLOCKING** if the report presents stale measurements as current; 🟡 **WARNING** if results are merely pending a rerun (list the 👤 USER steps)
 
-- [ ] **✅ Data Flow:** End-to-end data flow works correctly
-- [ ] **✅ Authentication Flow:** Login/logout and protected routes work
-- [ ] **✅ External Integrations:** Third-party service integrations function properly
-- [ ] **❌ Integration Issues:** [List any integration problems]
+### Documentation Quality
 
-**Severity:** 🔴 **BLOCKING** - Must integrate properly
-
----
-
-## 9. Documentation & Maintenance
-
-### Code Documentation
-
-- [ ] **✅ Component Documentation:** Complex components have clear documentation
-- [ ] **✅ API Documentation:** New server actions and lib functions documented
-- [ ] **✅ Schema Documentation:** Database changes documented in schema files
+- [ ] **✅ Spec Alignment:** Changed behavior still matches the spec (`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`) or the deviation is documented
+- [ ] **✅ Prep Docs Updated:** Any affected `ai_docs/prep/` design docs updated (CLI flags, data design, output design)
 - [ ] **❌ Documentation Gaps:** [List any missing documentation]
 
-**Severity:** 🟡 **WARNING** - Helpful for maintenance
+**Severity:** 🟡 **WARNING** — Helpful for maintenance
 
-### Environment Configuration
+---
 
-- [ ] **✅ Environment Variables:** Any new env vars documented in .env.example
-- [ ] **✅ Configuration Updates:** Config files updated appropriately
-- [ ] **✅ Deploy Requirements:** Any special deployment requirements noted
+## 9. Environment & Reproducibility Review
+
+### Build & Run Environment
+
+- [ ] **✅ Makefile Variables Documented:** Overridable knobs (`ARCH`, compiler path) documented where they are introduced
+- [ ] **✅ Remote-Machine Notes Current:** If build or run steps changed, the SSH/cluster instructions still work (module loads, scheduler notes)
+- [ ] **✅ Seeds Deterministic:** Data generation remains seeded and reproducible run-to-run
 - [ ] **❌ Config Issues:** [List any configuration problems]
 
-**Severity:** 🟡 **WARNING** - Important for deployment
+**Severity:** 🟡 **WARNING** — Important for reproducibility on the GPU machine
 
 ---
 
@@ -364,8 +306,8 @@ function ProtectedPage() {
 
 ### ✅ Compliant Areas
 
-- [List areas that fully comply with standards]
-- [Highlight particularly good patterns or implementations]
+- [List areas that fully comply with the quality gates]
+- [Highlight particularly good patterns — e.g., a clean reduction, well-factored timing harness]
 
 ---
 
@@ -377,37 +319,37 @@ function ProtectedPage() {
 
 **🔍 Project Type Detection:**
 
-<!-- AI Agent: Detect project type first to choose correct template -->
+<!-- AI Agent: Detect the affected technology first to choose the correct template -->
 
-- [ ] **Check for TypeScript/Next.js:** `package.json` + `tsconfig.json` + `.tsx` files
-- [ ] **Check for Python:** `pyproject.toml` + `.py` files
-- [ ] **Mixed Projects:** Multiple project types in different directories
+- [ ] **Check for C++/CUDA:** `Makefile` + `src/*.cu` / `src/*.cpp` / `include/*.h` files
+- [ ] **Check for Python:** `analysis/pyproject.toml` + `.py` files
+- [ ] **Mixed Changes:** Issues spanning both the benchmark code and the analysis scripts
 
 **🤖 AI Agent Technology-Specific Escalation:**
 
-#### **For TypeScript/Next.js Issues:**
+#### **For C++/CUDA Issues:**
 
-> "I found [X] blocking issues in TypeScript/React code that need to be resolved before merging. Would you like me to create a new task document using `task_template.md` to systematically fix these TypeScript/frontend issues?"
+> "I found [X] blocking issues in the C++/CUDA benchmark code that need to be resolved before merging. Would you like me to create a new task document using `task_template.md` to systematically fix these kernel/host issues?"
 
-#### **For Python Issues:**
+#### **For Python Analysis Issues:**
 
-> "I found [X] blocking issues in Python code that need to be resolved before merging. Would you like me to create a new task document using `python_task_template.md` to systematically fix these Python/backend issues?"
+> "I found [X] blocking issues in the Python analysis scripts that need to be resolved before merging. Would you like me to create a new task document using `python_task_template.md` to systematically fix these analysis issues?"
 
-#### **For Mixed Project Issues:**
+#### **For Mixed Issues:**
 
-> "I found blocking issues in both TypeScript and Python code. Would you like me to create:
+> "I found blocking issues in both the C++/CUDA code and the Python analysis scripts. Would you like me to create:
 >
-> - A `task_template.md` task for the TypeScript/frontend issues
-> - A `python_task_template.md` task for the Python/backend issues"
+> - A `task_template.md` task for the C++/CUDA issues
+> - A `python_task_template.md` task for the analysis-script issues"
 
 **If user approves task creation:**
 
-1. **Detect issue types:** Categorize issues by technology (TS/React vs Python)
+1. **Detect issue types:** Categorize issues by technology (C++/CUDA vs Python analysis)
 2. **Create appropriate task document(s):**
-   - TypeScript issues → `task_template.md`
-   - Python issues → `python_task_template.md`
+   - C++/CUDA issues → `task_template.md`
+   - Python analysis issues → `python_task_template.md`
 3. **Place in correct directory:** `ai_docs/tasks/` with appropriate numbering
-4. **Include technology-specific scope:** All relevant issues for that tech stack
+4. **Include technology-specific scope:** All relevant issues for that layer
 5. **Wait for user approval** before implementing fixes
 
 ### Remediation Workflow
@@ -424,17 +366,19 @@ function ProtectedPage() {
 ### Pre-Merge Validation
 
 - [ ] **🔴 All Blocking Issues Resolved:** No red flag items remaining
-- [ ] **🗃️ Git State Clean:** All changes committed and pushed
+- [ ] **🏗️ Build Clean:** `make clean && make` succeeds with no warnings introduced
+- [ ] **✔️ Validation PASS ×3:** CPU serial, GPU serial, and GPU parallel all agree within the documented tolerance (project default 1e-5 relative)
+- [ ] **🗃️ Git State Clean:** All changes committed (and pushed, if a remote exists)
 - [ ] **🔍 Final Diff Review:** One last review of the complete changeset
 - [ ] **📋 Checklist Complete:** All sections of this review completed
-- [ ] **✅ Ready for Merge:** Code meets all quality and architecture standards
+- [ ] **✅ Ready for Merge:** Code meets all quality gates and benchmark-integrity standards
 
 ### Post-Review Actions
 
-- [ ] **Create GitHub PR:** With summary of changes and review results
-- [ ] **Request Team Review:** If additional review needed
-- [ ] **Deploy to Staging:** Test in staging environment
-- [ ] **Monitor Deployment:** Watch for any post-deployment issues
+- [ ] **Create PR (if remote exists):** With summary of changes and review results; otherwise merge the local branch
+- [ ] **Request Second Review:** If additional review is needed
+- [ ] **👤 Re-run Full Benchmark:** USER runs the full sweep on the target GPU machine after merge (machine-state consistency and cluster etiquette — never AI-run)
+- [ ] **Archive Results:** Fresh CSVs committed to `results/` and figures regenerated
 
 ---
 
@@ -446,22 +390,22 @@ function ProtectedPage() {
 
 1. **GIT ANALYSIS FIRST (Required)**
    - [ ] **Detect Current Branch:** Use `git branch --show-current`
-   - [ ] **Generate Appropriate Diff:** Based on main vs feature branch
-   - [ ] **Fetch Latest Main:** Ensure comparison against latest main branch
+   - [ ] **Generate Appropriate Diff:** origin/main if available; otherwise the no-remote fallback chain (local main → HEAD~N → HEAD)
+   - [ ] **Document Comparison Base:** State exactly what the diff is measured against
    - [ ] **List All Changed Files:** Categorize by type and impact
-   - [ ] **Document Git State:** Fill in Git State Analysis section
+   - [ ] **Document Git State:** Fill in the Git State Analysis section
 
-2. **ARCHITECTURE REVIEW SECOND (Critical)**
-   - [ ] **Verify Data Access Patterns:** Check every backend change against architecture rules
-   - [ ] **Flag Architecture Violations:** Mark as 🔴 BLOCKING immediately
-   - [ ] **Review Component Organization:** Ensure proper file structure
-   - [ ] **Check Database Safety:** Verify down migrations exist for ALL schema changes
+2. **CUDA & BUILD GATES SECOND (Critical)**
+   - [ ] **Run the Canonical Gates:** Check every changed kernel and CUDA call against Section 3
+   - [ ] **Flag Gate Violations:** Mark as 🔴 BLOCKING immediately
+   - [ ] **Verify Flag Consistency:** Same `-O3` and `-arch=sm_XX` across all three implementations
+   - [ ] **Check Benchmark Integrity:** Timing placement, warmup, identical inputs, CSV schema
 
 3. **QUALITY REVIEW THIRD (Comprehensive)**
-   - [ ] **Code Standards:** Check TypeScript, early returns, async/await patterns
-   - [ ] **Frontend Standards:** Verify responsive design, theme support, accessibility
-   - [ ] **Security Analysis:** Review input validation, authentication, data exposure
-   - [ ] **Performance Check:** Assess bundle size, queries, optimization opportunities
+   - [ ] **Numerical Correctness:** Tolerance checks present, `--validate` passes, no loosened tolerance
+   - [ ] **Code Standards:** Early returns, cleanup paths, named constants, comments on tricky kernel logic
+   - [ ] **Analysis Scripts:** ruff/mypy clean, no `Any`, plots consistent with the CSV schema
+   - [ ] **Docs & Results:** Regeneration needed? Stale numbers cited anywhere?
 
 4. **ISSUE DOCUMENTATION FOURTH (Systematic)**
    - [ ] **Categorize by Severity:** 🔴 BLOCKING vs 🟡 WARNING
@@ -471,7 +415,7 @@ function ProtectedPage() {
 
 5. **REMEDIATION OFFER FIFTH (Automated)**
    - [ ] **Ask About Task Creation:** For any blocking issues found
-   - [ ] **Create Task Document:** If user approves, use task_template.md
+   - [ ] **Create Task Document:** If user approves, use `task_template.md` / `python_task_template.md`
    - [ ] **Wait for Approval:** Never start fixes without user approval
    - [ ] **Document Process:** Track remediation progress
 
@@ -479,20 +423,28 @@ function ProtectedPage() {
 
 #### 🔴 **AUTOMATIC BLOCKING CONDITIONS:**
 
-- **Missing Down Migrations:** ANY database migration without corresponding down.sql
-- **Architecture Violations:** API routes for internal data operations
-- **Security Vulnerabilities:** XSS, injection, or authentication bypass risks
-- **Broken Functionality:** Features that don't work as intended
-- **TypeScript Errors:** Any unresolved TypeScript compilation errors
-- **Dead Code Present:** Functions containing only `pass`, unused callbacks, empty initializers
+- **Unchecked CUDA API Call:** ANY changed line calling a CUDA API without `CUDA_CHECK(...)`
+- **Unchecked Kernel Launch:** A kernel launch without `cudaGetLastError()` + `cudaDeviceSynchronize()` check after it
+- **Removed/Weakened Bounds Guard:** Any guard on dimension or candidate indexing removed or loosened
+- **Asymmetric Timing Change:** Timing changed for one implementation but not the others
+- **Loosened Tolerance:** Validation tolerance loosened without written numerical justification
+- **Commented-Out Code Left In:** `#if 0` blocks, commented launches, or dead functions remaining in the changeset
+- **Build Failure:** `make clean && make` does not succeed
+- **Validation FAIL:** Any implementation outside the 1e-5 relative tolerance
 
 #### 🟡 **AUTOMATIC WARNING CONDITIONS:**
 
-- **Code Style Violations:** Not using early returns or async/await patterns
-- **Missing Responsive Design:** Components not tested on mobile
-- **Theme Support Issues:** Components not supporting dark mode
-- **Performance Concerns:** Significant bundle size increases
-- **Accessibility Issues:** Missing ARIA labels or keyboard navigation
+- **Magic Numbers Introduced:** Literal `1536` / `6` / `256` values instead of the named constants, or a hardcoded candidate count where the runtime sweep parameter belongs
+- **Missing Comments on Tricky Code:** Reduction stages or index math with no explanation
+- **Uncoordinated CSV Drift:** Cosmetic schema changes without doc updates
+- **Stale Results Pending:** Timing-relevant change merged with results rerun still outstanding (list the 👤 USER steps)
+- **Style Violations:** Nested if-else pyramids, inconsistent naming, ad-hoc cleanup paths
+- **Unexplained Perf Shift:** Quick sanity timing differs noticeably from the last recorded numbers with no stated cause
+
+### Command-Execution Boundaries
+
+- ✅ **AI MAY run:** `make` / `nvcc -c` compile checks, the binary in quick `--validate` mode, short single-run timing sanity checks, `uv run ruff check` / `uv run mypy` on `analysis/`
+- ❌ **AI MUST NOT run:** full benchmark sweeps, profiling sessions (`nsys`, `ncu`, `compute-sanitizer`), anything submitted to a cluster scheduler (`sbatch`/`srun`), or long jobs on shared login nodes — these are 👤 USER-run steps, because benchmark runs must be controlled by the user for machine-state consistency (thermal, contention) and cluster etiquette
 
 ### Communication Standards
 
@@ -505,34 +457,35 @@ function ProtectedPage() {
 
 ### Dead Code Detection Protocol
 
-- [ ] **🔍 SCAN FOR**: Functions containing only `pass` statements
-- [ ] **🔍 SCAN FOR**: Callback functions that serve no purpose
-- [ ] **🔍 SCAN FOR**: Empty initialization methods with just comments
-- [ ] **🔍 SCAN FOR**: Unused imports after function removal
+- [ ] **🔍 SCAN FOR**: Functions with empty bodies or comment-only bodies
+- [ ] **🔍 SCAN FOR**: `#if 0` blocks and commented-out kernel launches
+- [ ] **🔍 SCAN FOR**: Kernel variants and helpers that nothing calls
+- [ ] **🔍 SCAN FOR**: Unused includes and declarations after function removal
 - [ ] **⚡ ACTION**: DELETE immediately, don't suggest documentation updates
-- [ ] **⚡ ACTION**: Remove associated imports when functions are deleted
+- [ ] **⚡ ACTION**: Remove associated declarations from `include/` when functions are deleted
 
 **Example of Correct Dead Code Handling:**
 
-```python
-# ❌ WRONG RESPONSE: "Update documentation in empty function"
-def initialize_state(context):
-    """Initialize state - currently no-op as framework handles this."""
-    pass
+```cpp
+// ❌ WRONG RESPONSE: "Update the comment in the empty function"
+void warmup_device() {
+    // Warmup no longer needed — the timing harness performs its own warmup run.
+}
 
-# ✅ CORRECT RESPONSE: "DELETE this function entirely"
-# Remove the function, remove the import, remove the callback reference
+// ✅ CORRECT RESPONSE: "DELETE this function entirely"
+// Remove the function, remove its declaration from include/, remove every call site.
 ```
 
 ### Quality Assurance
 
-- [ ] **Double-Check Architecture:** Verify every backend change against the decision flowchart
-- [ ] **Validate Git Analysis:** Ensure diff covers all actual changes
+- [ ] **Double-Check the Gates:** Verify every changed kernel and CUDA call against the Section 3 checklist
+- [ ] **Validate Git Analysis:** Ensure the diff covers all actual changes (and the fallback base was sensible)
 - [ ] **Confirm Issue Severity:** Verify blocking vs warning classifications
-- [ ] **Review Fix Recommendations:** Ensure suggestions are technically sound
+- [ ] **Review Fix Recommendations:** Ensure suggestions are technically sound CUDA/C++
 
 ---
 
-_Template Version: 1.0_  
-_Last Updated: December 19, 2024_  
-_Created By: ShipKit AI Development Team_
+_Template Version: 2.0_
+_Last Updated: 2026-09-15_
+
+*Adapted for the CUDA Vector Similarity Benchmark from ShipKit templates (Brandon Hancock)*

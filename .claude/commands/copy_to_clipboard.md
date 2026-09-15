@@ -261,7 +261,7 @@ sudo pacman -S xsel
 
 ### Example 2: Copy Markdown Code Block
 
-**User Goal**: Copy markdown formatted content (like the SOAP guidelines earlier)
+**User Goal**: Copy markdown formatted content (like the benchmark results comparison table earlier)
 
 **Process**:
 1. Detect OS
@@ -295,7 +295,7 @@ sudo pacman -S xsel
 
 ## Integration with Markdown Conversion
 
-When copying markdown content (like converted SOAP guidelines):
+When copying markdown content (like the converted benchmark results comparison table):
 
 1. Accept the markdown source
 2. Keep formatting intact (don't convert to HTML)
