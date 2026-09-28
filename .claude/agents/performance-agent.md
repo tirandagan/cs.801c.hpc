@@ -389,7 +389,7 @@ const auto t1 = std::chrono::steady_clock::now();
 kernel time: 0.006 ms      → claimed "35x faster than CPU serial"
 ```
 
-0.006 ms is suspicious on its face: it is launch-enqueue cost, and it would read the same for 100 candidates or 100,000. After adding `cudaDeviceSynchronize()` before the stop timestamp:
+0.006 ms is suspicious on its face: it is launch-enqueue cost, and it would read the same for 100 candidates or 100,000. That is also the cheapest way to detect the bug across a sweep - a "kernel time" that is flat from N = 100 to N = 100,000 is not a measurement, it is an enqueue. After adding `cudaDeviceSynchronize()` before the stop timestamp:
 
 ```text
 kernel time: 0.021 ms      → actual kernel-only speedup ~10x
@@ -397,31 +397,40 @@ kernel time: 0.021 ms      → actual kernel-only speedup ~10x
 
 Still a win - but the claim changed by 3.5x. A synchronous `cudaMemcpy` D2H after the kernel also forces completion, which is why some buggy harnesses "work" until someone reorders the code. Never rely on that accident: synchronize explicitly or use events.
 
-### Phase Decomposition: H2D / Kernel / D2H
+### Phase Decomposition: H2D / Kernel 1 / Kernel 2 / D2H
 
-The spec's measurement section (spec §16, Benchmark Measurements) requires GPU implementations to report host-to-device transfer, kernel execution, device-to-host transfer, and total end-to-end time **separately**. Chained events in one stream decompose all phases in a single pass:
+The spec's measurement section (spec §17, Benchmark Measurements) requires GPU implementations to report host-to-device transfer, **kernel 1 execution, kernel 2 execution**, device-to-host transfer, total end-to-end time, and the fraction of end-to-end time spent in transfers - **separately, at every sweep point**. `kernel2_ms` is not an optional appendix: the two-kernel structure is the design (spec §9-§10), so the second kernel is a standard timed quantity.
+
+Chained events in one stream decompose all phases in a single pass:
 
 ```cpp
 struct PhaseTimes {
-    float  h2d_ms    = 0.0f;
-    float  kernel_ms = 0.0f;
-    float  d2h_ms    = 0.0f;
-    double total_ms  = 0.0;   // steady_clock, includes host-side overhead
+    float  h2d_ms     = 0.0f;
+    float  kernel1_ms = 0.0f;   // products + block-level tree reduction
+    float  kernel2_ms = 0.0f;   // cross-block reduction + final cosine
+    float  d2h_ms     = 0.0f;
+    double total_ms   = 0.0;    // steady_clock, includes host-side overhead
+
+    float kernel_only_ms() const { return kernel1_ms + kernel2_ms; }
+    float transfer_ms()    const { return h2d_ms + d2h_ms; }
 };
 
 PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
                                  const std::vector<float>& candidates,
                                  std::vector<float>& scores,
+                                 int candidate_count,
                                  float* d_query, float* d_candidates,
-                                 float* d_scores) {
+                                 float* d_partial_dot, float* d_partial_norm,
+                                 float* d_scores, float query_norm) {
     const std::size_t query_bytes = query.size() * sizeof(float);
     const std::size_t cand_bytes  = candidates.size() * sizeof(float);
     const std::size_t score_bytes = scores.size() * sizeof(float);
 
-    cudaEvent_t ev_start, ev_h2d, ev_kernel, ev_d2h;
+    cudaEvent_t ev_start, ev_h2d, ev_k1, ev_k2, ev_d2h;
     CUDA_CHECK(cudaEventCreate(&ev_start));
     CUDA_CHECK(cudaEventCreate(&ev_h2d));
-    CUDA_CHECK(cudaEventCreate(&ev_kernel));
+    CUDA_CHECK(cudaEventCreate(&ev_k1));
+    CUDA_CHECK(cudaEventCreate(&ev_k2));
     CUDA_CHECK(cudaEventCreate(&ev_d2h));
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -433,10 +442,21 @@ PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
                           cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaEventRecord(ev_h2d));
 
-    cosine_similarity_kernel<<<kCandidates, 256>>>(d_query, d_candidates,
-                                                   d_scores, kDims);
+    // Kernel 1: 6N blocks x 256 threads, one dimension per thread (spec §5-§8).
+    partial_reduce_kernel<<<kBlocksPerCandidate * candidate_count,
+                            kThreadsPerBlock>>>(
+        d_query, d_candidates, d_partial_dot, d_partial_norm, candidate_count);
     CUDA_CHECK(cudaGetLastError());
-    CUDA_CHECK(cudaEventRecord(ev_kernel));
+    CUDA_CHECK(cudaEventRecord(ev_k1));
+
+    // Kernel 2: one thread (or small block) per candidate reduces its 6 partials
+    // and divides by queryNorm * sqrt(candidateNorm) (spec §10-§11).
+    const int k2_blocks = (candidate_count + kThreadsPerBlock - 1)
+                          / kThreadsPerBlock;
+    finalize_cosine_kernel<<<k2_blocks, kThreadsPerBlock>>>(
+        d_partial_dot, d_partial_norm, d_scores, candidate_count, query_norm);
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaEventRecord(ev_k2));
 
     CUDA_CHECK(cudaMemcpy(scores.data(), d_scores, score_bytes,
                           cudaMemcpyDeviceToHost));
@@ -446,14 +466,16 @@ PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
     const auto t1 = std::chrono::steady_clock::now();
 
     PhaseTimes t{};
-    CUDA_CHECK(cudaEventElapsedTime(&t.h2d_ms,    ev_start,  ev_h2d));
-    CUDA_CHECK(cudaEventElapsedTime(&t.kernel_ms, ev_h2d,    ev_kernel));
-    CUDA_CHECK(cudaEventElapsedTime(&t.d2h_ms,    ev_kernel, ev_d2h));
+    CUDA_CHECK(cudaEventElapsedTime(&t.h2d_ms,     ev_start, ev_h2d));
+    CUDA_CHECK(cudaEventElapsedTime(&t.kernel1_ms, ev_h2d,   ev_k1));
+    CUDA_CHECK(cudaEventElapsedTime(&t.kernel2_ms, ev_k1,    ev_k2));
+    CUDA_CHECK(cudaEventElapsedTime(&t.d2h_ms,     ev_k2,    ev_d2h));
     t.total_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
 
     CUDA_CHECK(cudaEventDestroy(ev_start));
     CUDA_CHECK(cudaEventDestroy(ev_h2d));
-    CUDA_CHECK(cudaEventDestroy(ev_kernel));
+    CUDA_CHECK(cudaEventDestroy(ev_k1));
+    CUDA_CHECK(cudaEventDestroy(ev_k2));
     CUDA_CHECK(cudaEventDestroy(ev_d2h));
     return t;
 }
@@ -461,11 +483,12 @@ PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
 
 **Rules for phase decomposition:**
 
-1. All events live in the same (default) stream, so consecutive event pairs partition the GPU timeline cleanly: `h2d + kernel + d2h <= total`.
-2. The gap `total - (h2d + kernel + d2h)` is host-side overhead (launch cost, API call cost). Report it implicitly by reporting both; a large gap is itself a finding for a workload this small.
-3. **Allocate outside the timed region.** `cudaMalloc`/`cudaFree` per repetition would dominate everything; allocate once per benchmark, and document that end-to-end excludes allocation.
-4. If an implementation adds a second reduction kernel, time it with one more chained event and add a `kernel2_ms` column **at the end** of the CSV schema (see Results-File Discipline).
-5. The GPU serial implementation uses the identical decomposition - that is what makes its transfer overhead directly comparable.
+1. All events live in the same (default) stream, so consecutive event pairs partition the GPU timeline cleanly: `h2d + kernel1 + kernel2 + d2h <= total`.
+2. The gap `total - (h2d + kernel1 + kernel2 + d2h)` is host-side overhead (two launch costs, API call cost). Report it implicitly by reporting both; a large gap is itself a finding at the small end of the sweep.
+3. **Allocate outside the timed region.** `cudaMalloc`/`cudaFree` per repetition would dominate everything - including the 6N-partials buffers between the two kernels (spec §13.5). Allocate once per sweep point, and document that end-to-end excludes allocation.
+4. **Transfer fraction is derived, not stored**: `(h2d_ms + d2h_ms) / total_ms`, computed per N in `analysis/` from the raw columns (spec §17). Kernel-only time is likewise derived as `kernel1_ms + kernel2_ms`.
+5. The GPU serial implementation uses the identical decomposition - that is what makes its transfer overhead directly comparable. It has only one kernel, so its time is recorded in `kernel1_ms` with `kernel2_ms = 0.000` (documented convention).
+6. Never let the query-norm computation drift in and out of the timed region between implementations. Whichever choice the project makes (host-side precompute or its own kernel, spec §11), it is timed the same way everywhere and documented.
 
 ### Common Timing Bugs
 
@@ -482,6 +505,10 @@ PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
 | Different seeds per implementation | Scores differ; timing not comparable (data-dependent cost, e.g. denormals) | One seeded generator, same buffers everywhere |
 | `-G` or `-O0` in a "performance" build | Kernels 10x+ slower than release | `-O3`, same `-arch=sm_XX`, no `-G`, identical flags for all three implementations |
 | Events recorded in different streams than the work | Elapsed time spans the wrong interval | Record events in the stream that executes the measured work |
+| Kernel 1 and kernel 2 timed as one span | Cannot tell whether the second stage matters; violates the §17 measurement set | One event pair per kernel; `kernel1_ms` and `kernel2_ms` as separate columns |
+| `cudaMalloc` of the 6N-partials buffers inside the timed region | "GPU time" grows with N for allocation reasons, not compute reasons | Allocate per sweep point, outside the timed repetitions |
+| Sweep points measured in separate sessions | Time-vs-N curve mixes machine states; crossover lands in the wrong place | One session, ascending N, one CSV |
+| Flat "kernel time" across the whole sweep | The measurement is launch-enqueue cost, not execution | Sync before the stop timestamp, or use events |
 
 ---
 
@@ -491,24 +518,84 @@ PhaseTimes run_gpu_parallel_once(const std::vector<float>& query,
 
 Every implementation reports the same metric set, computed from the same formulas:
 
-| Metric | Formula | Value at 100 x 1,036 |
+Every metric below is computed **per sweep point** - a single number for "the benchmark" does not exist, because the answer changes with N.
+
+| Metric | Formula | Work per run at the N = 100 baseline |
 |---|---|---|
 | Comparisons per second | `candidates / (total_ms / 1000)` | 100 comparisons per run |
 | Candidates per second | same number - each candidate is compared exactly once per run | keep the column name `comparisons_per_sec` |
-| Element pairs per second | `(candidates * dims) / (total_ms / 1000)` | 103,600 element pairs per run |
+| Element pairs per second | `(candidates * dims) / (total_ms / 1000)` | 100 x 1,536 = 153,600 element pairs per run |
+| Transfer fraction | `(h2d_ms + d2h_ms) / total_ms` | dimensionless, GPU rows only |
+| Kernel-only time | `kernel1_ms + kernel2_ms` | milliseconds |
 | Speedup vs CPU serial | `median_ms(cpu_serial) / median_ms(impl)` | dimensionless |
 | Speedup vs GPU serial | `median_ms(gpu_serial) / median_ms(impl)` | dimensionless |
+
+The work per run scales linearly with N: 1,536,000 element pairs at N = 1,000, 15,360,000 at N = 10,000, and 153,600,000 at N = 100,000.
 
 **Rules:**
 
 1. Rates are computed from the **median** time, not the mean and not a single run.
-2. A speedup ratio is only valid when numerator and denominator have the **same measurement scope**: end-to-end vs end-to-end, or kernel-only vs CPU compute-only - and the scope must be stated with the number.
+2. A speedup ratio is only valid when numerator and denominator have the **same measurement scope** *and the same N*: end-to-end vs end-to-end, or kernel-only vs CPU compute-only - and the scope must be stated with the number.
 3. Both speedup baselines are required. Speedup-vs-CPU-serial answers "was the GPU worth it?"; speedup-vs-GPU-serial isolates "what did parallel decomposition buy, hardware held constant?"
 4. When averaging rates across runs, never average the rates: average (or take the median of) the **times**, then convert once. Equivalently: total work / total time.
+5. Report metrics as **curves over N**, not as one headline row. A speedup quoted without its candidate count is unusable in this project.
+
+### The Candidate-Count Sweep and the Two Crossovers
+
+A single candidate count cannot answer the feasibility question, so the benchmark sweeps it (spec §15).
+
+**Sweep design (spec §15.1).** All three implementations run at every point of `N ∈ {100, 1,000, 10,000, 100,000}`. Nothing about the kernels changes across the sweep - only the grid size and the buffer sizes:
+
+| N (candidates) | First-stage blocks (6N) | Threads in flight | Candidate data |
+|---:|---:|---:|---:|
+| 100 (baseline) | 600 | 153,600 | 600 KiB |
+| 1,000 | 6,000 | 1,536,000 | 5.86 MiB |
+| 10,000 | 60,000 | 15,360,000 | 58.6 MiB |
+| 100,000 | 600,000 | 153,600,000 | 586 MiB |
+
+**GPU Serial may be capped.** A single CUDA thread looping over `N x 1,536` dimensions grows linearly too, and at the top of the sweep that is seconds per repetition. Spec §15.1 permits capping GPU Serial at the largest N where it completes in reasonable time - but **the cap must be documented in the results**, with the N at which it was stopped and why. An implementation that silently stops appearing in the data is indistinguishable from a bug.
+
+**Two crossover definitions (spec §15.2).** Report both; they answer different deployment questions.
+
+| Crossover | Definition | Models |
+|---|---|---|
+| **Kernel-only** | smallest swept N where `median(kernel1_ms + kernel2_ms)` for GPU Parallel is below `median(total_ms)` for CPU Serial | candidates already resident in device memory (Faiss GPU / cuVS style) |
+| **End-to-end** | smallest swept N where `median(total_ms)` for GPU Parallel (H2D + both kernels + D2H) is below `median(total_ms)` for CPU Serial | candidates arriving in host memory from a CPU-side index |
+
+**How to derive them from sweep data:**
+
+1. Reduce to one median per (implementation, N, scope). Never derive a crossover from single repetitions.
+2. Walk N ascending and record the **first** N where the ratio crosses 1.0, separately for each scope.
+3. Report it as a **bracket, not a point**: the true crossover lies between the last losing N and the first winning N. "The end-to-end crossover is at N = 10,000 (GPU loses at 1,000, wins at 10,000)" is honest; "the crossover is N = 4,200" is interpolation presented as measurement - only state it as such if you say so explicitly.
+4. If the GPU already wins at the smallest swept N, say "at or below N = 100" rather than inventing a number below the sweep. If it never wins inside the sweep, say "no crossover within N ≤ 100,000" - that is a finding, not a gap.
+5. The **gap between the two crossovers is the PCIe penalty**, and it is one of the project's headline results. The kernel-only crossover always sits at or to the left of the end-to-end crossover.
+
+**Transfer fraction per N (spec §15.4).** Report `(h2d_ms + d2h_ms) / total_ms` at every sweep point for both GPU implementations. It is what makes the crossover gap explicable rather than merely observed: the H2D copy grows linearly with N (600 KiB → 586 MiB) over a link far slower than device memory, so a transfer fraction that stays high at large N is the expected result, not a measurement error.
+
+**Expected shape of the results (spec §15.3).** Plot time versus N on **log-log** axes and check the curves against these predictions before believing them:
+
+```text
+time (log scale)
+  |
+  |  GPU end-to-end ----____                          ___---
+  |  GPU kernels ---____    ----____          ___---
+  |                     ---___        ----__---
+  |                           --__ __--X   <-- end-to-end crossover
+  |                          ___--X-__     <-- kernel-only crossover
+  |                    ___---
+  |  CPU serial ___----
+  |
+  +--------------------------------------------------> N (log scale)
+       100        1,000        10,000       100,000
+```
+
+- **CPU serial is linear from the start** - a straight line of slope ~1 on log-log axes. A CPU curve that is flat at small N means the timing harness is measuring overhead, not work.
+- **GPU curves are flat (overhead-bound) at small N**, then turn linear once the SMs saturate and the transfers dominate. A GPU curve that is linear from N = 100 usually means allocation or validation leaked into the timed region.
+- **The kernel-only crossover lies to the left of the end-to-end crossover.** If the measured data says otherwise, the transfers are being counted inconsistently between the two scopes - fix the harness before writing the discussion.
 
 ### Why GPU Serial Is Expected to LOSE
 
-The project's central hypothesis (spec §15) predicts that **merely moving the serial algorithm to the GPU makes it slower**, and that the win only appears when the algorithm is decomposed across blocks and threads:
+The project's first hypothesis (spec §16) predicts that **merely moving the serial algorithm to the GPU makes it slower**, and that the win only appears when the algorithm is decomposed across blocks and threads:
 
 ```text
 CPU SERIAL
@@ -518,7 +605,9 @@ CPU SERIAL
 GPU SERIAL
      |
      |  algorithm decomposed across
-     |  100 blocks x 256 threads               ← expect the WIN here
+     |  6N blocks x 256 threads                ← expect the WIN here
+     |  (600 blocks at N = 100;
+     |   600,000 at N = 100,000)
      v
 GPU PARALLEL
 ```
@@ -529,36 +618,49 @@ The mechanism, for the report's discussion section:
 - **Lower clocks, simpler cores.** One GPU scalar lane at ~1-2 GHz, in-order, competes against a desktop CPU core at ~3-5 GHz with out-of-order execution, wide superscalar issue, and large caches with hardware prefetch.
 - **It still pays all the GPU taxes.** Transfer time, launch overhead, and synchronization cost are identical to the parallel version's - but amortized over a computation that runs far slower.
 
-Expect the GPU serial implementation to be **tens of times slower** than CPU serial. That is not a failed experiment - it is the experiment. It cleanly separates (1) changing hardware, (2) GPU execution and data-movement overhead, and (3) the gain from parallel algorithm design.
+Expect the GPU serial implementation to be **tens of times slower** than CPU serial, at every sweep point. That is not a failed experiment - it is the experiment. It cleanly separates (1) changing hardware, (2) GPU execution and data-movement overhead, and (3) the gain from parallel algorithm design.
 
 ### Presenting Sub-1x Results Honestly
 
-A speedup below 1.0 is a slowdown. The reporting rules:
+A speedup below 1.0 is a slowdown. At the small end of the sweep, **GPU Parallel is also expected to lose end-to-end** - that is the project's second hypothesis (spec §16), not a defect - so these rules apply to more than just the GPU serial row:
 
-1. **Never omit the losing row.** The GPU serial loss is the central finding, not an embarrassment to hide.
-2. **State the direction in words.** Write `0.02x (i.e., ~50x slower than CPU serial)` - a bare `0.02` invites misreading as "2%".
+1. **Never omit the losing row.** The GPU serial loss is the central finding of hypothesis 1, and the small-N end-to-end loss is the central finding of hypothesis 2. Neither is an embarrassment to hide.
+2. **State the direction in words.** Write `0.02x (i.e., ~64x slower than CPU serial)` - a bare `0.02` invites misreading as "2%".
 3. **Never invert the ratio silently** to make every number look bigger than 1.
-4. **Label every speedup with its scope**: `end-to-end (H2D + kernel + D2H)` or `kernel-only`.
+4. **Label every speedup with its scope and its N**: `end-to-end (H2D + kernels + D2H) at N = 100` or `kernel-only at N = 100`.
 5. **Use a log-scale axis** when charting speedups so that 0.02x and 100x are both visible and the 1x reference line is drawn explicitly (the `analysis/` plotting scripts do this).
 
-**Example presentation** (illustrative numbers, not measurements):
+**Example presentation at the N = 100 baseline** (illustrative numbers, not measurements):
 
 | Implementation | Median end-to-end | Speedup vs CPU serial (end-to-end) | Speedup vs GPU serial (end-to-end) |
 |---|---|---|---|
-| CPU serial | 0.21 ms | 1.00x (baseline) | 47x |
-| GPU serial | 9.80 ms | 0.02x (~47x slower) | 1.00x (baseline) |
-| GPU parallel | 0.14 ms | 1.5x | 70x |
+| CPU serial | 0.15 ms | 1.00x (baseline) | 64x |
+| GPU serial | 9.60 ms | 0.02x (~64x slower) | 1.00x (baseline) |
+| GPU parallel | 0.27 ms | 0.56x (~1.8x slower) | 36x |
 
 with the phase decomposition alongside it:
 
-| GPU parallel phase | Median |
+| GPU parallel phase at N = 100 | Median |
 |---|---|
-| H2D transfer | 0.07 ms |
-| Kernel | 0.02 ms |
-| D2H transfer | 0.01 ms |
-| Host overhead (gap) | 0.04 ms |
+| H2D transfer | 0.210 ms |
+| Kernel 1 (products + block reduction) | 0.012 ms |
+| Kernel 2 (cross-block reduction + cosine) | 0.006 ms |
+| D2H transfer | 0.008 ms |
+| Host overhead (gap) | 0.034 ms |
+| Transfer fraction | 81% |
 
-This table pair tells the honest story: the kernel alone is ~10x faster than the CPU compute, but transfers and overhead reduce the end-to-end win to 1.5x at this tiny problem size - and moving the serial algorithm to the GPU was a 47x loss. All three statements belong in the report.
+This table pair tells the honest story at the baseline: the kernels alone are ~8x faster than the CPU compute (0.15 ms vs 0.018 ms), but transfers and launch overhead turn that into an end-to-end **loss** of 0.56x - and moving the serial algorithm to the GPU was a 64x loss. All three statements belong in the report.
+
+**And then the sweep resolves it** (same illustrative series, extended over N):
+
+| N | CPU serial (median) | GPU parallel kernel-only | GPU parallel end-to-end | Kernel-only speedup | End-to-end speedup | Transfer fraction |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 0.15 ms | 0.018 ms | 0.27 ms | 8.3x | 0.56x (1.8x slower) | 81% |
+| 1,000 | 1.5 ms | 0.038 ms | 1.60 ms | 39x | 0.94x (1.1x slower) | 94% |
+| 10,000 | 15 ms | 0.20 ms | 8.0 ms | 75x | 1.9x | 97% |
+| 100,000 | 150 ms | 1.49 ms | 63 ms | 101x | 2.4x | 97% |
+
+Read off both crossovers: **kernel-only crossover at or below N = 100** (the kernels already win at the smallest swept point), **end-to-end crossover at N = 10,000** (bracketed: GPU loses at 1,000, wins at 10,000). The horizontal gap between them is the PCIe penalty, and the transfer-fraction column explains why it is there. GPU serial is absent above its documented cap - state the cap in the table caption rather than leaving the reader to wonder.
 
 ---
 

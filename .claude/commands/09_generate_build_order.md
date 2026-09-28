@@ -606,7 +606,7 @@ Does this feature analysis and build sequence make sense before I generate the d
    - Are implementation steps clear and actionable?
    - Are common CUDA pitfalls noted where relevant (async launches, missing sync before host timers, divergent barriers)?
    - **Does each major task section include a [Goal: ...] statement** explaining why this section exists?
-   - Do goal statements connect task groups to the capability and to the spec §15 hypothesis?
+   - Do goal statements connect task groups to the capability and to the spec §16 hypotheses (parallel decomposition AND the overhead-driven crossover)?
 
 8. **🚫 Analysis & Decision-Making Quality**
    - Did the AI thoroughly analyze the repository state, prep docs, and spec before generating the roadmap?
@@ -627,7 +627,10 @@ Does this feature analysis and build sequence make sense before I generate the d
 - [GPU PARALLEL BEFORE TRUSTED CPU REFERENCE - Parallel kernel scheduled before the reference exists and is trusted]
 - [TIMING BEFORE VALIDATION - Timing or harness tasks placed before the implementation's parity gate]
 - [BENCHMARKING UNVALIDATED KERNELS - Harness allowed to emit numbers for modes that never passed their gate]
-- [OVER-ENGINEERING - Multi-GPU, HNSW, databases, or embedding pipelines appearing anywhere; all out of scope per spec §16]
+- [SWEEP TREATED AS OPTIONAL - The spec §15 candidate-count sweep demoted to a trailing "if time permits" phase instead of a mandatory numbered phase that feeds analysis and the report]
+- [BENCHMARKING BEFORE THE SPLIT EXISTS - Harness timing built before the kernel-only / end-to-end split, leaving both §15.2 crossovers underivable from the CSVs]
+- [SINGLE-HYPOTHESIS FRAMING - Roadmap answers only the decomposition hypothesis and never sets up the §16 crossover hypothesis]
+- [OVER-ENGINEERING - Multi-GPU, HNSW, databases, or embedding pipelines appearing anywhere; all out of scope per spec §20]
 - [REMOTE SMOKE TEST SKIPPED - Phase 0 missing the make-on-the-GPU-machine proof, deferring toolchain risk to week three]
 - [PHASE 0 MISSING - Roadmap does not start with Project Setup (scaffold + Makefile + cuda_utils.h + remote smoke build)]
 - [FEATURE ANALYSIS SKIPPED - Did not complete explicit Steps 4A-4D before roadmap generation]
@@ -637,7 +640,7 @@ Does this feature analysis and build sequence make sense before I generate the d
 - [INTERFACES SEPARATED FROM CAPABILITIES - Header/CSV changes in a standalone phase instead of integrated within capabilities]
 - [OVERWHELMING PHASE COMPLEXITY - Phase too large for solo developer, should consider splitting]
 - [MISSING PREREQUISITE ANALYSIS - Failed to check what each capability needs to work and be trustworthy]
-- [ILLOGICAL SEQUENCING - Analysis before CSVs, report before figures, or harness before gates]
+- [ILLOGICAL SEQUENCING - Analysis before CSVs, report before figures, harness before gates, or crossover derivation before the sweep has run]
 
 **⚠️ IMPROVEMENTS NEEDED:**
 - [Pattern violations, unclear tasks - reference specific sections]
@@ -663,7 +666,7 @@ Does this feature analysis and build sequence make sense before I generate the d
 
 **🎯 RECOMMENDATIONS:**
 - [Specific changes to improve roadmap - actionable suggestions]
-- [Replace vague verification tasks with implementation tasks - convert "test X", "verify Y", "ensure Z" into "implement X's --validate comparison", "add the sync point before Y's timer stop", "build Z's CSV writer"]
+- [Replace vague verification tasks with implementation tasks - convert "test X", "verify Y", "ensure Z" into "implement X's `validate` comparison", "add the sync point before Y's timer stop", "build Z's CSV writer"]
 - [Check setup_environment.md coverage to avoid duplicating environment tasks - reference specific overlaps]
 ```
 
@@ -695,8 +698,8 @@ After generating your roadmap, you MUST immediately present it like this:
 
 **The roadmap must distinguish 🤖 AI-runnable tasks from 👤 USER-run steps:**
 
-- ✅ **AI MAY run**: `make` / `nvcc -c` compile checks, the binary in quick `--validate` mode, short single-run timing sanity checks, `uv run ruff check` / `uv run mypy` on `analysis/`, file reads and static analysis
-- ❌ **AI MUST NOT run**: long benchmark sweeps, profiling sessions (`nsys`, `ncu`), anything submitted to a cluster scheduler (`sbatch`/`srun`), or long-running jobs on shared login nodes - mark these as 👤 USER-run tasks
+- ✅ **AI MAY run**: `make` / `nvcc -c` compile checks, the binary in a quick `validate` run at the baseline `--candidates 100`, short single-run timing sanity checks, `uv run ruff check` / `uv run mypy` on `analysis/`, file reads and static analysis
+- ❌ **AI MUST NOT run**: the `sweep` mode or any long benchmark run (especially the N = 10,000 and N = 100,000 points), profiling sessions (`nsys`, `ncu`), anything submitted to a cluster scheduler (`sbatch`/`srun`), or long-running jobs on shared login nodes - mark these as 👤 USER-run tasks
 - **Rationale**: benchmark runs must be controlled by the user for machine-state consistency (thermal conditions, contention) and cluster etiquette; a roadmap that has the AI firing off sweeps produces numbers nobody can trust or reproduce
 
 ### **Task Section Context & Goals**
@@ -705,7 +708,7 @@ After generating your roadmap, you MUST immediately present it like this:
 
 - **Every major task group needs a "Goal" statement** explaining WHY this section exists
 - **Help developers understand the PURPOSE** behind each group of tasks, not just what to do
-- **Connect task groups to the bigger capability** they're building toward, and where relevant to the spec §15 hypothesis
+- **Connect task groups to the bigger capability** they're building toward, and where relevant to the spec §16 hypotheses (decomposition and crossover)
 
 ### ❌ **ANTI-PATTERNS TO AVOID IN TASKS**
 
@@ -724,14 +727,16 @@ After generating your roadmap, you MUST immediately present it like this:
 
 ✅ **GOOD (Development Implementation Tasks)**:
 
-- "Implement `--validate` comparison in `src/main.cpp` reporting per-candidate max relative difference vs the CPU reference"
-- "Implement cudaEvent pair around the kernel launch in `src/gpu_parallel.cu` for kernel-only time"
+- "Implement the `validate` mode comparison in `src/main.cpp` reporting per-candidate max relative difference vs the CPU reference"
+- "Implement cudaEvent pairs around both kernel launches in `src/gpu_parallel.cu` for kernel-1 and kernel-2 time"
 - "Create `include/cuda_utils.h` with the `CUDA_CHECK` macro and wrap every CUDA API call with it"
 - "Implement the CSV writer in `src/main.cpp` emitting the `data_design.md` column schema to `results/`"
 - "Pair every `cudaMalloc` with `cudaFree` in `src/gpu_serial.cu` and add a `make sanitize` target"
 - "Implement the 8-stage tree reduction with `__syncthreads()` between stages in `src/gpu_parallel.cu`"
 - "Implement speedup computation (vs CPU serial and vs GPU serial) in `analysis/analyze.py`"
-- "Implement the warmup-then-N-repetitions run protocol behind the `--runs` flag"
+- "Implement the warmup-then-N-repetitions run protocol behind `--warmup` and `--runs`, reporting the median"
+- "Implement the `sweep` mode driver iterating the `--candidates 100,1000,10000,100000` ladder and appending a CSV row per timed repetition"
+- "Implement both crossover detections in `analysis/analyze.py` (kernel-only and end-to-end) from the sweep CSV"
 
 **🚨 CRITICAL RULE**: Every task must be a development implementation action. Correctness work is real implementation (comparison code, tolerance reporting, sanitizer targets) - write it as machinery to BUILD, never as a vibe to "check".
 
@@ -751,10 +756,16 @@ After generating your roadmap, you MUST immediately present it like this:
 - [ ] Implement post-launch error checking after the kernel...
 
 **Measurement Components:**
-[Goal: Capture the spec §14 splits so transfer overhead is visible instead of hidden inside one number]
+[Goal: Capture the spec §17 splits so transfer overhead is visible instead of hidden inside one number]
 
 - [ ] Create include/timing.h with cudaEvent and steady_clock helpers...
-- [ ] Implement per-split capture for H2D, kernel, D2H, end-to-end...
+- [ ] Implement per-split capture for H2D, kernel 1, kernel 2, D2H, end-to-end...
+
+**Sweep & Crossover Components:**
+[Goal: Scale the validated implementations across N so the §15 crossovers are measured rather than argued]
+
+- [ ] Implement the sweep driver over the N ladder recording one CSV row per timed repetition...
+- [ ] Implement transfer-fraction and both crossover derivations in analysis/analyze.py...
 ```
 
 ### **⚡ IMPLEMENTATION FOCUS vs QA FOCUS**
@@ -784,7 +795,7 @@ After generating your roadmap, you MUST immediately present it like this:
 - **Explain the WHY** behind the group of tasks
 - **Connect to learner value** - what does completing this section let them run or see?
 - **Use present tense** - "Set up...", "Enable...", "Build..."
-- **Be specific** - not just "Handle timing" but "Capture H2D / kernel / D2H / end-to-end splits so the spec §14 measurements exist"
+- **Be specific** - not just "Handle timing" but "Capture H2D / kernel 1 / kernel 2 / D2H / end-to-end splits so the spec §17 measurements exist and the §15.2 crossovers are derivable"
 - **🚨 CRITICAL**: Every task must be an implementation action, never a vague verification action
 
 ### **Project Scaffold Implementation**
@@ -803,7 +814,7 @@ After generating your roadmap, you MUST immediately present it like this:
 
 **🚨 THEN CREATE SPECIFIC IMPLEMENTATION TASKS:**
 
-- If scaffold needed: "Create `src/`, `include/`, `analysis/`, `results/`, `report/`, `bin/` directories and add `bin/` + `results/*.csv` to `.gitignore`"
+- If scaffold needed: "Create `src/`, `include/`, `analysis/`, `results/`, `report/`, `bin/` directories and gitignore `bin/`, `build/`, and `*.o` only - `results/*.csv` stays TRACKED so every number in the report is traceable to a committed file"
 - If build system needed: "Create `Makefile` building `bin/vecsim` with `nvcc -O3` and a configurable `-arch=sm_XX` variable used by ALL translation units"
 - If error-checking foundation needed: "Create `include/cuda_utils.h` with the `CUDA_CHECK` macro that reports file, line, and `cudaGetErrorString` on failure"
 - If smoke test needed: "Implement a minimal smoke path that queries the device with `cudaGetDeviceProperties` and launches a trivial kernel guarded by `CUDA_CHECK`"
@@ -815,18 +826,18 @@ After generating your roadmap, you MUST immediately present it like this:
 
 **🔍 AI ANALYSIS REQUIRED (DO BEFORE GENERATING ROADMAP TASKS):**
 
-- **Read `ai_docs/prep/data_design.md`** for seed handling, value distribution, and the row-contiguous 100 × 1,036 layout
-- **Read the spec** for the cosine mathematics and the query-norm-computed-once requirement
-- **Read `ai_docs/prep/cli_and_functionality.md`** for the `--seed` and mode flags
+- **Read `ai_docs/prep/data_design.md`** for seed handling, value distribution, and the row-contiguous N × 1,536 layout across all four sweep points
+- **Read the spec** for the cosine mathematics (§3) and the query-norm-computed-once requirement (§11)
+- **Read `ai_docs/prep/cli_and_functionality.md`** for the positional modes and the `--impl` / `--candidates` / `--dims` / `--seed` flags
 - **Read `ai_docs/prep/output_design.md`** for the ranked terminal output format
 - **Determine determinism requirements** - identical scores across runs with the same seed is the phase outcome
 - **Identify which headers this phase creates** (`data_gen.h`, and the score-output helpers)
 
 **🚨 THEN CREATE SPECIFIC IMPLEMENTATION TASKS:**
 
-- If generation needed: "Implement the seeded generator in `src/` filling the query (1,036 FP32) and the candidate matrix (100 × 1,036 FP32, row-contiguous) per `data_design.md`"
-- If reference needed: "Create `src/cpu_serial.cpp` computing dot product, norms, and cosine score per the spec, computing the query norm once and reusing it"
-- If CLI needed: "Implement `--mode cpu` dispatch and `--seed` parsing in `src/main.cpp` per `cli_and_functionality.md`"
+- If generation needed: "Implement the seeded generator in `src/` filling the query (1,536 FP32) and the candidate matrix (N × 1,536 FP32, row-contiguous; 600 KiB at the N = 100 baseline, 586 MiB at N = 100,000) per `data_design.md`"
+- If reference needed: "Create `src/cpu_serial.cpp` computing dot product, norms, and cosine score per the spec mathematics, computing the query norm once and reusing it (§11)"
+- If CLI needed: "Implement positional-mode dispatch, `--impl cpu`, `--candidates`, `--dims` (default 1536), and `--seed` (default 42) parsing in `src/main.cpp` per `cli_and_functionality.md`"
 - If output needed: "Implement ranked score output per `output_design.md`"
 - **NEVER put analysis tasks in roadmap** - do analysis first, then create concrete implementation tasks
 
@@ -841,10 +852,10 @@ After generating your roadmap, you MUST immediately present it like this:
 
 1. **Interface**: Declare the implementation's entry point in a header consistent with the others
 2. **Implementation**: Build the compute path (host loop or kernel + transfers)
-3. **CLI Wiring**: Add the mode to `src/main.cpp` dispatch so it is runnable on its own
+3. **CLI Wiring**: Add the implementation to `src/main.cpp`'s `--impl` dispatch so it is runnable on its own
 4. **Validation Gate**: Compare scores to the CPU reference within 1e-5 relative (GPU variants)
-5. **Timing Hookup**: Only after the gate - connect the mode to the timing harness
-6. **Integration**: Confirm the mode consumes the shared seeded dataset, never a private copy
+5. **Timing Hookup**: Only after the gate - connect the implementation to the timing harness, then to the sweep driver
+6. **Integration**: Confirm the implementation consumes the shared seeded dataset at any `--candidates` count, never a private copy
 
 **Files Pattern:**
 
@@ -858,10 +869,10 @@ After generating your roadmap, you MUST immediately present it like this:
 **When to use:** The capability moves compute onto the device (GPU serial and GPU parallel phases)
 **Sequential Steps:**
 
-1. **Device Memory**: Allocate query, candidate, and score buffers; every call wrapped in `CUDA_CHECK`; every `cudaMalloc` paired with `cudaFree`
+1. **Device Memory**: Allocate query, candidate, score, and (for the parallel variant) the 6N partial-dot and 6N partial-norm buffers from spec §13.5; every call wrapped in `CUDA_CHECK`; every `cudaMalloc` paired with `cudaFree`
 2. **Transfers**: Implement H2D copies of query + candidates and the D2H copy of scores with `cudaMemcpy`
-3. **Kernel**: Implement the compute (1 × 1 loop for serial; strided accumulation + tree reduction for parallel)
-4. **Launch Hygiene**: `cudaGetLastError()` + `cudaDeviceSynchronize()` check after every launch
+3. **Kernels**: Implement the compute (1 block × 1 thread loop for the serial variant; for the parallel variant, kernel 1 = one dimension per thread producing `q*c` and `c*c` plus the 8-stage shared-memory tree reduction into the partials buffers, kernel 2 = cross-block reduction of each candidate's 6 partials plus the final cosine score)
+4. **Launch Hygiene**: `cudaGetLastError()` + `cudaDeviceSynchronize()` check after every launch (both kernels)
 5. **Parity**: Feed the scores into the validation gate before anything else touches them
 
 #### **Pattern 2B: Measurement Feature**
