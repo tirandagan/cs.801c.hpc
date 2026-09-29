@@ -76,10 +76,20 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
 ## Build and run
 
-Development is on macOS with **no local CUDA**; all builds and runs happen on a remote Linux GPU
-machine or a university SLURM cluster over SSH. Code that only compiled locally does not exist yet.
-Python work in `analysis/` is safe locally. `setup_environment.md` owns SSH, toolchain, and the
-rsync-push / remote-`make` / rsync-pull-`results/` loop; do not duplicate it.
+Development is on macOS with **no local CUDA**; all builds and runs happen on **JARVIS, Stevens'
+SLURM cluster** (not the Jarvis Labs cloud), over SSH. Code that only compiled locally does not
+exist yet. Python work in `analysis/` is safe locally. `setup_environment.md` owns the
+rsync-push / remote-`make` / rsync-pull-`results/` loop; do not duplicate it. The cluster knowledge
+base is `ai_docs/docs/jarvis/README.md` (partitions, job scripts, verified module names); read it
+before touching anything remote.
+
+JARVIS essentials (verified 2026-09-29): `ssh tdagan@jarvis.stevens.edu` works with the user's SSH
+key, no password or MFA prompt (VPN needed off campus). Compile on the login node; **never run the
+benchmark there**, only via `sbatch`/`srun`. `nvcc` is absent until `module load cuda12.8/toolkit`
+(module names are `cudaXX.Y/toolkit`, 12.0–13.0; the page's `cuda12.2` and the template's
+`cuda/12.1` spellings are wrong). GPU partitions the user may use: `gpu-h100sxm` (4× H100 SXM per
+node, 72 h cap; use for results) and `gpu-h100` (2× H100 NVL per node, 24 h cap). Every GPU job
+needs `#SBATCH --gres=gpu:1`. Login nodes have no `nvidia-smi`; discover `-arch` inside a job.
 
 ```bash
 make ARCH=sm_XY                 # the build. Never hand-compose nvcc lines for the project build —
@@ -87,16 +97,18 @@ make ARCH=sm_XY                 # the build. Never hand-compose nvcc lines for t
 make probe                      # bin/device_probe, prints the -arch to use
 make validate                   # ./bin/vecsim --validate
 make clean                      # rm -rf build bin
-make NVCC=/usr/local/cuda/bin/nvcc   # non-interactive ssh often lacks nvcc on PATH
+make NVCC=/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc   # non-interactive ssh lacks nvcc unless the module is loaded
 
 nvcc -O3 -std=c++17 -Iinclude -c src/gpu_parallel.cu -o /dev/null   # single-file syntax check
 compute-sanitizer ./bin/vecsim --validate                            # also --tool racecheck/synccheck
 ```
 
 Target architecture is **discovered, not assumed**: `nvidia-smi --query-gpu=compute_cap --format=csv`
-(8.6 → `sm_86`), cross-checked against `bin/device_probe`. Every GPU model, hostname, and CUDA
-version appearing in `.claude/` (`gpubox`, `sm_75`, `RTX 3080`, `cuda/12.4`) is a placeholder —
-`ai_docs/prep/environment.md` does not exist yet, so the real target is undetermined.
+(9.0 → `sm_90`, expected for both H100 partitions), cross-checked against `bin/device_probe`. Every
+GPU model, hostname, and CUDA version appearing in `.claude/` (`gpubox`, `sm_75`, `RTX 3080`,
+`cuda/12.4`) is a placeholder; the real target is JARVIS as described above and in
+`ai_docs/docs/jarvis/`. `ai_docs/prep/environment.md` does not exist yet and should be generated
+from that knowledge base.
 
 Flags: `-O3`, `-std=c++17`, `-arch=$(ARCH)`, `-lineinfo`, `-Xcompiler -Wall,-Wextra`. `-G` is banned
 from any timed build. `--use_fast_math` is off by default; enabling it is a documented experiment,
