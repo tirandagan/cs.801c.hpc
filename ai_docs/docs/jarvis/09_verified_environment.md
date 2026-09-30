@@ -107,3 +107,74 @@ ssh tdagan@jarvis.stevens.edu 'hostname; module avail 2>&1 | grep -i cuda; sinfo
 - **Software trees:** `/cm/shared/apps` holds the CUDA toolkits (12.0, 12.1, 12.2, 12.4, 12.8,
   13.0, 13.1, `cuda-latest`), cudnn, hpcx/openmpi/mpich, matlab; `/mmfs1/apps` holds ansys, comsol,
   gaussian, intel_oneapi, java, cmake, gcc, git-lfs, gsl, hdf5, netcdf and a `modulefiles` dir.
+
+## First GPU job (2026-09-29, job 1187652)
+
+The smoke test in `smoke/` ran on `gpu-h100sxm` with `--gres=gpu:1 --cpus-per-task=4 --mem=16G
+--time=00:05:00`. Raw records: `smoke/logs/*-1187652.*`; design: `ai_docs/tasks/002_create_jarvis_hello_gpu_smoke_test.md`.
+These numbers are hardware facts and plumbing checks, never benchmark results.
+
+### Scheduling
+
+- Submitted 18:23:40, started 19:23:24 on **g013**, ended 19:23:30. Queue wait 59 m 44 s; the
+  `sbatch --test-only` estimate (19:22:58) was 26 s off, so dry-run estimates are reliable for planning.
+- `sacct`: batch, step 0 and step 1 all COMPLETED 0:0. AllocTRES `billing=20,cpu=4,gres/gpu=1,mem=16G`.
+- `--mem=16G` is granted per node as requested (`SLURM_MEM_PER_NODE=16384`).
+- Fairshare RawUsage 0 → 119 for a 6 s job; FairShare factor unchanged at 0.985423.
+- `seff` is installed (`/cm/shared/apps/slurm/current/bin/seff`).
+- The node was quiet: one other user's 1-CPU, no-GPU job; no other GPU processes; load 0.07.
+
+### GPU (H100 SXM node g013)
+
+| Item | Value |
+|---|---|
+| Model | NVIDIA H100 80GB HBM3 (SXM), 81,559 MiB, compute capability **9.0 → `sm_90`** |
+| SMs / L2 / shared per SM | 132 / 50 MiB / 228 KiB (48 KiB per block default) |
+| Max clocks | SM 1,980 MHz, memory 2,619 MHz, 5,120-bit bus → 3,352 GB/s theoretical |
+| Driver / runtime | 580.82.07 (supports CUDA 13.0); toolkit 12.8 runtime works against it |
+| PCIe | Gen 5 x16 max and current |
+| State | ECC on, persistence on, MIG off, compute mode Default, power limit 700 W |
+| Copy engines | `asyncEngineCount = 5` |
+
+### Host (g013)
+
+| Item | Value |
+|---|---|
+| CPU | 2× Intel Xeon Platinum 8462Y+, 32 cores per socket, no SMT, max 4.1 GHz |
+| NUMA | 4 nodes: 0–15, 16–31, 32–47, 48–63 |
+| RAM | 503 GB total, 471 GB available |
+| `/local` | **Exists**: NVMe, 1.4 TB, 1.3 TB free (purge policy still unknown) |
+| `ulimit -l` | unlimited on the compute node |
+
+**NUMA placement matters.** SLURM gave the job cores `1-2,32-33`. The GPU sits on NUMA node 0
+(local CPUs 0–15), so half the cores were on the far socket. For timed sweeps request GPU-local
+cores, e.g. `#SBATCH --gres-flags=enforce-binding` (**verify** on JARVIS), and check
+`Cpus_allowed_list` against the GPU's `local_cpulist` in every job log.
+
+### Measured (median of 5 timed reps after 1 warmup)
+
+| Measurement | Result |
+|---|---|
+| HBM bandwidth, 256 MiB vector add (3 buffers) | 2,754 GB/s = 82 % of theoretical |
+| H2D pageable / pinned, 256 MiB | 12.7 / 55.2 GB/s |
+| D2H pageable / pinned, 256 MiB | 15.0 / 40.8 GB/s |
+| Empty-kernel GPU span between two events | 4.6 µs median, 4.1 µs min |
+| Launch-to-sync round trip for an empty kernel (host `steady_clock`) | 11.4 µs; this is the real per-launch cost seen by the host |
+| `cudaEvent` timer floor | 2.8 µs |
+| First kernel launch (lazy module load) | 0.13 ms |
+| 4 GiB `cudaMallocHost` | succeeded in 929 ms |
+
+At 1 MiB the kernel reaches only 260 GB/s (launch-bound). The 16 MiB figure (1,994 GB/s) is
+inflated by the 50 MiB L2 and is not an HBM number. Context-creation cost was **not** measured
+correctly (earlier device-query calls had already created the context). The code is fixed in task 002's
+review and awaits one more job to measure it.
+
+### Clocks and thermals (250 ms `nvidia-smi` sampler)
+
+Idle at 345 MHz (throttle reason `0x1` = GPU idle), full 1,980 MHz within ~0.5 s of the first work,
+held for the whole run with no throttle reasons. 23–24 °C, 113 W peak.
+
+### Tools
+
+`compute-sanitizer --tool memcheck` works under `cuda12.8/toolkit`: 0 errors. It inflates launch
+latency to ~28 µs, so sanitizer runs are never timing runs.

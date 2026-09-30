@@ -48,6 +48,7 @@ and NVIDIA GPUs (L40S, H100 NVL, H100 SXM, H200). 70+ servers, 4,000+ cores, 29 
 9. [09_verified_environment.md](09_verified_environment.md) — facts verified live on the login node (modules, partitions, node specs, limits)
 10. [sources.md](sources.md) — provenance
 11. [commands_demo.sh](commands_demo.sh) — the job-submission template supplied by the user
+12. [cheat_sheet.md](cheat_sheet.md) — everyday SLURM commands: job status, resources, output, accounting, cancel
 
 ## Project quick-start (one H100, one job)
 
@@ -85,12 +86,18 @@ architecture inside the job rather than assuming it (see [07_project_playbook.md
 
 ## Open questions
 
-Most first-login questions were answered by a live probe on 2026-09-29; see
-[09_verified_environment.md](09_verified_environment.md). Still open (need a compute-node job):
+Most first-login questions were answered by a live probe on 2026-09-29, and the in-job questions by
+the first GPU job (1187652) the same evening; see [09_verified_environment.md](09_verified_environment.md).
 
-- Compute capability and VRAM reported by `nvidia-smi` on `gpu-h100` (H100 NVL) vs `gpu-h100sxm` (H100 SXM); both expected 9.0 → `-arch=sm_90`.
-- Whether `/local` scratch exists on GPU nodes and is purged at job end (SLURM declares `TmpDisk=0`).
-- Whether large `cudaMallocHost` (≈61 GB pinned) succeeds on a compute node (`ulimit -l` is unlimited on the login node).
+Answered by job 1187652: H100 SXM (`gpu-h100sxm`) is compute capability 9.0 → `-arch=sm_90`, 80 GB
+HBM3; `/local` exists on g013 (1.4 TB NVMe); a 4 GiB `cudaMallocHost` succeeds on a compute node.
+
+Still open:
+
+- `nvidia-smi` on `gpu-h100` (H100 NVL, expected 9.0 and ~94 GB); not yet run there.
+- `/local` purge policy at job end.
+- Whether ≈61 GB of pinned memory succeeds (only 4 GiB tested).
+- Whether `--gres-flags=enforce-binding` gives GPU-local cores (job 1187652 got cores split across sockets).
 - Whether a user-space Postgres or an `apptainer` container may run inside a job for the pgvector baseline (ask support@stevens.edu).
 
 ## Corrections to earlier project assumptions

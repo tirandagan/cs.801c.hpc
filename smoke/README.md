@@ -7,7 +7,7 @@ into `results/`. Design and telemetry rationale: `ai_docs/tasks/002_create_jarvi
 ## Loop
 
     # 1. push (writes BUILD_INFO first)
-    printf 'git=%s%s\npushed=%s\n' "$(git rev-parse --short HEAD)" "$(git diff --quiet || echo -dirty)" "$(date -Is)" > smoke/BUILD_INFO
+    printf 'git=%s%s\npushed=%s\n' "$(git rev-parse --short HEAD)" "$(git diff --quiet HEAD && [ -z "$(git status --porcelain smoke)" ] || echo -dirty)" "$(date -Is)" > smoke/BUILD_INFO
     rsync -avz --exclude bin --exclude logs smoke/ tdagan@jarvis.stevens.edu:~/cs801c/smoke/
 
     # 2. build on the login node (compile only; never run here)

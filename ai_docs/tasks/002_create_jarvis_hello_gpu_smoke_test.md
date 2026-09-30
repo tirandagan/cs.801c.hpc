@@ -2,7 +2,7 @@
 
 **Complexity:** 🟢 SIMPLE (sections 1, 4, 10, 11 of `task_template.md`, plus a telemetry plan)
 **Created:** 2026-09-29 · **Revised:** 2026-09-29 (telemetry and provenance added after review)
-**Status:** In progress — Phase 1 complete (approved B, 2026-09-29)
+**Status:** Code review complete — fixes compiled; re-run of the job awaits user approval
 **Spec baseline:** `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` (commit `26ede37`)
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29)
 
@@ -320,35 +320,86 @@ on purpose (small, and it is the evidence for the environment doc).
 
 ### Phase 2: Push and compile on the JARVIS login node
 
-- [ ] **Task 2.1:** Write `smoke/BUILD_INFO`, then
-      `rsync -avz --exclude bin --exclude logs smoke/ tdagan@jarvis.stevens.edu:~/cs801c/smoke/`
-- [ ] **Task 2.2:** `ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c/smoke && module load cuda12.8/toolkit && make ARCH=sm_90'`
-      (compile on the login node is allowed; nothing is executed there).
-- [ ] **Task 2.3:** Record `sshare -u tdagan -U` (fairshare before).
-- [ ] **Task 2.4:** Dry-run both partitions with `sbatch --test-only hello_gpu.sbatch` and
-      `--partition=gpu-h100`; pick the earlier estimated start and record both estimates.
+- [x] **Task 2.1:** Write `smoke/BUILD_INFO`, then
+      `rsync -avz --exclude bin --exclude logs smoke/ tdagan@jarvis.stevens.edu:~/cs801c/smoke/` ✓ 2026-09-29
+      - `BUILD_INFO`: `git=e2de9d0` (clean; user committed the smoke files), pushed 18:22:12 EDT. ✓
+- [x] **Task 2.2:** `ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c/smoke && module load cuda12.8/toolkit && make ARCH=sm_90'`
+      (compile on the login node is allowed; nothing is executed there). ✓ 2026-09-29
+      - nvcc at `/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc`; zero warnings; `cuobjdump` shows `sm_90` cubins.
+      - sha256 `hello_gpu.cu` 9bc56241…61f0f2, `bin/hello_gpu` 9830dc21…bde43c (1,028,632 B). ✓
+- [x] **Task 2.3:** Record `sshare -u tdagan -U` (fairshare before). ✓ 2026-09-29
+      - 18:22:50 EDT: RawUsage 0, FairShare 0.985423. ✓
+- [x] **Task 2.4:** Dry-run both partitions with `sbatch --test-only hello_gpu.sbatch` and
+      `--partition=gpu-h100`; pick the earlier estimated start and record both estimates. ✓ 2026-09-29
+      - Queue: gpu-h100sxm 5 R / 16 PD (g013 mixed, rest allocated); gpu-h100 4 R / 16 PD (all allocated).
+      - Estimate at 18:22:58: **gpu-h100sxm start 19:22:58 on g013** (~1 h); gpu-h100 start 04:12:09 next day on g001 (~9 h 49 m).
+      - Chosen: gpu-h100sxm (script default, no change). ✓
 
 ### Phase 3: Submit and monitor (authorized deviation, see section 1)
 
-- [ ] **Task 3.1:** `sbatch hello_gpu.sbatch` from `~/cs801c/smoke`; record the job id and submit time.
-- [ ] **Task 3.2:** Poll `squeue -j <id> -o "%T %M %R %N"` at an interval matched to the estimate
-      (minutes when close, longer when far); stop when the job leaves the queue.
-- [ ] **Task 3.3:** `sacct -j <id> --format=JobID,State,ExitCode,Submit,Start,End,Elapsed,NodeList,MaxRSS,AllocTRES -P`
-      and `sshare -u tdagan -U` (fairshare after); `seff <id>` if present.
-- [ ] **Task 3.4:** `rsync -avz tdagan@jarvis.stevens.edu:~/cs801c/smoke/logs/ smoke/logs/`
+- [x] **Task 3.1:** `sbatch hello_gpu.sbatch` from `~/cs801c/smoke`; record the job id and submit time. ✓ 2026-09-29
+      - **Job 1187652**, submitted 18:23:40 EDT to gpu-h100sxm; PENDING (Priority). ✓
+- [x] **Task 3.2:** Poll `squeue -j <id> -o "%T %M %R %N"` at an interval matched to the estimate
+      (minutes when close, longer when far); stop when the job leaves the queue. ✓ 2026-09-29
+      - PENDING (Priority → Resources) from 18:23:40; RUNNING on g013 at 19:23:24 (estimate was 19:22:58,
+        26 s early); left queue 19:23:30. Queue wait 59 m 44 s, elapsed 6 s.
+      - Monitor lessons: macOS limits SSH ControlPath to 104 bytes (use a short relative path), and the
+        monitor shell is zsh, which does not word-split `$VAR`; run poll loops as explicit bash scripts. ✓
+- [x] **Task 3.3:** `sacct -j <id> --format=JobID,State,ExitCode,Submit,Start,End,Elapsed,NodeList,MaxRSS,AllocTRES -P`
+      and `sshare -u tdagan -U` (fairshare after); `seff <id>` if present. ✓ 2026-09-29
+      - COMPLETED 0:0 for batch, step 0 (hello_gpu) and step 1 (compute-sanitizer). AllocTRES cpu=4, gpu=1, mem=16G, billing=20.
+      - Fairshare RawUsage 0 → 119, FairShare factor unchanged at 0.985423. `seff` is installed
+        (`/cm/shared/apps/slurm/current/bin/seff`): CPU efficiency 20.8 %, memory 7.89 MB of 16 GB.
+      - Saved as `smoke/logs/sched-1187652.txt`. ✓
+- [x] **Task 3.4:** `rsync -avz tdagan@jarvis.stevens.edu:~/cs801c/smoke/logs/ smoke/logs/` ✓ 2026-09-29
+      - `slurm-1187652.out` (7,468 B), `.err` (empty), `hello_gpu-1187652.csv` (20 rows = 4 × 5, no warmups),
+        `gpu-telemetry-1187652.csv` (19 samples, 19:23:25.1–19:23:29.6). ✓
 
 ### Phase 4: Report
 
-- [ ] **Task 4.1:** Chat report with numbers: node and tenants, GPU identity (name, cc, VRAM,
+- [x] **Task 4.1:** Chat report with numbers: node and tenants, GPU identity (name, cc, VRAM,
       driver, PCIe gen×width, ECC, compute mode), NUMA placement of the job's cores vs the GPU,
       measured vs theoretical HBM bandwidth at 256 MiB, pageable vs pinned PCIe bandwidth, launch
       latency, context-init cost, event floor, clock/temperature/throttle trace summary, queue wait
-      vs `--test-only` estimate, elapsed, fairshare delta.
-- [ ] **Task 4.2:** Append a "First GPU job (2026-09-29, job <id>)" section to
+      vs `--test-only` estimate, elapsed, fairshare delta. ✓ 2026-09-29 (delivered in chat with the Phase 3 recap)
+- [x] **Task 4.2:** Append a "First GPU job (2026-09-29, job <id>)" section to
       `ai_docs/docs/jarvis/09_verified_environment.md`; resolve the answered open questions in
       `07_project_playbook.md` and `README.md`; note anything that should change the Phase 0 plan
-      (e.g. NUMA binding flags for the sweep job, `--mem` semantics, pinned-memory feasibility).
-- [ ] **Task 4.3:** Present the 🎉 Implementation Complete message and offer the code review.
+      (e.g. NUMA binding flags for the sweep job, `--mem` semantics, pinned-memory feasibility). ✓ 2026-09-29
+      - `ai_docs/docs/jarvis/09_verified_environment.md`: new section "First GPU job (2026-09-29, job 1187652)"
+        (scheduling, GPU, host, NUMA placement, measured table, clocks, tools).
+      - `README.md` and `07_project_playbook.md`: answered questions moved out of "Still open"; new open
+        question on GPU-local binding (`--gres-flags=enforce-binding`); `--mem` marked verified in the sweep row.
+      - `cheat_sheet.md`: `seff` marked installed. ✓
+      - Phase 0 inputs: request GPU-local cores for timed sweeps; pinned host memory for timed transfers,
+        allocated outside timed regions; expect launch-latency-bound kernels at N = 100.
+- [x] **Task 4.3:** Present the 🎉 Implementation Complete message and offer the code review. ✓ 2026-09-29
+
+### Code Review (2026-09-29)
+
+Findings, all fixed in `smoke/` and compiled clean on the login node (`hello_gpu.cu` sha256 39a0c390…a3b3cd):
+
+1. **Context creation was not measured.** `cudaSetDevice(0)` ran before the timed `cudaFree(nullptr)`
+   and had already created the primary context, so job 1187652 reported 0.016 ms. Fixed: the timed
+   region now wraps `cudaSetDevice(0)` + `cudaFree(nullptr)` as the first context-creating calls, and
+   driver initialisation (`cudaGetDeviceCount`) is timed separately as `driver_init_ms`.
+2. **Mislabelled metric.** Events around an empty kernel measure its GPU-side span, not the host's
+   launch cost. Renamed to `empty_kernel_gpu_span_us_*`; the host round trip is `launch_to_sync_host_us_median`.
+   `09_verified_environment.md` wording corrected.
+3. **Sanitizer errors could not fail the job.** Step 1's exit code was ignored. Now
+   `--error-exitcode 99`, captured as `SAN_RC`, and the job exits non-zero if either step fails.
+4. **CSV checksum truncated** to 6 significant digits (`1.02979e+11`). CSV stream now uses
+   `std::setprecision(12)`; timings keep full event resolution too.
+5. **README dirty check** ignored untracked files. Now matches the check used for the real push.
+
+Passed: `CUDA_CHECK` on every API call; `cudaGetLastError()` after every launch followed by a
+synchronize; every `cudaMalloc`/`cudaMallocHost` paired with `cudaFree`/`cudaFreeHost` on the single
+return path; widened index math; bounds guard; warmups excluded from the CSV; one flags variable;
+no `-G`. No barrier or shared memory, so the `__syncthreads` gates do not apply.
+
+Noted for Phase 0, not a defect here: the 1 MiB reps started within ~0.5 s of the GPU leaving its
+345 MHz idle clock, and the 250 ms sampler cannot show whether they ran at full clock. The benchmark's
+warmup should run long enough to reach boost clocks, and every sweep job should keep the sampler.
 
 ### Verification
 

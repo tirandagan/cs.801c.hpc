@@ -1,0 +1,214 @@
+
+=== job ===
+host=g013 date=2026-09-29T19:23:24-04:00 job=1187652 partition=gpu-h100sxm
+nodes=g013 cpus_per_task=4 mem_per_node_mb=16384 gpus=1 visible=0
+
+=== cpuset ===
+4
+Cpus_allowed_list:	1-2,32-33
+pid 3463312's current affinity list: 1,2,32,33
+
+=== cpu ===
+CPU(s):                          64
+Model name:                      Intel(R) Xeon(R) Platinum 8462Y+
+Thread(s) per core:              1
+Core(s) per socket:              32
+Socket(s):                       2
+CPU max MHz:                     4100.0000
+CPU min MHz:                     800.0000
+L2 cache:                        128 MiB (64 instances)
+L3 cache:                        120 MiB (2 instances)
+NUMA node(s):                    4
+NUMA node0 CPU(s):               0-15
+NUMA node1 CPU(s):               16-31
+NUMA node2 CPU(s):               32-47
+NUMA node3 CPU(s):               48-63
+
+=== toolchain ===
+Build cuda_12.8.r12.8/compiler.35583870_0
+gcc (GCC) 13.1.0
+5.14.0-284.11.1.el9_2.x86_64
+Rocky Linux release 9.3 (Blue Onyx)
+Currently Loaded Modulefiles:
+ 1) slurm/slurm/23.02.5   2) gcc/13.1.0   3) cuda12.8/toolkit/12.8.1  
+
+=== identity ===
+git=e2de9d0
+pushed=2026-09-29T18:22:12-04:00
+9bc562418434c862fcf023fdb76cc30e5e3d1804dfc7a6699e9dea856261f0f2  hello_gpu.cu
+9830dc2133b43b03f959af26c69c67b10a81422a8bd2b96fe50fda5731bde43c  bin/hello_gpu
+
+=== limits ===
+ulimit_l=unlimited
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p6  1.4T   46G  1.3T   4% /local
+               total        used        free      shared  buff/cache   available
+Mem:             503          31         384           0          91         471
+Swap:             15           0          15
+
+=== gpu_static ===
+index, uuid, name, compute_cap, memory.total [MiB], driver_version, vbios_version, pcie.link.gen.max, pcie.link.gen.current, pcie.link.width.max, pcie.link.width.current, clocks.max.sm [MHz], clocks.max.memory [MHz], power.limit [W], ecc.mode.current, compute_mode, persistence_mode, mig.mode.current
+0, GPU-a23f5552-8a69-6190-db61-76579157d658, NVIDIA H100 80GB HBM3, 9.0, 81559 MiB, 580.82.07, 96.00.6D.00.08, 5, 5, 16, 16, 1980 MHz, 2619 MHz, 700.00 W, Enabled, Default, Enabled, Disabled
+
+=== topology ===
+	[4mGPU0	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	PIX	SYS	1-2	0		N/A
+NIC0	PIX	 X 	SYS				
+NIC1	SYS	SYS	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+
+gpu_local_cpulist=0-15
+gpu_numa_node=0
+
+=== tenants ===
+ 19:23:25 up 113 days,  4:34,  2 users,  load average: 0.07, 0.06, 0.14
+JOBID USER CPUS TRES_PER_NODE STATE TIME
+1187652 tdagan 4 gres:gpu:1 RUNNING 0:01
+1186898 hlim1 1 N/A RUNNING 19:21:27
+pid, process_name, used_gpu_memory [MiB]
+
+=== gpu_before ===
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], pstate, utilization.gpu [%], utilization.memory [%], clocks_event_reasons.active
+345 MHz, 2619 MHz, 23, 89.42 W, P0, 0 %, 0 %, 0x0000000000000001
+
+=== run ===
+=== versions ===
+cuda_runtime=12.8
+cuda_driver=13.0
+device_count=1
+=== device ===
+name=NVIDIA H100 80GB HBM3
+compute_cap=9.0
+arch=sm_90
+pci_bus_id=0000:5f:00.0
+sm_count=132
+sm_clock_mhz=1980
+mem_clock_mhz=2619
+mem_bus_bits=5120
+hbm_theoretical_gbps=3352
+l2_cache_mib=50.0
+global_mem_gib=79.2
+shared_per_block_kib=48
+shared_per_sm_kib=228
+max_threads_per_sm=2048
+regs_per_block=65536
+warp_size=32
+async_engines=5
+concurrent_kernels=1
+ecc_enabled=1
+compute_mode=0
+=== overhead ===
+context_init_ms=0.016
+mem_free_gib=78.7 mem_total_gib=79.2
+first_launch_ms=0.127
+launch_latency_event_us_median=4.61
+launch_latency_event_us_min=4.10
+launch_plus_sync_host_us_median=11.35
+event_floor_us_median=2.78
+=== vector_add ===
+
+--- vector_add  size=1 MiB per buffer  host=pageable  blocks=1024 x 256 threads  reps=5 (warmup 1) ---
+stage         median_ms       min_ms    stddev_ms
+h2d              0.1605       0.1582       0.0051
+kernel           0.0121       0.0116       0.0004
+d2h              0.0916       0.0902       0.0021
+total            0.2786       0.2754       0.0075
+h2d_gbps=13.1  kernel_gbps=260.1  d2h_gbps=11.4  (medians; kernel moves 3 buffers)
+
+--- vector_add  size=16 MiB per buffer  host=pageable  blocks=16384 x 256 threads  reps=5 (warmup 1) ---
+stage         median_ms       min_ms    stddev_ms
+h2d              2.3708       2.3534       0.0187
+kernel           0.0252       0.0247       0.0009
+d2h              1.1452       1.1398       0.0087
+total            3.5521       3.5349       0.0264
+h2d_gbps=14.2  kernel_gbps=1993.5  d2h_gbps=14.7  (medians; kernel moves 3 buffers)
+
+--- vector_add  size=256 MiB per buffer  host=pageable  blocks=262144 x 256 threads  reps=5 (warmup 1) ---
+stage         median_ms       min_ms    stddev_ms
+h2d             42.2557      42.1475       0.2190
+kernel           0.2924       0.2914       0.0029
+d2h             17.8959      17.7353       0.1890
+total           60.3991      60.3670       0.2184
+h2d_gbps=12.7  kernel_gbps=2753.7  d2h_gbps=15.0  (medians; kernel moves 3 buffers)
+
+--- vector_add  size=256 MiB per buffer  host=pinned  blocks=262144 x 256 threads  reps=5 (warmup 1) ---
+stage         median_ms       min_ms    stddev_ms
+h2d              9.7288       9.7241       0.0034
+kernel           0.2924       0.2920       0.0047
+d2h              6.5866       6.5685       0.0114
+total           16.6322      16.6020       0.0190
+h2d_gbps=55.2  kernel_gbps=2754.0  d2h_gbps=40.8  (medians; kernel moves 3 buffers)
+
+=== pinned_probe ===
+pinned_probe_4gib=ok alloc_ms=929.0
+
+RESULT=PASS
+
+=== gpu_after ===
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], pstate, clocks_event_reasons.active
+1980 MHz, 2619 MHz, 24, 113.00 W, P0, 0x0000000000000000
+
+=== sanitizer ===
+========= COMPUTE-SANITIZER
+=== versions ===
+cuda_runtime=12.8
+cuda_driver=13.0
+device_count=1
+=== device ===
+name=NVIDIA H100 80GB HBM3
+compute_cap=9.0
+arch=sm_90
+pci_bus_id=0000:5f:00.0
+sm_count=132
+sm_clock_mhz=1980
+mem_clock_mhz=2619
+mem_bus_bits=5120
+hbm_theoretical_gbps=3352
+l2_cache_mib=50.0
+global_mem_gib=79.2
+shared_per_block_kib=48
+shared_per_sm_kib=228
+max_threads_per_sm=2048
+regs_per_block=65536
+warp_size=32
+async_engines=5
+concurrent_kernels=1
+ecc_enabled=1
+compute_mode=0
+=== overhead ===
+context_init_ms=0.022
+mem_free_gib=78.5 mem_total_gib=79.2
+first_launch_ms=1.445
+launch_latency_event_us_median=28.51
+launch_latency_event_us_min=26.34
+launch_plus_sync_host_us_median=35.69
+event_floor_us_median=2.72
+=== vector_add ===
+
+--- vector_add  size=1 MiB per buffer  host=pageable  blocks=1024 x 256 threads  reps=5 (warmup 1) ---
+stage         median_ms       min_ms    stddev_ms
+h2d              0.1541       0.1531       0.0047
+kernel           0.0863       0.0794       0.0065
+d2h              0.1275       0.1211       0.0077
+total            0.3845       0.3764       0.0184
+h2d_gbps=13.6  kernel_gbps=36.5  d2h_gbps=8.2  (medians; kernel moves 3 buffers)
+
+RESULT=PASS
+========= ERROR SUMMARY: 0 errors
+
+=== exit ===
+hello_gpu_rc=0

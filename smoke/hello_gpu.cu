@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <iomanip>
 #include <string>
 #include <vector>
 
@@ -153,8 +154,12 @@ DeviceInfo print_device_properties(int device) {
     return DeviceInfo{p.name, p.major, p.minor};
 }
 
+// Must run before any other call that creates the primary context (cudaSetDevice,
+// cudaGetDeviceProperties in some drivers, cudaMalloc, launches). Driver initialisation
+// (cudaGetDeviceCount) is timed separately by the caller.
 double measure_context_init() {
     auto t0 = Clock::now();
+    CUDA_CHECK(cudaSetDevice(0));
     CUDA_CHECK(cudaFree(nullptr));
     return ms_between(t0, Clock::now());
 }
@@ -194,9 +199,9 @@ void measure_launch_overheads() {
     CUDA_CHECK(cudaEventDestroy(stop));
 
     std::printf("first_launch_ms=%.3f\n", first_launch_ms);
-    std::printf("launch_latency_event_us_median=%.2f\n", median(event_us));
-    std::printf("launch_latency_event_us_min=%.2f\n", minimum(event_us));
-    std::printf("launch_plus_sync_host_us_median=%.2f\n", median(host_us));
+    std::printf("empty_kernel_gpu_span_us_median=%.2f\n", median(event_us));
+    std::printf("empty_kernel_gpu_span_us_min=%.2f\n", minimum(event_us));
+    std::printf("launch_to_sync_host_us_median=%.2f\n", median(host_us));
     std::printf("event_floor_us_median=%.2f\n", median(floor_us));
 }
 
@@ -352,21 +357,25 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "cannot open %s\n", argv[1]);
         return EXIT_FAILURE;
     }
+    csv << std::setprecision(12);
     csv << "timestamp,job_id,gpu_name,compute_cap,size_bytes,host_mem,rep,h2d_ms,kernel_ms,d2h_ms,total_ms,checksum\n";
 
     print_versions();
-    int count = 0;
+    int  count = 0;
+    auto d0    = Clock::now();
     CUDA_CHECK(cudaGetDeviceCount(&count));
+    double driver_init_ms = ms_between(d0, Clock::now());
     std::printf("device_count=%d\n", count);
     if (count == 0) {
         std::fprintf(stderr, "no CUDA device visible\n");
         return EXIT_FAILURE;
     }
-    CUDA_CHECK(cudaSetDevice(0));
+    double context_init_ms = measure_context_init();
     DeviceInfo dev = print_device_properties(0);
 
     std::printf("=== overhead ===\n");
-    std::printf("context_init_ms=%.3f\n", measure_context_init());
+    std::printf("driver_init_ms=%.3f\n", driver_init_ms);
+    std::printf("context_init_ms=%.3f\n", context_init_ms);
     size_t free_b = 0, total_b = 0;
     CUDA_CHECK(cudaMemGetInfo(&free_b, &total_b));
     std::printf("mem_free_gib=%.1f mem_total_gib=%.1f\n", static_cast<double>(free_b) / (1ull << 30),

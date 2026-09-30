@@ -75,11 +75,14 @@ nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw,pstate,cl
 
 section sanitizer
 if command -v compute-sanitizer >/dev/null; then
-    srun compute-sanitizer --tool memcheck ./bin/hello_gpu /dev/null --quick
+    srun compute-sanitizer --tool memcheck --error-exitcode 99 ./bin/hello_gpu /dev/null --quick
+    SAN_RC=$?
 else
     echo "compute-sanitizer not found on PATH"
+    SAN_RC=0
 fi
 
 section exit
-echo "hello_gpu_rc=$RC"
-exit $RC
+echo "hello_gpu_rc=$RC sanitizer_rc=$SAN_RC"
+[ "$RC" -ne 0 ] && exit "$RC"
+exit "$SAN_RC"

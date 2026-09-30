@@ -62,7 +62,7 @@ results/*.csv  ◀──rsync──     ┘  (results are immutable lab records;
 | Purpose | Partition | Request | Time |
 |---|---|---|---|
 | Smoke build + `--validate` | gpu-h100 | `--gres=gpu:1 --cpus-per-task=8` | `00:15:00` |
-| One sweep for the record (all arms, N ≤ 10⁷) | gpu-h100sxm | `--gres=gpu:1 --cpus-per-task=16 --mem=200G` (**verify** `--mem` semantics; SXM nodes have 512 GB) | `≤ 72:00:00`, plan for hours not days |
+| One sweep for the record (all arms, N ≤ 10⁷) | gpu-h100sxm | `--gres=gpu:1 --cpus-per-task=16 --mem=200G` (`--mem` is per node, verified in job 1187652; SXM nodes have 512 GB); add GPU-local binding, see open question 5 | `≤ 72:00:00`, plan for hours not days |
 | Interactive debugging (`compute-sanitizer`, `nsys`) | gpu-h100 | `srun --partition=gpu-h100 --gres=gpu:1 --cpus-per-task=8 --time=01:00:00 --pty bash` | 1 h |
 
 Sweep job skeleton (user-run, per `CLAUDE.md` "Who runs what"):
@@ -116,10 +116,15 @@ module names, gcc/cmake/git/python availability, partition limits and QoS, node 
 absence of per-user job limits, outbound HTTPS (Hugging Face and PyPI reachable), `ulimit -l`
 unlimited, `apptainer` module present, `uv` absent.
 
+Answered by the first GPU job (1187652, 2026-09-29): H100 SXM is compute capability 9.0 with
+80 GB HBM3 and 1,980 / 2,619 MHz max clocks; `/local` exists (1.4 TB NVMe); a 4 GiB pinned
+allocation succeeds; `--mem` is granted per node as requested; `seff` is installed.
+
 Still open (need a job on a GPU node or a support ticket):
 
-1. `nvidia-smi` inside a job on `gpu-h100` and `gpu-h100sxm`: model string, VRAM (94 vs 80 GB), max clocks, compute capability.
-2. `/local` scratch presence and purge policy on GPU nodes (SLURM declares `TmpDisk=0`).
-3. Large pinned allocations (~61 GB) on a compute node.
+1. `nvidia-smi` inside a job on `gpu-h100` (H100 NVL): VRAM (expected ~94 GB), max clocks.
+2. `/local` purge policy on GPU nodes (SLURM declares `TmpDisk=0`).
+3. Pinned allocations of ~61 GB (4 GiB verified).
 4. Whether a user-space Postgres, or an `apptainer` image, may run inside a job for the pgvector baseline.
-5. Whether GPU nodes are shared between users in practice (OverSubscribe=NO on CPUs; at probe time other users held whole nodes).
+5. GPU-local CPU binding: job 1187652 received cores `1-2,32-33` while the GPU is on NUMA node 0
+   (cores 0–15). Test `--gres-flags=enforce-binding` before the first timed sweep.
