@@ -69,7 +69,9 @@ sbatch --test-only hello_gpu.sbatch            # dry run: predicted start time, 
 sshare -u tdagan -U                            # your fairshare; it drops as you use GPU time
 ```
 
-The job ids printed by `--test-only` are placeholders; nothing is queued.
+The job ids printed by `--test-only` are placeholders; nothing is queued. The predicted start is an upper bound: it
+assumes every running job uses its full time limit. Job 1187770 was predicted to start 10 h out and
+started after 59 min.
 
 ## Changing or stopping a job
 
@@ -87,6 +89,10 @@ scontrol release $JOB                          # let it start again
   running job, or put the command in the batch script.
 - **A shorter `--time` starts sooner.** The backfill scheduler slots short jobs into gaps ahead of
   long ones, which is why the smoke test asks for 5 minutes.
+- **`--gres-flags=enforce-binding` does nothing on JARVIS.** gres.conf has no GPU-to-core mapping.
+  Bind inside the job with `numactl` instead (see `09_verified_environment.md`).
+- **Fairshare drops sharply after your first jobs.** Two 6-second jobs took the factor from 0.985 to
+  0.283; usage decays with a 14-day half-life.
 - **Never run the benchmark on the login node.** Compile there; run through `sbatch` or `srun`.
 - **`seff` is installed** (verified in job 1187652). **Not yet confirmed:** whether
   `srun --overlap` is permitted; it is standard for SLURM 23.02.

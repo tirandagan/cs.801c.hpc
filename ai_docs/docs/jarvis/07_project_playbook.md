@@ -62,7 +62,7 @@ results/*.csv  ◀──rsync──     ┘  (results are immutable lab records;
 | Purpose | Partition | Request | Time |
 |---|---|---|---|
 | Smoke build + `--validate` | gpu-h100 | `--gres=gpu:1 --cpus-per-task=8` | `00:15:00` |
-| One sweep for the record (all arms, N ≤ 10⁷) | gpu-h100sxm | `--gres=gpu:1 --cpus-per-task=16 --mem=200G` (`--mem` is per node, verified in job 1187652; SXM nodes have 512 GB); add GPU-local binding, see open question 5 | `≤ 72:00:00`, plan for hours not days |
+| One sweep for the record (all arms, N ≤ 10⁷) | gpu-h100sxm | `--gres=gpu:1 --cpus-per-task=16 --mem=200G` (`--mem` is per node, verified in job 1187652; SXM nodes have 512 GB); add in-job NUMA binding, see open question 5 | `≤ 72:00:00`, plan for hours not days |
 | Interactive debugging (`compute-sanitizer`, `nsys`) | gpu-h100 | `srun --partition=gpu-h100 --gres=gpu:1 --cpus-per-task=8 --time=01:00:00 --pty bash` | 1 h |
 
 Sweep job skeleton (user-run, per `CLAUDE.md` "Who runs what"):
@@ -126,5 +126,7 @@ Still open (need a job on a GPU node or a support ticket):
 2. `/local` purge policy on GPU nodes (SLURM declares `TmpDisk=0`).
 3. Pinned allocations of ~61 GB (4 GiB verified).
 4. Whether a user-space Postgres, or an `apptainer` image, may run inside a job for the pgvector baseline.
-5. GPU-local CPU binding: job 1187652 received cores `1-2,32-33` while the GPU is on NUMA node 0
-   (cores 0–15). Test `--gres-flags=enforce-binding` before the first timed sweep.
+5. GPU-local CPU binding: jobs 1187652 and 1187770 received cores `1-2,32-33` while the GPU is on
+   NUMA node 0 (cores 0–15). `--gres-flags=enforce-binding` is a no-op because gres.conf has no
+   `Cores=`. Bind inside the job with `numactl --cpunodebind/--membind` to the GPU's NUMA node
+   (**verify** `numactl` is installed on GPU nodes), or ask support to add `Cores=` to gres.conf.

@@ -1,0 +1,23 @@
+2026-10-01T08:43:30-04:00
+JobID|JobName|State|ExitCode|Submit|Start|End|Elapsed|NodeList|MaxRSS|AllocTRES
+1187770|hello_gpu|COMPLETED|0:0|2026-09-29T20:44:06|2026-09-29T21:42:51|2026-09-29T21:42:57|00:00:06|g013||billing=20,cpu=4,gres/gpu=1,mem=16G,node=1
+1187770.batch|batch|COMPLETED|0:0|2026-09-29T21:42:51|2026-09-29T21:42:51|2026-09-29T21:42:57|00:00:06|g013|3356K|cpu=4,gres/gpu=1,mem=16G,node=1
+1187770.extern|extern|COMPLETED|0:0|2026-09-29T21:42:51|2026-09-29T21:42:51|2026-09-29T21:42:57|00:00:06|g013|320K|billing=20,cpu=4,gres/gpu=1,mem=16G,node=1
+1187770.0|hello_gpu|COMPLETED|0:0|2026-09-29T21:42:51|2026-09-29T21:42:51|2026-09-29T21:42:56|00:00:05|g013|8076K|cpu=4,gres/gpu=1,mem=16G,node=1
+1187770.1|compute-sanitizer|COMPLETED|0:0|2026-09-29T21:42:56|2026-09-29T21:42:56|2026-09-29T21:42:57|00:00:01|g013|8076K|cpu=4,gres/gpu=1,mem=16G,node=1
+--- sshare
+Account                    User  RawShares  NormShares    RawUsage  EffectvUsage  FairShare 
+-------------------- ---------- ---------- ----------- ----------- ------------- ---------- 
+user                     tdagan          1    0.002959         222      0.000000   0.282799 
+--- seff
+Job ID: 1187770
+Cluster: slurm
+User/Group: tdagan/tdagan
+State: COMPLETED (exit code 0)
+Nodes: 1
+Cores per node: 4
+CPU Utilized: 00:00:05
+CPU Efficiency: 20.83% of 00:00:24 core-walltime
+Job Wall-clock time: 00:00:06
+Memory Utilized: 7.89 MB
+Memory Efficiency: 0.05% of 16.00 GB

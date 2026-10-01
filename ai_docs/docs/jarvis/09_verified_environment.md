@@ -117,7 +117,7 @@ These numbers are hardware facts and plumbing checks, never benchmark results.
 ### Scheduling
 
 - Submitted 18:23:40, started 19:23:24 on **g013**, ended 19:23:30. Queue wait 59 m 44 s; the
-  `sbatch --test-only` estimate (19:22:58) was 26 s off, so dry-run estimates are reliable for planning.
+  `sbatch --test-only` estimate (19:22:58) was 26 s off. The second job showed this was luck: see below.
 - `sacct`: batch, step 0 and step 1 all COMPLETED 0:0. AllocTRES `billing=20,cpu=4,gres/gpu=1,mem=16G`.
 - `--mem=16G` is granted per node as requested (`SLURM_MEM_PER_NODE=16384`).
 - Fairshare RawUsage 0 → 119 for a 6 s job; FairShare factor unchanged at 0.985423.
@@ -148,8 +148,8 @@ These numbers are hardware facts and plumbing checks, never benchmark results.
 
 **NUMA placement matters.** SLURM gave the job cores `1-2,32-33`. The GPU sits on NUMA node 0
 (local CPUs 0–15), so half the cores were on the far socket. For timed sweeps request GPU-local
-cores, e.g. `#SBATCH --gres-flags=enforce-binding` (**verify** on JARVIS), and check
-`Cpus_allowed_list` against the GPU's `local_cpulist` in every job log.
+cores. `--gres-flags=enforce-binding` does **not** work here (second job below); bind inside the
+job instead, and check `Cpus_allowed_list` against the GPU's `local_cpulist` in every job log.
 
 ### Measured (median of 5 timed reps after 1 warmup)
 
@@ -166,8 +166,8 @@ cores, e.g. `#SBATCH --gres-flags=enforce-binding` (**verify** on JARVIS), and c
 
 At 1 MiB the kernel reaches only 260 GB/s (launch-bound). The 16 MiB figure (1,994 GB/s) is
 inflated by the 50 MiB L2 and is not an HBM number. Context-creation cost was **not** measured
-correctly (earlier device-query calls had already created the context). The code is fixed in task 002's
-review and awaits one more job to measure it.
+correctly in this job (earlier device-query calls had already created the context); the second job
+measured it after the fix.
 
 ### Clocks and thermals (250 ms `nvidia-smi` sampler)
 
@@ -178,3 +178,66 @@ held for the whole run with no throttle reasons. 23–24 °C, 113 W peak.
 
 `compute-sanitizer --tool memcheck` works under `cuda12.8/toolkit`: 0 errors. It inflates launch
 latency to ~28 µs, so sanitizer runs are never timing runs.
+
+## Second GPU job (2026-09-29, job 1187770) and comparison
+
+Same node (g013), same partition and request, plus `#SBATCH --gres-flags=enforce-binding`, and the
+code-review fixes from task 002 (`BUILD_INFO` = `2a60e1d-dirty`). COMPLETED 0:0, `RESULT=PASS`,
+sanitizer 0 errors with its exit code now captured (`sanitizer_rc=0`).
+
+### Scheduling
+
+- Submitted 20:44:06; `--test-only` estimated a start at **07:28 next day**; it actually started at
+  **21:42:51** (wait 58 m 45 s), about 9 h 46 m early. **`sbatch --test-only` is an upper bound**:
+  it assumes every running job uses its full time limit. Plan around it, but do not trust it.
+- Fairshare: RawUsage 119 → 222; the FairShare factor fell from **0.985 to 0.283** after roughly 12
+  GPU-seconds over two jobs. The factor ranks users relative to each other, so the first non-zero
+  usage costs a lot; usage decays with a 14-day half-life (`PriorityDecayHalfLife`). Expect lower
+  priority for sweeps submitted soon after test jobs.
+
+### `--gres-flags=enforce-binding` is a no-op on JARVIS
+
+The job again received cores `1-2,32-33` while the GPU is on NUMA node 0 (cores 0–15). The cause is
+in `/cm/shared/apps/slurm/var/etc/slurm/gres.conf`: entries list only `File=/dev/nvidiaN`, with no
+`Cores=` mapping, so SLURM has no GPU-to-core affinity to enforce. `TaskPlugin=task/cgroup,task/affinity`.
+Workaround for timed sweeps (**verify** `numactl` exists on GPU nodes): read the GPU's NUMA node
+inside the job and bind to it, failing loudly if the allocation has no cores there:
+
+```bash
+NODE=$(cat /sys/bus/pci/devices/$BUS/numa_node)
+srun numactl --cpunodebind=$NODE --membind=$NODE ./bin/vecsim ...
+```
+
+Alternatively ask support@stevens.edu to add `Cores=` to gres.conf.
+
+### Run-to-run comparison (medians)
+
+| Measurement | Job 1187652 | Job 1187770 | Change |
+|---|---|---|---|
+| Context creation (`cudaSetDevice` + `cudaFree(0)`) | not measured | **123.4 ms** | first valid reading |
+| Empty-kernel GPU span | 4.61 µs | 4.67 µs | +1 % |
+| Launch-to-sync host round trip | 11.35 µs | 11.52 µs | +1 % |
+| Event timer floor | 2.78 µs | 2.82 µs | +1 % |
+| First kernel launch | 0.127 ms | 0.137 ms | +8 % |
+| HBM bandwidth, 256 MiB kernel (pinned run) | 2,754 GB/s | 2,739 GB/s | −0.5 % |
+| H2D pinned, 256 MiB | 55.2 GB/s | 55.2 GB/s | 0 % |
+| D2H pinned, 256 MiB | 40.8 GB/s | 40.8 GB/s | 0 % |
+| H2D pageable, 256 MiB | 12.7 GB/s | 12.1 GB/s | −5 % |
+| D2H pageable, 256 MiB | 15.0 GB/s | 14.2 GB/s | −5 % |
+| Kernel, 1 MiB | 12.1 µs | 12.0 µs | 0 % |
+| 4 GiB `cudaMallocHost` | 929 ms | 937 ms | +1 % |
+| Node load average at start | 0.07 | 2.38 | |
+| GPU clock at start | 345 MHz (idle) | 1,980 MHz | |
+
+Reading the comparison:
+
+- **Pinned transfers and device-side numbers reproduce to within 1 %.** Pageable transfers moved by
+  5 % with host load, because the driver stages pageable copies through a CPU memcpy. This is a
+  second reason, besides 4× bandwidth, to time transfers from pinned memory.
+- **Context creation (≈123 ms) dwarfs everything else in a small-N run.** It is about 10,000× the
+  1 MiB kernel time and must sit outside every timed region; the benchmark's warmup absorbs it.
+  `driver_init_ms` read 0.008 ms because driver initialisation had already happened in the earlier
+  version query, so the true first-CUDA-call cost is at least 123 ms. Under `compute-sanitizer` it was 151 ms.
+- **The clock ramp did not affect results.** Job 1187652 started from a 345 MHz idle GPU, job
+  1187770 from a GPU already at 1,980 MHz, and the 1 MiB kernel took the same 12 µs in both. The
+  GPU boosts faster than the 250 ms sampler can show; one warmup rep was sufficient here.

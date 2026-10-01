@@ -6,6 +6,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --gres=gpu:1
+#SBATCH --gres-flags=enforce-binding  # CPUs must be local to the allocated GPU (NUMA)
 #SBATCH --time=00:05:00
 #SBATCH --output=logs/slurm-%j.out
 #SBATCH --error=logs/slurm-%j.err

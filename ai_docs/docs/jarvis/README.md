@@ -97,7 +97,7 @@ Still open:
 - `nvidia-smi` on `gpu-h100` (H100 NVL, expected 9.0 and ~94 GB); not yet run there.
 - `/local` purge policy at job end.
 - Whether ≈61 GB of pinned memory succeeds (only 4 GiB tested).
-- Whether `--gres-flags=enforce-binding` gives GPU-local cores (job 1187652 got cores split across sockets).
+- Whether `numactl` exists on GPU nodes for in-job NUMA binding (`--gres-flags=enforce-binding` is a no-op here: gres.conf has no `Cores=`; job 1187770).
 - Whether a user-space Postgres or an `apptainer` container may run inside a job for the pgvector baseline (ask support@stevens.edu).
 
 ## Corrections to earlier project assumptions

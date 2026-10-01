@@ -2,7 +2,7 @@
 
 **Complexity:** 🟢 SIMPLE (sections 1, 4, 10, 11 of `task_template.md`, plus a telemetry plan)
 **Created:** 2026-09-29 · **Revised:** 2026-09-29 (telemetry and provenance added after review)
-**Status:** Code review complete — fixes compiled; re-run of the job awaits user approval
+**Status:** Complete — two jobs run and compared (2026-10-01); uncommitted
 **Spec baseline:** `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` (commit `26ede37`)
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29)
 
@@ -416,3 +416,25 @@ warmup should run long enough to reach boost clocks, and every sweep job should 
 - No project `Makefile`, `src/`, or `include/` (Phase 0 of the roadmap owns those).
 - No benchmark numbers: every timing here is a plumbing or hardware-census reading and is never copied into `results/`.
 - No `nsys`/`ncu`, no interactive `srun` shell, no multi-GPU.
+
+### Phase 5: Second run and comparison (user-approved 2026-09-29)
+
+- [x] **Task 5.1:** Add `#SBATCH --gres-flags=enforce-binding`; push; rebuild (up to date,
+      `hello_gpu.cu` 39a0c390…a3b3cd, `bin/hello_gpu` e22c6b0b…b1a7b, sbatch e1601df8…2a663).
+      `BUILD_INFO` = `2a60e1d-dirty` (review fixes uncommitted). ✓ 2026-09-29
+- [x] **Task 5.2:** Dry run at 20:43:45: gpu-h100sxm 5 R / 21 PD, estimate 07:28:47 next day on g013;
+      gpu-h100 estimate 04:12:09 on g001. The same SXM estimate without the binding flag, so the flag
+      does not delay scheduling. Chose gpu-h100sxm for a like-for-like comparison with job 1187652. ✓ 2026-09-29
+- [x] **Task 5.3:** Submitted **job 1187770** at 20:44:06 EDT. ✓ 2026-09-29
+- [x] **Task 5.4:** Monitor, collect `sacct`/`sshare`/`seff`, pull logs. ✓ 2026-10-01
+      - Started 21:42:51 on g013 (wait 58 m 45 s, ~9 h 46 m earlier than the dry-run estimate), elapsed 6 s,
+        COMPLETED 0:0 for batch, hello_gpu and compute-sanitizer steps. FairShare 0.985 → 0.283.
+      - Watcher lost DNS for `jarvis.stevens.edu` from 21:32 on 2026-09-29 until 08:43 on 2026-10-01
+        (Mac offline); the job was unaffected. Logs in `smoke/logs/*-1187770.*`, `sched-1187770.txt`. ✓
+- [x] **Task 5.5:** Compare with job 1187652: context/driver init, binding result (cpuset vs GPU
+      `local_cpulist`), bandwidths, launch figures, clocks; update `09_verified_environment.md`. ✓ 2026-10-01
+      - Comparison table and findings in `09_verified_environment.md` ("Second GPU job").
+      - `enforce-binding` is a no-op: gres.conf has no `Cores=`. Context creation ≈ 123 ms.
+        Pinned and device-side figures reproduce within 1 %; pageable transfers moved 5 %.
+      - Remaining measurement gap: `driver_init_ms` is still not a valid reading (driver initialised
+        during the version query). Not worth a third job; documented.
