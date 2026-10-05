@@ -210,15 +210,30 @@ Filled after C0 and the offline study at 10^4 and 10^5. Until then every cell re
 
 **Offline inputs and window predictions**
 
+Written 2026-10-04 from the grid runs on the 10^4 and 10^5 corpora (9,897 and 99,000 rows after the
+1,000 queries are removed), before any run on the 10^6 corpus. Source files:
+`results/offline/window_rows0010000_grid_summary.csv`, `window_rows0100000_grid_summary.csv`, and the
+two `window_rows*_tail.json`.
+
 | Quantity | Value |
 |---|---|
-| Chosen ε and its clip multiple | PENDING |
-| Exception rate at that ε | PENDING |
-| Median λ at 10^4, at 10^5, extrapolated to 10^6 | PENDING |
-| Predicted median W_cert at 10^6 | PENDING |
-| Predicted W_99 at 10^6 | PENDING |
-| Window widths passed to `two_stage` | PENDING |
+| Chosen ε and its clip multiple | ε = 0.0006991303342533862, the range-fitted value on the 99,000-row corpus (7.28 pooled σ; σ = 0.024396). Clip 7 and range-fitted tied at a median of 31.0; the rule sends ties to the larger ε |
+| Exception rate at that ε | 0 rows on the 99,000-row corpus, by construction. The same ε *value* is used at 10^6, where a few elements may fall outside the range and take the exception path |
+| Median λ at 10^4, at 10^5, extrapolated to 10^6 | K = 10: 26.29, 26.59, **26.89**. K = 100: 23.55, 26.78, **30.02** |
+| Predicted median W_cert at 10^6 (999,000 rows) | K = 10: **31.9**. K = 100: **365.2**. (δ = ε · median ‖q‖₁ = 0.021574; median ‖q‖₁ = 30.858) |
+| Predicted W_99 at 10^6 | K = 10: **10.4**. K = 100: **104.1** |
+| Window widths passed to `two_stage` | PENDING: set from the 10^6 run, before job C1 |
+
+For orientation only, not part of the registered test: the same formulas give 31.5 and 317.6 for the
+median W_cert at 99,000 rows, where 31 and 318.5 were observed, and 10.4 and 103.6 for W_99, where
+11 and 105 were observed. A W_99 below K is a formula value; an observed window cannot be below K.
 
 ## 9. Changes after the first commit
 
-None.
+- **2026-10-04. The second commit is split in two.** Section 8's offline inputs and window
+  predictions are committed now, before the offline run at 10^6; its calibrated constants and
+  predicted times are committed after job C0, before job C1, as planned. Reason: the offline study
+  does not depend on C0, and waiting for C0 would have delayed it for nothing. No threshold changed.
+- **2026-10-04. First-commit wording tightened before that commit was made:** it must precede any
+  offline statistic, not only the 10^6 run (it did: commit `636869a` precedes every file in
+  `results/offline/` except the exact reference rankings).

@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 11 of `python_task_template.md`; section 3 skipped, the approach was decided in the approved plan)
 **Created:** 2026-10-04
-**Status:** Phase 1 complete 2026-10-04; Phase 2 waits for "proceed" and for the predictions commit. Approved 2026-10-04. **Gate:** `ai_docs/prep/midterm_predictions.md` must be committed before Phase 2 computes anything
+**Status:** Phases 1 and 2 complete 2026-10-04 (predictions committed first, `636869a`); Phase 3 waits for "proceed". Approved 2026-10-04. **Gate:** `ai_docs/prep/midterm_predictions.md` must be committed before Phase 2 computes anything
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; runs first, before any GPU work
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M4, M6)
@@ -208,12 +208,12 @@ def lag1_autocorr(x: npt.NDArray[np.float32], axis: int) -> float:
 - [x] ✓ 2026-10-04 (exact top-100 for 1,000 queries at both sizes in `results/offline/`; independently re-checked on 11 queries: same sets, largest score difference 1.7e-15) **Task 1.3:** Implement the FP64 oracle — `analysis/oracle.py`
 
 ### Phase 2: Quantizer and H3
-- [ ] **Task 2.1:** Implement the reference quantizer and golden sample — `analysis/quantize.py`
-- [ ] **Task 2.2:** Implement the error study — `analysis/study_error.py` → `results/offline/error_*.csv`
+- [x] ✓ 2026-10-04 (`analysis/quantize.py`; golden samples per grid point in `results/offline/golden_codes_clip*.npz`; element error independently checked ≤ ε) **Task 2.1:** Implement the reference quantizer and golden sample — `analysis/quantize.py`
+- [x] ✓ 2026-10-04 (`analysis/study_error.py`; run on the 99,000-row corpus, 1,000 queries, all seven ε) **Task 2.2:** Implement the error study — `analysis/study_error.py` → `results/offline/error_*.csv`
 
 ### Phase 3: Window and recall (H4)
-- [ ] **Task 3.1:** Implement W_cert, W_99 and recall tables on 10^4 and 10^5 — `analysis/study_window.py`
-- [ ] **Task 3.2:** Write the window prediction for 10^6 into `ai_docs/prep/midterm_predictions.md` **before** Task 3.3
+- [x] ✓ 2026-10-04 (`analysis/study_window.py`; full grid, primary code and per-dimension variant, K = 10 and 100; `results/offline/window_rows00{10000,100000}_grid*.csv`; every certificate held) **Task 3.1:** Implement W_cert, W_99 and recall tables on 10^4 and 10^5 — `analysis/study_window.py`
+- [x] ✓ 2026-10-04 (section 8 of the predictions file; **must be committed before Task 3.3 runs**) **Task 3.2:** Write the window prediction for 10^6 into `ai_docs/prep/midterm_predictions.md` **before** Task 3.3
 - [ ] **Task 3.3:** Run at 10^6 and record prediction against observation
 
 ### Phase 4: Compression comparators (H5)
