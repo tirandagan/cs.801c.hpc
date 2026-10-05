@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
 **Created:** 2026-10-04
-**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written and **builds on JARVIS with zero warnings** (2026-10-05, commit `867e339`). It passes its full `--validate` on a CPU emulation of CUDA, but **no kernel has run on a GPU yet**: the validate job (1193398) is queued. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
+**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written, **builds on JARVIS with zero warnings and validates on a real H100** (2026-10-05, commit `867e339`, job 1193398: 64 checks, none failed; `compute-sanitizer` clean). Not yet done: the two validation changes from Task 004's review, a read-through of the three measurement job scripts, the Python readers (Task 4.1), and the author's jobs C0, C1 and C2. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
@@ -431,7 +431,7 @@ srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file j
 - [ ] **Task 5.1:** `make clean && make ARCH=sm_90` on the login node, zero warnings; `uv run ruff check` and `uv run mypy` on the readers
   - ✓ 2026-10-05 the build half: clean tree at `867e339`, nvcc 12.8.93 + GCC 13.1.0 on `l002`, zero warnings, zero errors. The readers (Task 4.1) do not exist yet
 - [ ] **Task 5.2:** Static review: index widening, per-warp guard, `CUDA_CHECK` coverage, free on every exit path, no device syntax in any `.cpp`
-- [ ] **Task 5.3:** (submitted 2026-10-05 as job 1193398, queued; result not yet known) `--validate` and `compute-sanitizer` through `jobs/validate.sbatch` (submitted by Claude only if you authorize the deviation in section 2; otherwise 👤)
+- [x] ✓ 2026-10-05 (job 1193398 on `g014`: 64 checks, 0 failed; memcheck, racecheck and synccheck clean; log in `jobs/logs/validate-1193398.out`) **Task 5.3:** `--validate` and `compute-sanitizer` through `jobs/validate.sbatch` (submitted by Claude only if you authorize the deviation in section 2; otherwise 👤)
 
 ### Phase 6: Comprehensive code review
 - [ ] **Task 6.1:** Present "Implementation Complete!" and wait
@@ -529,12 +529,30 @@ every translation unit under the one flag set (`-arch=sm_90`, `-march=sapphirera
 warnings and zero errors**, `bin/vecsim` and `bin/device_probe` linked. None of the failures
 predicted below occurred at compile or link time. The binary was not run on the login node.
 
-**What has not happened.** No kernel has run on a GPU and `compute-sanitizer` has not run.
-`jobs/validate.sbatch` was submitted by Claude under the section 2 deviation as job **1193398**
-(`gpu-h100sxm`, five minutes, one GPU); at submission SLURM estimated its start at 10:22 on
-2026-10-05, about nine hours later, because every H100 node was busy. Its log will be
-`~/cs801c/jobs/logs/validate-1193398.out`. The GPU-side boxes in section 11 stay unchecked until
-that log shows `VALIDATION=PASS` and clean sanitizer runs.
+**First run on a GPU, 2026-10-05.** `jobs/validate.sbatch` was submitted by Claude under the
+section 2 deviation as job **1193398** and ran at 04:05 on node `g014` (one H100 80GB, driver
+580.82.07), three hours after submission. It took five seconds. The log is
+`jobs/logs/validate-1193398.out`.
+
+- `--validate` at N = 100, 1,000 and 4,097: **64 checks, 0 failed, `VALIDATION=PASS`**. Every
+  implementation in both formats, launch batching, the exception path at ε/20, `two_stage` with
+  the certified window returning the oracle's top 10 (recall 1.000), and `gpu_shard` on one device
+  on both data paths with `device_fill_mismatch_bytes=0`.
+- Golden codes: the C++ encoder, built with GCC on x86, reproduces the Python reference on all 64
+  rows (`code_mismatches=0`).
+- `compute-sanitizer`: memcheck 0 errors, racecheck 0 hazards, synccheck 0 errors.
+
+**What that run did not cover.**
+
+- `gpu_shard` on 2 and 4 devices: the job held one GPU. Job C2 validates them before it times.
+- CPU placement. The job's 16 cores were 16-21, 26-27 and 52-59, and only eight of them (52-59)
+  are on the GPU's NUMA node (cores 48-63). The binary reported `placement=SPLIT` and says such a
+  run is excluded from the H2 verdict. If job C1 gets a split allocation again, H2 comes out
+  unresolved. This needs a decision before C1: ask for the whole node, or accept eight local
+  threads and say so.
+- On synthetic data the certified window is a large share of N (777 of 4,097), because random
+  vectors have scores packed far closer together than real embeddings. This is expected and is
+  why the timed `two_stage` runs take their window width from the real-data study.
 
 **How the tree gets to JARVIS** (the repository is not cloned there; this mirrors `smoke/README.md`):
 
@@ -599,15 +617,26 @@ paper's scopes depend on these; they are also documented beside the header strin
 B_read for both formats, so which row the model uses has to be fixed before any calibration data
 exists; see its section 9.
 
-**From the code review of Task 004 (2026-10-05), not yet applied to this code.**
+**From the code review of Task 004, applied 2026-10-05 before any measurement job.**
 
-- The certified window in `include/validation.h` should use δ enlarged by 1 + 127.5·2⁻²², because
-  the FP32 encoder can miss ε by that relative amount. With δ = ε‖q‖₁ alone the word "certified"
-  is not strictly earned.
-- The gate "`two_stage` returns the oracle's top K" must treat two candidates as tied when their
-  exact scores differ by less than the lossless tolerance. On the real corpus one query at 10^6 has
-  its tenth and eleventh exact scores 4.8×10⁻⁷ apart, and an FP32 rescore may order them either
-  way. Synthetic data is unlikely to show this, which is why validation would not catch it.
+- `certified_delta` in `include/validation.h` now enlarges ε‖q‖₁ by 1 + 127.5·2⁻²², because the
+  FP32 encoder can miss ε by that relative amount. It already allowed for FP32 evaluation of the
+  coarse score on the device.
+- The near-tie rule needed no change: `check_top_k` already accepts a returned row outside the
+  oracle's set when its exact score is within the lossless tolerance of the oracle's K-th score,
+  and reports "tie within rounding" where it does.
+
+**Job scripts read through, 2026-10-05.** `c0_calibrate`, `c1_sweep` and `c2_multigpu` were read
+line by line after the validate job proved the shared parts on the cluster. One change:
+`c1_sweep.sbatch` now asks for all 64 cores of the node and stops with fewer than 16 GPU-local
+cores, because a 16-core allocation was split across sockets in job 1193398 and would leave H2
+unresolved. The script's header gives the command for a smaller allocation. C0 and C2 keep 16
+cores: neither decides H2.
+
+**Second validate job.** The tree with these changes (`ff1159d` plus uncommitted edits) was rebuilt
+on the login node with zero warnings and submitted as job **1193834**. The binary the measurement
+jobs use must be rebuilt from a committed tree first, so that the `git_commit` column of the
+results names a real commit and not `ff1159d-dirty`.
 
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:

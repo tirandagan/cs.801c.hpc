@@ -1,6 +1,7 @@
 # Makefile for report/midterm (Task 006, Phase 1).
 #
 #   make pdf       build main.pdf with latexmk (pdflatex + bibtex)
+#   make talk      build talking_track.pdf, the speaker's track for the presentation
 #   make figures   regenerate the data figures (Figs. 5 to 7) from the results CSVs
 #   make clean     remove every LaTeX build product, main.pdf included
 #
@@ -16,10 +17,15 @@ endif
 REPO := $(abspath ../..)
 PLOT := $(REPO)/analysis/plot_paper.py
 
-.PHONY: pdf figures clean
+.PHONY: pdf talk figures clean
 
 pdf:
 	latexmk -pdf main.tex
+
+# The speaker's track for the presentation. It reads generated/results.tex, so its
+# numbers follow the paper's.
+talk:
+	latexmk -pdf talking_track.tex
 
 # The data figures are written by analysis/plot_paper.py (Task 006, Phase 4) into
 # figures/ as results-<n>-<slug>.pdf. Until that script exists there is nothing to

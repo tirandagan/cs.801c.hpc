@@ -3,7 +3,7 @@
 #SBATCH --partition=gpu-h100sxm
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=64
 #SBATCH --mem=64G
 #SBATCH --gres=gpu:1
 #SBATCH --time=00:45:00
@@ -29,11 +29,14 @@
 # NOT BEFORE the second commit of ai_docs/prep/midterm_predictions.md, which
 # holds the times predicted from job C0's calibration.
 #
-# If job C0 showed fewer than 16 GPU-local cores in a 16-core allocation, more
-# cores raise the odds (the whole node guarantees them, and blocks it for others):
-#     sbatch --cpus-per-task=64 jobs/c1_sweep.sbatch
-# MIN_LOCAL_CORES makes the job stop instead of running the CPU arm on fewer:
-#     sbatch --export=ALL,MIN_LOCAL_CORES=16 jobs/c1_sweep.sbatch
+# Cores. H2 compares the GPU with cpu_simd_omp at 16 threads on the GPU's NUMA
+# node. A 16-core allocation on this cluster is split across sockets (the
+# validate job of 2026-10-05 got 8 local cores of 16), which would leave H2
+# unresolved. This job therefore asks for all 64 cores of the node, which
+# guarantees the 16 local ones and keeps other jobs off the node while it runs,
+# and it stops if fewer than 16 local cores are allocated. To run on a smaller
+# allocation and read H2 at fewer threads instead:
+#     sbatch --cpus-per-task=16 --export=ALL,MIN_LOCAL_CORES=1 jobs/c1_sweep.sbatch
 #
 # The binary is run directly, not through srun: since Slurm 22.05 a step does
 # not inherit --cpus-per-task, and a one-core step would hide the OpenMP arm.
@@ -145,7 +148,8 @@ if [ -n "$BIND" ] && [ "$N_LOCAL" -lt 16 ]; then
     echo "PLACEMENT WARNING: fewer than 16 GPU-local cores. cpu_simd_omp runs $N_LOCAL threads where 16"
     echo "were asked for, and its rows say so. H2 is then read at $N_LOCAL threads (verdict M5)."
 fi
-if [ -n "$BIND" ] && [ "$N_LOCAL" -lt "${MIN_LOCAL_CORES:-1}" ]; then
+MIN_LOCAL_CORES=${MIN_LOCAL_CORES:-16}
+if [ -n "$BIND" ] && [ "$N_LOCAL" -lt "$MIN_LOCAL_CORES" ]; then
     echo "FATAL: MIN_LOCAL_CORES=$MIN_LOCAL_CORES and only $N_LOCAL GPU-local cores were allocated"
     exit 3
 fi

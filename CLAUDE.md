@@ -9,11 +9,11 @@ that measures what exact top-K cosine scoring of embedding vectors costs on NVID
 how an error-bounded 8-bit code changes that cost. The thesis under test: at one query, time is set
 by the bytes moved across each link (PCIe, device memory) plus a launch constant.
 
-**The benchmark source builds on JARVIS but has not yet run on a GPU** (state on 2026-10-05).
-`src/`, `include/`, `Makefile` and `jobs/` were written on a Mac with no CUDA. They build with
-nvcc 12.8 on the login node with zero warnings and pass the full `--validate` on a CPU emulation;
-the validate job that runs them on an H100 was queued when this was written. Task 005 section 19
-says what is unverified and how to continue. `src/` holds two files
+**The benchmark source builds on JARVIS and validates on an H100, but no measurement job has
+run** (state on 2026-10-05). `src/`, `include/`, `Makefile` and `jobs/` were written on a Mac with
+no CUDA. They build with nvcc 12.8 on the login node with zero warnings, and the validate job
+passed on a real H100 with clean sanitizer runs. Jobs C0, C1 and C2 are the author's and have not
+been submitted. Task 005 section 19 says what is still open and how to continue. `src/` holds two files
 beyond the layout below: `gpu_runtime.cu` (the checked runtime wrappers that keep CUDA headers out
 of every `.cpp`) and `device_probe.cu`. The offline study
 in `analysis/` is real and has run: its results are in `results/offline/` and Task 004 section 12.

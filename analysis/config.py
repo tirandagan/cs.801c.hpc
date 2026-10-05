@@ -5,6 +5,7 @@ path or a size. Values that the spec or the pre-registration fix are cited by
 section so a mismatch can be traced.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -67,3 +68,113 @@ BOOTSTRAP_SEED: Final = 810
 # eps = c * sigma / 254. The grid ends with one further, data-dependent point
 # (the range-fitted eps with zero exceptions), which is not a constant.
 CLIP_MULTIPLES: Final[tuple[float, ...]] = (3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+
+# --- GPU measurements: files (jobs/*.sbatch) ---------------------------------
+# Every job writes results/<stamp>_<kind>_h100.csv with one stamp for all of its
+# files, and its SLURM log to results/slurm-<job id>.out. The C0 pilot
+# (<stamp>_c0pilot_h100.csv) is a plumbing check and is never read for the paper.
+RESULT_FILE_TAIL: Final = "_h100.csv"
+KIND_C0_CALIBRATION: Final = "c0cal"
+KIND_C1_CALIBRATION: Final = "c1cal"
+KIND_C1_RUN_A: Final = "c1a"  # the sweep in the order of jobs/c1_order_a.txt
+KIND_C1_RUN_B: Final = "c1b"  # the same configurations, second shuffled order
+KIND_C2_CALIBRATION: Final = "c2cal"
+KIND_C2_SWEEP: Final = "c2"
+SLURM_LOG_NAME: Final = "slurm-{job_id}.out"
+
+# --- GPU measurements: schema (spec v2 section 17; src/main.cpp) -------------
+# Column -> dtype, in the order of kResultsHeader. A public interface: a column
+# is never renamed, and a reader that finds one missing stops.
+PHASE_COLUMNS: Final[tuple[str, ...]] = (
+    "h2d_ms", "kernel1_ms", "kernel2_ms", "d2h_ms", "select_ms",
+    "gather_ms", "h2d2_ms", "rescore_ms", "d2h2_ms", "total_ms",
+)  # fmt: skip
+RESULTS_COLUMNS: Final[Mapping[str, str]] = {
+    "timestamp": "string",
+    "git_commit": "string",
+    "job_id": "string",
+    "hostname": "string",
+    "gpu_name": "string",
+    "cuda_version": "string",  # "12.8"; as a number "12.10" would become 12.1
+    "seed": "int64",
+    "cpus_allowed": "string",
+    "impl": "string",
+    "format": "string",
+    "n": "int64",
+    "dims": "int64",
+    "k": "int64",
+    "window_w": "int64",
+    "threads": "int64",
+    "gpus": "int64",
+    "batch_m": "int64",
+    "rep": "int64",
+    **dict.fromkeys(PHASE_COLUMNS, "float64"),
+    "checksum": "float64",
+    "max_abs_err": "float64",
+    "bound_violations": "int64",
+}
+# Columns that describe the job, not the configuration: one value per file.
+JOB_COLUMNS: Final[tuple[str, ...]] = (
+    "git_commit", "job_id", "hostname", "gpu_name", "cuda_version", "seed",
+    "cpus_allowed", "dims", "k",
+)  # fmt: skip
+IMPLS: Final[tuple[str, ...]] = (
+    "cpu_oracle", "cpu_simd_omp", "gpu_warp", "two_stage", "gpu_shard", "gpu_tree",
+)  # fmt: skip
+FORMATS: Final[tuple[str, ...]] = ("fp32", "int8")
+SCOPES: Final[tuple[str, ...]] = ("kernel", "resident", "streamed")
+
+CALIBRATION_COLUMNS: Final[Mapping[str, str]] = {
+    "constant": "string",
+    "value": "float64",
+    "unit": "string",
+    "gpu_index": "int64",
+    "rep": "int64",
+}
+# Constant -> unit, as src/calibrate.cu writes them. Rates are bytes moved
+# divided by the measured span, with nothing subtracted.
+CALIBRATION_UNITS: Final[Mapping[str, str]] = {
+    "t0": "ms",  # GPU span of one empty kernel between two events
+    "t0_host": "ms",  # the same launch seen by the host clock
+    "t0_batched": "ms",  # per launch, 100 empty launches inside one event pair
+    "event_floor": "ms",  # two events with nothing between them
+    "B_h2d_256MiB": "bytes_per_s",
+    "B_h2d_1GiB": "bytes_per_s",
+    "B_d2h_256MiB": "bytes_per_s",
+    "B_d2h_1GiB": "bytes_per_s",
+    "B_read_fp32": "bytes_per_s",  # read-only kernel, the fp32 scan's pattern
+    "B_read_int8": "bytes_per_s",  # the same kernel, the int8 scan's pattern
+}
+
+# --- The bytes model (spec v2 section 23; predictions file, sections 2, 3) ---
+BYTES_PER_ELEMENT: Final[Mapping[str, int]] = {"fp32": 4, "int8": 1}
+SCORE_BYTES: Final = 4  # one FP32 score per candidate returns to the host
+# The calibration rows the model reads. B_read: predictions file, section 9,
+# entry of 2026-10-05 (the fp32 row for both formats). The copy rates: the
+# predictions file says "copies of 256 MiB and 1 GiB" and does not say which of
+# the two the model uses; the 1 GiB rows are used here, and that choice has to
+# be entered in section 9 of the predictions file before job C0 is submitted.
+MODEL_T0: Final = "t0"
+MODEL_B_READ: Final = "B_read_fp32"
+MODEL_B_H2D: Final = "B_h2d_1GiB"
+MODEL_B_D2H: Final = "B_d2h_1GiB"
+
+# --- The sweep (spec v2 sections 15 and 24; jobs/c1_order_*.txt, c2_order.txt) -
+RERANK_NS: Final[tuple[int, ...]] = (100, 1_000, 10_000)  # "re-rank depth"
+SHARD_NS: Final[tuple[int, ...]] = (100_000, 300_000, 1_000_000, 3_000_000)
+SWEEP_NS: Final[tuple[int, ...]] = (*RERANK_NS, *SHARD_NS)
+CPU_BASELINE_THREADS: Final = 16  # cpu_simd_omp as the speedup denominator (H2)
+TREE_N: Final = 100_000  # gpu_tree runs at this N only
+TWO_STAGE_NS: Final[tuple[int, ...]] = (1_000_000, 3_000_000)
+# Window widths from the offline run at 10^6 (predictions file, section 8); the
+# last is the default, the width that certified every query of the sample.
+TWO_STAGE_WINDOWS: Final[tuple[int, ...]] = (12, 38, 101)
+# Further widths at N = 10^6 for H6's break-even report, which has no threshold.
+TWO_STAGE_LADDER: Final[tuple[int, ...]] = (1_000, 10_000, 100_000)
+SHARD_TOTAL_N: Final = 4_000_000  # strong scaling: the total on 1, 2 and 4 GPUs
+SHARD_PER_DEVICE_N: Final = 1_000_000  # weak scaling: per device
+SHARD_GPUS: Final[tuple[int, ...]] = (1, 2, 4)
+
+# --- Statistics (predictions file, section 1, rules 2 and 3) -----------------
+INTERVAL_COVERAGE: Final = 0.95
+BOOTSTRAP_RESAMPLES: Final = 10_000

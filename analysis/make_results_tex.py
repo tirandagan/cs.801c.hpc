@@ -5,10 +5,12 @@ only writer of the definitions: it reads the recorded tables, formats each
 value for LaTeX and writes one ``\defresult{key}{value}`` per line, sorted by
 key. The same inputs always give the same bytes.
 
-Only the offline study (results/offline/) feeds it today: the quantizer, the
-error bound (H3), the rescoring window (H4) and the rest of the SZ pipeline
-(H5). No GPU job has run, so no key is defined for calibration, H1, H2, H6, H7
-or the platform; those print as PENDING in the paper until their CSVs exist.
+Two sources feed it. The offline study (results/offline/) gives the quantizer,
+the error bound (H3), the rescoring window (H4) and the rest of the SZ pipeline
+(H5). The GPU jobs give calibration, H1, H2, H6, H7, the tree kernel and the
+platform (analysis/gpu_keys.py), from whichever of their files are in results/:
+a file that is absent defines nothing, and its keys print as PENDING in the
+paper. That is the normal state until jobs C0, C1 and C2 have run.
 
 Usage, from the repository root:
     uv run --project analysis python -m analysis.make_results_tex
@@ -16,18 +18,26 @@ Usage, from the repository root:
 
 ``--check`` writes nothing. It lists the keys the paper uses that are not
 defined, and says whether the file on disk matches the recorded tables.
+
+``--results-dir DIR`` reads the GPU result files from another directory, and
+``--out FILE`` writes the definitions somewhere else. The two go together: the
+paper's own file is written only from results/, so nothing but a recorded
+measurement can reach the paper. The offline tables are always the recorded
+ones.
 """
 
 import argparse
 import math
 import re
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from . import config, quantize
+from . import config, gpu_keys, quantize
 from . import offline_tables as tables
+from .load_results import Sources, load_sources
 from .offline_tables import Table, code_row
 from .study_window import KS, predicted_widths
 
@@ -415,7 +425,8 @@ def add_h5_keys(out: Definitions, inputs: Inputs) -> None:
     out.add("h5.verdict.s", tex_verdict_sentence(holds))
 
 
-def build(inputs: Inputs) -> Definitions:
+def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
+    """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
     add_quantizer_keys(out, inputs)
     add_data_keys(out, inputs)
@@ -423,7 +434,8 @@ def build(inputs: Inputs) -> Definitions:
     add_h4_keys(out, inputs)
     add_reduction_keys(out, inputs)
     add_h5_keys(out, inputs)
-    return out
+    notes = gpu_keys.add_gpu_keys(out, gpu)
+    return out, notes
 
 
 # --- The check -----------------------------------------------------------------
@@ -439,7 +451,15 @@ def keys_used(paper_dir: Path) -> dict[str, list[str]]:
     return {key: sorted(files) for key, files in sorted(used.items())}
 
 
-def check(definitions: Definitions, rendered: str) -> None:
+def shown_path(path: Path) -> str:
+    """Relative to the repository when inside it, absolute otherwise."""
+    resolved = path.resolve()
+    if resolved.is_relative_to(config.REPO_ROOT):
+        return resolved.relative_to(config.REPO_ROOT).as_posix()
+    return resolved.as_posix()
+
+
+def check(definitions: Definitions, rendered: str, path: Path) -> None:
     used = keys_used(config.PAPER_DIR)
     defined = definitions.keys()
     undefined = {key: files for key, files in used.items() if key not in defined}
@@ -452,9 +472,8 @@ def check(definitions: Definitions, rendered: str) -> None:
     width = max((len(key) for key in undefined), default=0)
     for key, files in undefined.items():
         print(f"  {key:<{width}}  {', '.join(files)}")
-    path = config.RESULTS_TEX_PATH
     on_disk = path.read_text(encoding="utf-8") if path.exists() else None
-    shown = path.relative_to(config.REPO_ROOT).as_posix()
+    shown = shown_path(path)
     if on_disk == rendered:
         print(f"{shown} matches the recorded tables")
     else:
@@ -468,18 +487,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="write nothing; list the keys the paper uses that are not defined",
     )
+    parser.add_argument(
+        "--results-dir",
+        type=Path,
+        default=config.RESULTS_DIR,
+        help="directory of the GPU result files (default: results/)",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=config.RESULTS_TEX_PATH,
+        help="file to write (default: report/midterm/generated/results.tex)",
+    )
     args = parser.parse_args(argv)
     check_only: bool = args.check
-    definitions = build(load_inputs())
+    results_dir: Path = args.results_dir
+    path: Path = args.out
+    if (
+        results_dir.resolve() != config.RESULTS_DIR.resolve()
+        and path.resolve().is_relative_to(config.PAPER_DIR)
+    ):
+        print(
+            f"error: {shown_path(path)} belongs to the paper and is written only "
+            "from results/; with --results-dir, give --out outside report/midterm/",
+            file=sys.stderr,
+        )
+        return 2
+    print(f"GPU result files: {shown_path(results_dir)}")
+    definitions, notes = build(load_inputs(), load_sources(results_dir))
+    for note in notes:
+        print(f"  {note}")
     rendered = definitions.render()
     if check_only:
-        check(definitions, rendered)
+        check(definitions, rendered, path)
         return 0
-    path = config.RESULTS_TEX_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(rendered, encoding="utf-8")
-    shown = path.relative_to(config.REPO_ROOT).as_posix()
-    print(f"wrote {len(definitions.keys())} keys to {shown}")
+    print(f"wrote {len(definitions.keys())} keys to {shown_path(path)}")
     return 0
 
 

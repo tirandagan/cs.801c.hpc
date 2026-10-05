@@ -96,8 +96,16 @@ inline Verdict check_bound(const float* coarse, const double* exact, const doubl
 // c0 + sum_d q'_d k_d in FP32 (every |k_d| <= 127, so the summed magnitudes are
 // at most |c0| + 127 * delta * |q|_1), plus room for the difference between a
 // dot product and a cosine of unit-norm FP32 vectors.
+//
+// The encoder forms (x - centre) / delta in FP32. Rounding in the subtraction
+// and the division can carry a value across a bin edge when it lies within
+// 127.5 * 2^-23 bins of one, so a stored element can miss eps by a relative
+// 127.5 * 2^-22, about 3e-5. kEncoderSlack allows for it; without it the word
+// "certified" would rest on a bound that holds only in exact arithmetic.
+constexpr double kEncoderSlack = 127.5 * 4.0 * kUnitRoundoff;  // 127.5 * 2^-22
+
 inline double certified_delta(double eps, double q_l1, double c0, double delta) {
-    return eps * q_l1 +
+    return eps * q_l1 * (1.0 + kEncoderSlack) +
            2.0 * static_cast<double>(DIMS) * kUnitRoundoff *
                (std::fabs(c0) + 127.0 * delta * q_l1) +
            4.0 * kAbsTolerance;

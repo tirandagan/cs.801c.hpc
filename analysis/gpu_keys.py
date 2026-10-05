@@ -1,0 +1,836 @@
+r"""Result keys of the GPU measurements, for analysis/make_results_tex.py.
+
+Calibration, H1, H2, H6, H7, the tree kernel and the platform, computed from
+the files jobs C0, C1 and C2 write to results/ and from nothing else. The
+registered tests are those of ai_docs/prep/midterm_predictions.md; where that
+file and a looser description differ, that file wins.
+
+Which file feeds which keys:
+
+  cal.*                 the newest C1 calibration file, else the newest C0 one
+  h1.* h2.* h6.* tree.* the newest C1 run A (<stamp>_c1a) and the run B of the
+                        same job (<stamp>_c1b); the model of H1 reads the
+                        calibration file of that job (<stamp>_c1cal) only
+  h7.*                  the newest C2 sweep (<stamp>_c2)
+  platform.*            the job-level columns of those results files
+
+A file that is absent defines nothing: its keys stay undefined and the paper
+prints PENDING for them. A file that is present but does not hold a needed
+configuration is handled the same way, key by key, and said so in the notes.
+
+Two runs (predictions file, section 1, rule 4). Each run of C1 is analysed on
+its own. A verdict is Holds or Refuted only if both runs give it; otherwise it
+is Unresolved. For numbers, ``<key>.a`` and ``<key>.b`` hold the two runs'
+values. The unsuffixed key, which the paper quotes, is run A's value for a
+single point, and the extreme over both runs for the keys that are a largest
+or smallest value over the sweep.
+
+Where the CSV is not enough. Whether the allowed CPUs are local to the GPU (H2)
+cannot be read from a results row: the row records ``cpus_allowed`` but not the
+GPU's local CPU list. That list is taken from the job's own log,
+results/slurm-<job_id>.out, where the binary prints it; without the log the H2
+verdict is left undefined. No other key reads a log.
+"""
+
+import math
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from enum import Enum
+from pathlib import Path
+from typing import Final, Protocol
+
+import numpy as np
+import numpy.typing as npt
+
+from . import config
+from .analyze import (
+    Ratio,
+    composed_times,
+    interval_of,
+    ratio_of_medians,
+    scope_times,
+    wall_times,
+)
+from .load_results import Block, NotMeasured, Run, Sources
+from .predict_times import (
+    Constants,
+    constant_summary,
+    constants,
+    model_ms,
+    model_ratio,
+    scale_for,
+    significant,
+    time_scale,
+)
+
+# Refutation thresholds, as registered in ai_docs/prep/midterm_predictions.md.
+H1_TOLERANCE: Final = 0.20  # D > 0.20 refutes; D < -0.20 is a calibration failure
+H1_RATIO_FLOOR: Final = 3.0  # upper end of the interval of R(N) below 3.0 refutes
+H1_SMALL_N_RATIO: Final = 1.5  # R(N) <= 1.5 at N <= 10^3: registered, no rule
+H6_TOLERANCE: Final = 0.20  # |executed - composed| / composed above 0.20 refutes
+H7_EFFICIENCY_FLOOR: Final = 0.8  # upper end of the interval of E(4) below 0.8
+H7_WEAK_CEILING: Final = 1.25  # T4(4x10^6) / T1(10^6): registered, no rule
+
+HEADLINE_N: Final = 1_000_000
+SMALL_N: Final = 1_000
+CALIBRATION_DEVICE: Final = 0  # jobs C0 and C1 hold one GPU
+CALIBRATION_KEYS: Final[Mapping[str, str]] = {
+    "t0": config.MODEL_T0,
+    "bh2d": config.MODEL_B_H2D,
+    "bd2h": config.MODEL_B_D2H,
+    "bread": config.MODEL_B_READ,
+}
+# Platform keys no CSV column can fill, and where each value is recorded.
+PLATFORM_ELSEWHERE: Final[Mapping[str, str]] = {
+    "platform.cpu": "SLURM log, section 'cpu' (lscpu, Model name)",
+    "platform.mem": "SLURM log, sections 'job' (mem_per_node_mb) and 'limits' (free)",
+    "platform.link": "SLURM log, section 'gpu_static' (nvidia-smi pcie.link.*)",
+    "platform.os": "SLURM log, section 'toolchain' (uname -r, /etc/rocky-release)",
+    "platform.driver": "SLURM log, section 'gpu_static' (nvidia-smi driver_version)",
+    "platform.cxx": "SLURM log, section 'toolchain' (gcc --version)",
+    "platform.flags": "SLURM log, section 'identity' (build/flags.stamp); Makefile",
+}
+# The line the binary prints in every run header (src/main.cpp, print_header).
+LOG_PLACEMENT_LINE: Final = re.compile(
+    r"^cpus_allowed=(?P<allowed>\S+) processors=\d+ "
+    r"gpu0_local_cpulist=(?P<local>\S+) gpu0_numa_node=(?P<node>\S+)\s*$"
+)
+TEX_SPECIAL: Final[Mapping[str, str]] = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "$": r"\$",
+    "#": r"\#",
+    "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+
+
+class KeySink(Protocol):
+    """Where the definitions go (make_results_tex.Definitions)."""
+
+    def add(self, key: str, value: str) -> None: ...
+
+
+class Verdict(Enum):
+    HOLDS = "Holds"
+    REFUTED = "Refuted"
+    UNRESOLVED = "Unresolved"
+
+    @property
+    def sentence(self) -> str:
+        """The verdict as the end of a sentence: "H1 holds", "H1 is refuted"."""
+        return {
+            Verdict.HOLDS: "holds",
+            Verdict.REFUTED: "is refuted",
+            Verdict.UNRESOLVED: "is unresolved",
+        }[self]
+
+
+# --- LaTeX formatting --------------------------------------------------------
+def tex_escape(text: str) -> str:
+    return "".join(TEX_SPECIAL.get(character, character) for character in text)
+
+
+def tex_number(value: float, digits: int) -> str:
+    """Significant digits, with LaTeX thousands separators from 1,000 up."""
+    if abs(value) >= 1000.0:
+        return f"{round(value):,}".replace(",", "{,}")
+    return significant(value, digits)
+
+
+def tex_unit(unit: str) -> str:
+    return r"\ensuremath{\mu}s" if unit == "us" else unit
+
+
+def tex_time(ms: float, digits: int) -> str:
+    """A time with the unit that keeps it between 1 and 1000: 12.34~ms."""
+    factor, unit = time_scale(ms)
+    return f"{tex_number(factor * ms, digits)}~{tex_unit(unit)}"
+
+
+def tex_signed_percent(fraction: float, decimals: int) -> str:
+    r"""A signed relative difference: +12.3\%, or with a true minus sign."""
+    magnitude = f"{abs(100.0 * fraction):.{decimals}f}"
+    if float(magnitude) == 0.0:
+        return rf"{magnitude}\%"
+    sign = "+" if fraction > 0.0 else r"\ensuremath{-}"
+    return rf"{sign}{magnitude}\%"
+
+
+def tex_interval(lower: str, upper: str) -> str:
+    return f"{lower} to {upper}"
+
+
+def tex_cpu_list(cpus_allowed: str) -> str:
+    """ "48-63,96" as LaTeX: ranges with an en dash."""
+    return tex_escape(cpus_allowed).replace("-", "--").replace(",", ", ")
+
+
+# --- What one run gives --------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Value:
+    number: float  # what an extreme over both runs is chosen by
+    text: str  # the LaTeX value
+
+
+@dataclass(slots=True)
+class Tally:
+    """Outcome of a registered test over its points, in one run."""
+
+    refuted: bool = False
+    invalid: bool = False  # a comparison that rule 5 declares invalid
+    missing: bool = False  # a point the run does not hold
+
+    def verdict(self) -> Verdict | None:
+        """None: the run cannot give a verdict (a point was not measured)."""
+        if self.refuted:
+            return Verdict.REFUTED
+        if self.invalid:
+            return Verdict.UNRESOLVED
+        if self.missing:
+            return None
+        return Verdict.HOLDS
+
+
+@dataclass(slots=True)
+class RunKeys:
+    """Keys and per-run verdicts computed from one results file."""
+
+    name: str
+    values: dict[str, Value] = field(default_factory=dict)
+    texts: dict[str, str] = field(default_factory=dict)  # keys that are not numbers
+    verdicts: dict[str, Verdict | None] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+
+    def put(self, key: str, number: float, text: str) -> None:
+        self.values[key] = Value(number, text)
+
+    def note(self, text: str) -> None:
+        self.notes.append(f"{self.name}: {text}")
+
+    def attempt(self, what: str, compute: Callable[[], None]) -> bool:
+        """Run a group of definitions; a value not measured leaves them out."""
+        try:
+            compute()
+        except NotMeasured as missing:
+            self.note(f"not defined: {what}: {missing}")
+            return False
+        return True
+
+
+def _median(times: npt.NDArray[np.float64]) -> float:
+    return float(np.median(times))
+
+
+def _single_pass(block: Block) -> Block:
+    """A block whose wall time is one pass; batched launches make it several."""
+    if block.batch_m != 1:
+        raise NotMeasured(
+            f"{block.key.label()}: batch_m is {block.batch_m}, so total_ms covers "
+            "several launches and is not the time of one pass"
+        )
+    return block
+
+
+# --- H1 ------------------------------------------------------------------------
+def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
+    """The bytes model against gpu_warp at N >= 10^5, and the format ratio.
+
+    Registered test: refuted if D = (measured - model) / model exceeds 0.20 at
+    any point of {fp32, int8} x SHARD_NS in the kernel or resident scope, or if
+    the upper end of the bootstrap interval of R(N) is below 3.0 at any of those
+    N. A point more than 20% below the model is a calibration failure (rule 5):
+    that comparison is invalid, and a run with one cannot be said to hold.
+    """
+    tally = Tally()
+    if model is None:
+        tally.missing = True
+        keys.note(
+            "not defined: H1 model comparison: the job's calibration file is absent"
+        )
+
+    def deviation_key(scope: str, key: str) -> None:
+        worst: float | None = None
+        complete = model is not None
+        for fmt in config.FORMATS:
+            for n in config.SHARD_NS:
+                block = run.find("gpu_warp", fmt, n)
+                if block is None or model is None:
+                    complete = False
+                    continue
+                predicted = model_ms(model, n, fmt, scope)
+                deviation = (_median(scope_times(block, scope)) - predicted) / predicted
+                if deviation > H1_TOLERANCE:
+                    tally.refuted = True
+                elif deviation < -H1_TOLERANCE:
+                    tally.invalid = True
+                    keys.note(
+                        f"calibration failure (rule 5): {scope} time of gpu_warp "
+                        f"{fmt} at N={n} is {-100.0 * deviation:.1f}% below the "
+                        "model; that comparison is invalid"
+                    )
+                if worst is None or abs(deviation) > abs(worst):
+                    worst = deviation
+        if not complete or worst is None:
+            tally.missing = True
+            if model is not None:
+                keys.note(
+                    f"not defined: {key}: a gpu_warp point at N >= 10^5 is absent"
+                )
+            return
+        keys.put(key, abs(worst), tex_signed_percent(worst, 1))
+
+    deviation_key("kernel", "h1.dev.max")
+    deviation_key("resident", "h1.dev.resident.max")
+
+    def ratio(n: int) -> Ratio:
+        fp32 = run.require("gpu_warp", "fp32", n)
+        int8 = run.require("gpu_warp", "int8", n)
+        return ratio_of_medians(
+            scope_times(fp32, "kernel"), scope_times(int8, "kernel")
+        )
+
+    for n in config.SHARD_NS:
+        try:
+            if ratio(n).upper < H1_RATIO_FLOOR:
+                tally.refuted = True
+        except NotMeasured:
+            tally.missing = True
+
+    def headline() -> None:
+        at = ratio(HEADLINE_N)
+        keys.put("h1.ratio.n1e6", at.value, f"{at.value:.2f}")
+        keys.put(
+            "h1.ratio.n1e6.ci",
+            at.value,
+            tex_interval(f"{at.lower:.2f}", f"{at.upper:.2f}"),
+        )
+
+    def small() -> None:
+        at = ratio(SMALL_N)
+        keys.put("h1.ratio.n1e3", at.value, f"{at.value:.2f}")
+        if at.value > H1_SMALL_N_RATIO:
+            keys.note(
+                f"R(10^3) = {at.value:.2f} is above {H1_SMALL_N_RATIO}, the value "
+                "registered without a refutation rule"
+            )
+
+    keys.attempt("h1.ratio.n1e6, h1.ratio.n1e6.ci", headline)
+    keys.attempt("h1.ratio.n1e3", small)
+    if model is not None:
+        keys.texts["h1.ratio.model.n1e6"] = f"{model_ratio(model, HEADLINE_N):.2f}"
+    keys.verdicts["h1"] = tally.verdict()
+
+
+# --- H2 ------------------------------------------------------------------------
+def parse_cpu_list(text: str) -> tuple[int, ...] | None:
+    """ "0-3,8" -> (0, 1, 2, 3, 8); None when it is not a CPU list ("unknown")."""
+    cpus: list[int] = []
+    for part in text.split(","):
+        ends = part.split("-")
+        if not 1 <= len(ends) <= 2 or not all(end.isdecimal() for end in ends):
+            return None
+        low, high = int(ends[0]), int(ends[-1])
+        if high < low:
+            return None
+        cpus.extend(range(low, high + 1))
+    return tuple(cpus)
+
+
+@dataclass(frozen=True, slots=True)
+class Placement:
+    """Where the CPU arm could run, and whether that is next to the GPU."""
+
+    cpus_allowed: str  # the column, as written
+    allowed: tuple[int, ...] | None  # None: the column holds no CPU list
+    local: tuple[int, ...] | None  # the GPU's local CPUs; None: not established
+    source: str  # where ``local`` came from, or why it is missing
+
+    @property
+    def local_count(self) -> int | None:
+        if self.allowed is None or self.local is None:
+            return None
+        return sum(1 for cpu in self.allowed if cpu in self.local)
+
+    @property
+    def is_local(self) -> bool | None:
+        """True: every allowed CPU is local to the GPU. None: not established."""
+        if self.allowed is None or self.local_count is None:
+            return None
+        return self.local_count == len(self.allowed)
+
+
+def read_placement(run: Run, results_dir: Path) -> Placement:
+    """The run's allowed CPUs against the GPU's local CPU list.
+
+    The results row has no column for the GPU's local CPUs. The binary prints
+    them in its run header, so they are read from the job's log in the results
+    directory; only header lines whose ``cpus_allowed`` is the run's own count.
+    The test is the binary's (src/main.cpp, placement()): local when every
+    allowed CPU is in the GPU's list, split otherwise.
+    """
+    allowed = parse_cpu_list(run.cpus_allowed)
+    log = results_dir / config.SLURM_LOG_NAME.format(job_id=run.job_id)
+
+    def result(local: tuple[int, ...] | None, source: str) -> Placement:
+        return Placement(run.cpus_allowed, allowed, local, source)
+
+    if allowed is None:
+        return result(None, f"cpus_allowed is {run.cpus_allowed!r}, not a CPU list")
+    if not log.is_file():
+        return result(None, f"{log.name} is not in the results directory")
+    lists: set[str] = set()
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        match = LOG_PLACEMENT_LINE.match(line)
+        if match is not None and match["allowed"] == run.cpus_allowed:
+            lists.add(match["local"])
+    if len(lists) != 1:
+        return result(
+            None,
+            f"{log.name} has {len(lists)} distinct gpu0_local_cpulist values for "
+            f"cpus_allowed={run.cpus_allowed}; expected 1",
+        )
+    local = parse_cpu_list(lists.pop())
+    if local is None:
+        return result(None, f"{log.name} reports gpu0_local_cpulist=unknown")
+    return result(local, f"gpu0_local_cpulist from {log.name}")
+
+
+def placement_phrase(placement: Placement, threads: int) -> str | None:
+    """The end of "With the CPU threads placed on ..."; None when nothing is known."""
+    if placement.allowed is None:
+        return None
+    cores = len(placement.allowed)
+    if placement.is_local is None:
+        return f"{cores} allowed cores (CPUs {tex_cpu_list(placement.cpus_allowed)})"
+    if placement.is_local:
+        if cores == threads:
+            return f"{cores} cores on the GPU's NUMA node"
+        return f"{threads} threads on {cores} cores of the GPU's NUMA node"
+    return f"{cores} cores, {placement.local_count} of them on the GPU's NUMA node"
+
+
+def h2_keys(run: Run, results_dir: Path, keys: RunKeys) -> None:
+    """Streamed gpu_warp against cpu_simd_omp at 16 threads, every N, both formats.
+
+    Registered test: refuted if at any N, in either format, the GPU's interval
+    lies entirely below the CPU's (order-statistic intervals of the two
+    medians). Unresolved, with the placement reported, if the 16 CPU threads
+    were not on GPU-local cores. The ratios are descriptive; the test does not
+    read them.
+    """
+    tally = Tally()
+    threads = config.CPU_BASELINE_THREADS
+    ran = sorted(
+        {block.key.threads for block in run.blocks if block.key.impl == "cpu_simd_omp"}
+    )
+    ratios: list[float] = []
+    for fmt in config.FORMATS:
+        for n in config.SWEEP_NS:
+            gpu = run.find("gpu_warp", fmt, n)
+            cpu = run.find("cpu_simd_omp", fmt, n, threads=threads)
+            if gpu is None or cpu is None:
+                tally.missing = True
+                continue
+            gpu_times, cpu_times = (
+                scope_times(gpu, "streamed"),
+                scope_times(cpu, "kernel"),
+            )
+            ratios.append(_median(gpu_times) / _median(cpu_times))
+            try:
+                gpu_upper = interval_of(gpu, gpu_times).upper
+                cpu_lower = interval_of(cpu, cpu_times).lower
+            except NotMeasured as missing:
+                tally.missing = True
+                keys.note(f"H2 interval test not applied: {missing}")
+                continue
+            if gpu_upper < cpu_lower:
+                tally.refuted = True
+                keys.note(
+                    f"H2 refuting point: {fmt} at N={n}: the GPU's streamed "
+                    f"interval ends at {gpu_upper:.6f} ms, the CPU's starts at "
+                    f"{cpu_lower:.6f} ms"
+                )
+    if len(ratios) == len(config.FORMATS) * len(config.SWEEP_NS):
+        low, high = min(ratios), max(ratios)
+        keys.put("h2.rel.min", low, tex_number(low, 3))
+        keys.put("h2.rel.max", high, tex_number(high, 3))
+    else:
+        keys.note(
+            "not defined: h2.rel.min, h2.rel.max: the run does not hold gpu_warp "
+            f"and cpu_simd_omp at {threads} threads at every N in both formats "
+            f"(cpu_simd_omp thread counts found: {ran})"
+        )
+
+    def resident() -> None:
+        gpu = run.require("gpu_warp", "fp32", HEADLINE_N)
+        cpu = run.require("cpu_simd_omp", "fp32", HEADLINE_N, threads=threads)
+        value = _median(scope_times(gpu, "resident")) / _median(
+            scope_times(cpu, "kernel")
+        )
+        keys.put("h2.resident.rel.n1e6", value, tex_number(value, 3))
+
+    keys.attempt("h2.resident.rel.n1e6", resident)
+
+    placement = read_placement(run, results_dir)
+    phrase = placement_phrase(placement, threads)
+    if phrase is not None:
+        keys.texts["h2.placement"] = phrase
+    keys.note(f"CPU placement: cpus_allowed={run.cpus_allowed}; {placement.source}")
+    if ran and threads not in ran:
+        # The team was smaller than registered: the 16 threads could not be
+        # bound to GPU-local cores.
+        keys.note(f"H2: cpu_simd_omp ran {ran} threads, not {threads}: unresolved")
+        keys.verdicts["h2"] = Verdict.UNRESOLVED
+    elif placement.is_local is None:
+        keys.note(
+            "H2: no verdict, because it is not established that the allowed CPUs "
+            "are local to the GPU"
+        )
+        keys.verdicts["h2"] = None
+    elif not placement.is_local:
+        keys.note("H2: split placement: unresolved")
+        keys.verdicts["h2"] = Verdict.UNRESOLVED
+    else:
+        keys.verdicts["h2"] = tally.verdict()
+
+
+# --- H6 and the tree kernel ------------------------------------------------------
+def h6_keys(run: Run, keys: RunKeys) -> None:
+    """two_stage: executed wall time against the sum of its seven phases.
+
+    Registered test: refuted if |executed - composed| / composed exceeds 0.20
+    at any point of TWO_STAGE_NS x TWO_STAGE_WINDOWS (medians). The break-even
+    ladder is reported and has no threshold.
+    """
+    tally = Tally()
+    default_window = config.TWO_STAGE_WINDOWS[-1]
+
+    def stage(n: int, window: int) -> Block:
+        return _single_pass(run.require("two_stage", "int8", n, window_w=window))
+
+    def difference(n: int, window: int) -> float:
+        block = stage(n, window)
+        composed = _median(composed_times(block))
+        return (_median(wall_times(block)) - composed) / composed
+
+    for n in config.TWO_STAGE_NS:
+        for window in config.TWO_STAGE_WINDOWS:
+            try:
+                if abs(difference(n, window)) > H6_TOLERANCE:
+                    tally.refuted = True
+            except NotMeasured:
+                tally.missing = True
+    keys.verdicts["h6"] = tally.verdict()
+
+    def times() -> None:
+        block = stage(HEADLINE_N, default_window)
+        executed, composed = _median(wall_times(block)), _median(composed_times(block))
+        keys.put("h6.exec.n1e6", executed, tex_time(executed, 4))
+        keys.put("h6.sum.n1e6", composed, tex_time(composed, 4))
+
+    def difference_key(n: int, key: str) -> Callable[[], None]:
+        def compute() -> None:
+            value = difference(n, default_window)
+            keys.put(key, value, tex_signed_percent(value, 1))
+
+        return compute
+
+    def scan_ms() -> float:
+        scan = run.require("gpu_warp", "fp32", HEADLINE_N)
+        return _median(scope_times(scan, "resident"))
+
+    def relative() -> None:
+        value = _median(wall_times(stage(HEADLINE_N, default_window))) / scan_ms()
+        keys.put("h6.rel.fp32.n1e6", value, rf"{100.0 * value:.1f}\%")
+
+    def break_even() -> None:
+        scan = scan_ms()
+        ladder = sorted({*config.TWO_STAGE_WINDOWS, *config.TWO_STAGE_LADDER})
+        for window in ladder:
+            if _median(wall_times(stage(HEADLINE_N, window))) >= scan:
+                count = f"{window:,}".replace(",", "{,}")
+                keys.put("h6.breakeven.n1e6", float(window), count)
+                return
+        widest = f"{ladder[-1]:,}".replace(",", "{,}")
+        keys.put("h6.breakeven.n1e6", math.inf, f"more than {widest}")
+
+    keys.attempt("h6.exec.n1e6, h6.sum.n1e6", times)
+    keys.attempt("h6.diff.n1e6", difference_key(HEADLINE_N, "h6.diff.n1e6"))
+    keys.attempt(
+        "h6.diff.n3e6", difference_key(config.TWO_STAGE_NS[-1], "h6.diff.n3e6")
+    )
+    keys.attempt("h6.rel.fp32.n1e6", relative)
+    keys.attempt("h6.breakeven.n1e6", break_even)
+
+
+def tree_keys(run: Run, keys: RunKeys) -> None:
+    """gpu_tree's two kernels over gpu_warp's one, fp32, at the tree's only N."""
+
+    def compute() -> None:
+        tree = run.require("gpu_tree", "fp32", config.TREE_N)
+        warp = run.require("gpu_warp", "fp32", config.TREE_N)
+        value = _median(scope_times(tree, "kernel")) / _median(
+            scope_times(warp, "kernel")
+        )
+        keys.put("tree.rel.n1e5", value, tex_number(value, 3))
+
+    keys.attempt("tree.rel.n1e5", compute)
+
+
+def c1_run_keys(
+    run: Run, model: Constants | None, results_dir: Path, name: str
+) -> RunKeys:
+    keys = RunKeys(name)
+    h1_keys(run, model, keys)
+    h2_keys(run, results_dir, keys)
+    h6_keys(run, keys)
+    tree_keys(run, keys)
+    return keys
+
+
+# --- Two runs into one set of keys -----------------------------------------------
+def _largest(values: Sequence[Value]) -> Value:
+    return max(values, key=lambda value: value.number)
+
+
+def _smallest(values: Sequence[Value]) -> Value:
+    return min(values, key=lambda value: value.number)
+
+
+# Keys that are an extreme over the sweep: the paper's value is the extreme
+# over both runs. Every other key quotes run A.
+EXTREMES: Final[Mapping[str, Callable[[Sequence[Value]], Value]]] = {
+    "h1.dev.max": _largest,  # by magnitude: Value.number is |D|
+    "h1.dev.resident.max": _largest,
+    "h2.rel.min": _smallest,
+    "h2.rel.max": _largest,
+}
+
+
+def combine_verdicts(first: Verdict | None, second: Verdict | None) -> Verdict | None:
+    """Rule 4: a verdict needs both runs to give it; otherwise unresolved.
+
+    None when run A gives no verdict at all: the test was not carried out, and
+    the key stays undefined.
+    """
+    if first is None:
+        return None
+    if second is None or first is not second:
+        return Verdict.UNRESOLVED
+    return first
+
+
+def _said(verdict: Verdict | None) -> str:
+    return "no verdict" if verdict is None else verdict.value
+
+
+def add_c1_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
+    if sources.c1_a is None:
+        return
+    model = (
+        None
+        if sources.c1_calibration is None
+        else constants(sources.c1_calibration, CALIBRATION_DEVICE)
+    )
+    first = c1_run_keys(sources.c1_a, model, sources.results_dir, "run A")
+    second = (
+        None
+        if sources.c1_b is None
+        else c1_run_keys(sources.c1_b, model, sources.results_dir, "run B")
+    )
+    notes.extend(first.notes)
+    if second is not None:
+        notes.extend(second.notes)
+
+    for key, value in first.values.items():
+        both = [value]
+        if second is not None and key in second.values:
+            both.append(second.values[key])
+        chosen = EXTREMES[key](both) if key in EXTREMES else value
+        out.add(key, chosen.text)
+        out.add(f"{key}.a", value.text)
+    if second is not None:
+        for key, value in second.values.items():
+            out.add(f"{key}.b", value.text)
+            if key not in first.values:
+                notes.append(f"{key}: run B has a value and run A has none")
+    for key, text in first.texts.items():
+        out.add(key, text)
+
+    for name in ("h1", "h2", "h6"):
+        verdict_a = first.verdicts[name]
+        verdict_b = None if second is None else second.verdicts[name]
+        verdict = combine_verdicts(verdict_a, verdict_b)
+        tail = "run B absent" if second is None else f"run B {_said(verdict_b)}"
+        notes.append(
+            f"{name.upper()}: run A {_said(verdict_a)}, {tail} -> "
+            f"{'key not defined' if verdict is None else verdict.value}"
+        )
+        if verdict is not None:
+            out.add(f"{name}.verdict", verdict.value)
+            out.add(f"{name}.verdict.s", verdict.sentence)
+
+
+# --- Calibration -----------------------------------------------------------------
+def add_calibration_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
+    calibration = sources.calibration
+    if calibration is None:
+        return
+    device = CALIBRATION_DEVICE
+    if calibration.devices() != (device,):
+        notes.append(
+            f"{calibration.path.name} holds devices {list(calibration.devices())}; "
+            f"the calibration table is device {device}"
+        )
+    for key, constant in CALIBRATION_KEYS.items():
+        try:
+            summary = constant_summary(calibration, constant, device)
+        except NotMeasured as missing:
+            notes.append(f"not defined: cal.{key}, cal.{key}.ci: {missing}")
+            continue
+        factor, unit = scale_for(constant, summary.median)
+
+        def shown(value: float, factor: float = factor) -> str:
+            return tex_number(factor * value, 3)
+
+        out.add(f"cal.{key}", f"{shown(summary.median)}~{tex_unit(unit)}")
+        interval = tex_interval(shown(summary.lower), shown(summary.upper))
+        out.add(f"cal.{key}.ci", f"{interval}~{tex_unit(unit)}")
+
+
+# --- H7 ------------------------------------------------------------------------
+def add_h7_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
+    """gpu_shard: efficiency T1 / (4 T4) at a fixed total, wall time around the region.
+
+    Registered test: refuted if the upper end of the bootstrap interval of E(4)
+    is below 0.8 in either format. C2 runs its sweep once, so rule 4 does not
+    apply. The weak-scaling ratio is registered without a refutation rule.
+    """
+    run = sources.c2
+    if run is None:
+        return
+    keys = RunKeys("C2")
+    tally = Tally()
+    most = config.SHARD_GPUS[-1]
+
+    def wall(fmt: str, n: int, gpus: int) -> npt.NDArray[np.float64]:
+        return wall_times(_single_pass(run.require("gpu_shard", fmt, n, gpus=gpus)))
+
+    def efficiency(fmt: str) -> Callable[[], None]:
+        def compute() -> None:
+            ratio = ratio_of_medians(
+                wall(fmt, config.SHARD_TOTAL_N, 1),
+                wall(fmt, config.SHARD_TOTAL_N, most),
+                scale=1.0 / most,
+            )
+            out.add(f"h7.eff.{fmt}", f"{ratio.value:.2f}")
+            keys.note(
+                f"E({most}) {fmt} = {ratio.value:.3f}, 95% interval "
+                f"{ratio.lower:.3f} to {ratio.upper:.3f}"
+            )
+            if ratio.upper < H7_EFFICIENCY_FLOOR:
+                tally.refuted = True
+            elif ratio.value < H7_EFFICIENCY_FLOOR:
+                keys.note(
+                    f"E({most}) {fmt} is below {H7_EFFICIENCY_FLOOR} but its "
+                    "interval reaches it: the refutation rule does not fire"
+                )
+
+        return compute
+
+    for fmt in config.FORMATS:
+        if not keys.attempt(f"h7.eff.{fmt}", efficiency(fmt)):
+            tally.missing = True
+
+    def weak(fmt: str) -> float:
+        return _median(wall(fmt, config.SHARD_TOTAL_N, most)) / _median(
+            wall(fmt, config.SHARD_PER_DEVICE_N, 1)
+        )
+
+    def weak_key() -> None:
+        value = weak("int8")
+        out.add("h7.weak.rel", f"{value:.2f}")
+
+    def weak_notes() -> None:
+        for fmt in config.FORMATS:
+            value = weak(fmt)
+            side = "within" if value <= H7_WEAK_CEILING else "ABOVE"
+            keys.note(
+                f"weak scaling {fmt}: T{most}(4x10^6) / T1(10^6) = {value:.3f}, "
+                f"{side} the registered {H7_WEAK_CEILING} (no refutation rule)"
+            )
+
+    keys.attempt("h7.weak.rel", weak_key)
+    keys.attempt("weak-scaling note", weak_notes)
+    verdict = tally.verdict()
+    keys.note(f"H7: {'key not defined' if verdict is None else verdict.value}")
+    if verdict is not None:
+        out.add("h7.verdict", verdict.value)
+        out.add("h7.verdict.s", verdict.sentence)
+    notes.extend(keys.notes)
+
+
+# --- Platform --------------------------------------------------------------------
+def _one_value(values: Sequence[str], what: str, notes: list[str]) -> str:
+    distinct = list(dict.fromkeys(values))
+    if len(distinct) > 1:
+        notes.append(f"WARNING: the results files disagree on {what}: {distinct}")
+    return "; ".join(tex_escape(value) for value in distinct)
+
+
+def add_platform_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
+    """Platform keys that a results column records; the others are listed.
+
+    platform.gpu    the gpu_name column: device 0's name as the CUDA runtime
+                    reports it
+    platform.cuda   the cuda_version column: major.minor of the CUDA runtime
+                    library the binary ran with (cudaRuntimeGetVersion); the
+                    toolkit's full version (nvcc --version) is in the log only
+    platform.cores  the cpus_allowed column of C1 run A: the CPUs the process
+                    was confined to. That they are the GPU's NUMA node is not in
+                    the CSV (see h2.placement)
+    """
+    runs = [run for run in (sources.c1_a, sources.c1_b, sources.c2) if run is not None]
+    if not runs:
+        return
+    out.add(
+        "platform.gpu", _one_value([run.gpu_name for run in runs], "gpu_name", notes)
+    )
+    out.add(
+        "platform.cuda",
+        _one_value([run.cuda_version for run in runs], "cuda_version", notes),
+    )
+    first = sources.c1_a
+    allowed = None if first is None else parse_cpu_list(first.cpus_allowed)
+    if first is not None and allowed is not None:
+        out.add(
+            "platform.cores",
+            f"{len(allowed)} cores (CPUs {tex_cpu_list(first.cpus_allowed)})",
+        )
+    else:
+        notes.append(
+            "not defined: platform.cores: no C1 run A, or its cpus_allowed column "
+            "holds no CPU list"
+        )
+    for key, where in PLATFORM_ELSEWHERE.items():
+        notes.append(f"not defined: {key}: no CSV column records it ({where})")
+    notes.append(
+        "not defined: cap.fp32, cap.int8: no results or calibration row records the "
+        "device's memory (the binary prints it in the run header of the SLURM log)"
+    )
+
+
+def add_gpu_keys(out: KeySink, sources: Sources) -> list[str]:
+    """Define every GPU key the files allow; return what there is to say."""
+    notes = list(sources.notes)
+    add_calibration_keys(out, sources, notes)
+    add_c1_keys(out, sources, notes)
+    add_h7_keys(out, sources, notes)
+    add_platform_keys(out, sources, notes)
+    return notes
