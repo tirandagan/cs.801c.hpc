@@ -136,3 +136,14 @@
 
 % Ragged-right paragraph column for tables: L{<width>}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---- 8. Abstract and index-term headings without the em-dash ------------------------
+% IEEEtran prints "Abstract---" and "Index Terms---". A colon replaces the dash here.
+% This departs from the IEEE template; delete this block to restore the standard form.
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\abstract}{---}{:\ }{}%
+  {\PackageError{midterm}{Could not patch the abstract heading}{IEEEtran changed.}}
+\patchcmd{\IEEEkeywords}{---}{:\ }{}%
+  {\PackageError{midterm}{Could not patch the index-terms heading}{IEEEtran changed.}}
+\makeatother

@@ -1,9 +1,8 @@
 % main.tex -- CS 810-C midterm paper (Task 006).
 %
-% STATUS: Phase 3 first draft (2026-10-04), AI-written for the author to revise. All
-% sections have text. Offline results (H3 to H5) are filled from results/offline; GPU
-% results print [PENDING: key] until the jobs have run. Concept figures are still
-% PENDING FIGURE frames.
+% STATUS: first full draft (2026-10-05). All sections have text and the four concept
+% figures are in place. Offline results (H3 to H5) are filled from results/offline; GPU
+% results print [PENDING: key] until the jobs have run.
 %
 % Build:  make pdf      or      latexmk -pdf main.tex
 % Rules that bind every later phase (CLAUDE.md, Task 006 section 2):
@@ -27,40 +26,40 @@
 % print every author; the list then overruns one column by 10 lines.
 \bstctlcite{midterm:BSTcontrol}
 
-% WORKING TITLE. Not final; the author decides. Constraints: no symbols or math, no
-% unqualified "re-ranking", no speedup claim.
+% Working title. Constraints: no symbols or math, no unqualified "re-ranking", no
+% speedup claim.
 \title{Exact Embedding Search on GPUs: Bytes Moved, Error-Bounded Codes and the Rescoring Window}
 
 \author{\IEEEauthorblockN{Tiran Dagan}
 \IEEEauthorblockA{\textit{Department of Computer Science} \\
 \textit{Stevens Institute of Technology}\\
-Hoboken, NJ \\
-% EMAIL PLACEHOLDER: the author supplies the address. Do not invent one.
-\pending{author email}}}
+Hoboken, NJ}}
+% No e-mail line yet. To add one, end the line above with "\\" and put the address on
+% the next line, inside the braces.
 
 \maketitle
 
 \begin{abstract}
-% Constraints: one paragraph, 150 to 250 words; no math, symbols or citations; no
-% footnotes. Written in Phase 3; its numbers arrive in Phase 5 through \result{key}.
-Retrieval systems score a query embedding exactly against candidate vectors after an
-approximate first pass. With one query every candidate is read once, so on a GPU the
-cost should be set by the bytes moved over each link, device memory and the host
-connection, plus a fixed launch cost, and not by arithmetic. We test that model on
-NVIDIA H100 GPUs for vectors of 1,536 dimensions, with its constants calibrated inside
-the benchmark and its predictions committed before the timed runs. We then apply an
-error-bounded 8-bit code, the quantizer of the SZ compressor held at a fixed rate, score
-it in the compressed domain, and rescore at full precision the candidates the bound
-cannot exclude, which returns the exact top ten. On one million real text embeddings
-the bound was never violated, the guaranteed window had a median of
-\result{h4.wcert.k10.n1e6} candidates, and prediction with entropy coding would add a
-factor of \result{h5.gain.n1e6} over the fixed-rate code. On the GPU the 8-bit scan ran
-\result{h1.ratio.n1e6} times faster than the full-precision scan at one million
-candidates. The prediction that a GPU fed over the host link does not beat a vectorized
-16-thread CPU at one query: \result{h2.verdict}. Four GPUs scanned four shards at a
-parallel efficiency of \result{h7.eff.int8}. We claim no new algorithm; filtering by a
-bound and refining exactly is decades old. The contribution is a set of pre-registered
-measurements of what that method costs on current hardware and real embeddings.
+% One paragraph of 150 to 250 words; no math, symbols, citations or footnotes.
+Retrieval systems score a query embedding exactly against a set of candidate vectors
+after an approximate first pass. With a single query every candidate is read once, so
+on a GPU we expect the cost to come from the bytes that move over each link (device
+memory and the host connection) and from a fixed launch cost, with arithmetic playing a
+minor part. We test this model on NVIDIA H100 GPUs for vectors of 1,536 dimensions, with
+constants calibrated inside the benchmark and predictions committed before the timed
+runs. We then apply an error-bounded 8-bit code, the quantizer of the SZ compressor
+held at a fixed rate. The codes are scored in the compressed domain, and the candidates
+that the error bound cannot exclude are rescored at full precision, which returns the
+exact top ten. On one million real text embeddings the bound was never violated, the
+guaranteed window had a median of \result{h4.wcert.k10.n1e6} candidates, and prediction
+with entropy coding would add a factor of \result{h5.gain.n1e6} over the fixed-rate
+code. On the GPU the 8-bit scan ran \result{h1.ratio.n1e6} times faster than the
+full-precision scan at one million candidates, and four GPUs scanned four shards at a
+parallel efficiency of \result{h7.eff.int8}. Our prediction that a GPU fed over the
+host link does not beat a vectorized 16-thread CPU at one query
+\result{h2.verdict.s}. Filtering by a bound and refining exactly is decades old. What
+we contribute is a set of pre-registered measurements of its cost on current hardware
+and real embeddings.
 \end{abstract}
 
 \begin{IEEEkeywords}

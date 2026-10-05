@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents plus a Python phase (sections 1, 2, 4, 6, 9, 11 of `task_template.md`; kernel and memory sections do not apply)
 **Created:** 2026-10-04
-**Status:** In progress. Approved 2026-10-04. Phase 1 complete. **Phase 3: a first full draft of every section exists (2026-10-04)** and builds; it is AI-written for the author to revise. Offline results (H3 to H5) enter through generated keys; GPU results print PENDING. Phase 2: the four concept figures are first drafts on the design canvas, not reviewed and not yet exported, so the paper shows PENDING FIGURE frames. Phase 4 (results pipeline) is under way for the offline keys. Open: page count (8 with the GPU placeholders, target 6 to 7), and the reference list form (author lists shortened to "et al.", current, or full lists with three references cut)
+**Status:** In progress. Approved 2026-10-04. Phase 1 complete. **Phase 3: a full draft of every section exists and builds** (first draft 2026-10-04, revised 2026-10-05 into a plain first-person voice with no notes to the author). **Phase 2: the four concept figures are in the paper** as drafts exported from the canvas; the drawings are not yet reviewed. Offline results (H3 to H5) enter through generated keys; 48 GPU and platform keys print PENDING until jobs C0 to C2 have run, and Figs. 5 and 7 are still placeholder frames. Open: page count (9 with the GPU placeholders, target 6 to 7), the e-mail line of the author block (left out until an address is given), and the reference list form (author lists shortened to "et al.", current, or full lists with three references cut)
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); the paper describes spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 5 and 6
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M2, M9), `01_position_ieee.md` (skeleton)
@@ -20,7 +20,7 @@
 | [001](001_batched_query_impact_analysis.md) Batched-query impact analysis | Never implemented; **now incorrect** (A100 figures, Q sweep, tiled arm, three-arm premise) | **Do not implement.** Marked superseded. Still worth reading: §5 (analysis of deck v2) and §6 (course vocabulary, Week 2 only) | – |
 | [002](002_create_jarvis_hello_gpu_smoke_test.md) JARVIS smoke test | Implemented and committed; still correct | Nothing. Task 005 lifts three pieces of its code | – |
 | [003](003_create_spec_v2_midterm_scope.md) Spec v2, contracts, predictions | **Done** (`636869a`) | Nothing | 1 |
-| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | **Phases 1 to 4 done.** H3, H4 and H5 measured at 10^5 and 10^6; results in `results/offline/`, findings in its [section 12](004_build_offline_fidelity_study.md#12-progress-and-findings-2026-10-04) | Phase 5 (verdict file) on "proceed", then review | 2 |
+| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | **Phases 1 to 5 done.** H3, H4 and H5 hold; verdicts in `results/offline/VERDICT.md`, findings in its [section 12](004_build_offline_fidelity_study.md#12-progress-and-findings-2026-10-04) | Code review on your go-ahead, then your review of the verdict | 2 |
 | [005](005_build_midterm_benchmark.md) Midterm benchmark build | **In progress.** Source for every arm, the Makefile and the job scripts are written (2026-10-04) but have **never been compiled with nvcc or run on a GPU** | Continue from its [section 19](005_build_midterm_benchmark.md#19-handover-state-on-2026-10-04-and-how-to-continue): build and validate on a machine with CUDA, then the three jobs you submit | 2 |
 | **006** (this file) Paper draft, figures, results pipeline | **In progress.** Phase 1 done (skeleton builds); first drafts of the four concept figures on the canvas, not reviewed | Phases 2 and 3 next; phases 4 and 5 need 004 and 005's outputs | 2, then 3 |
 | [007](007_create_proposal_deck_v3.md) Proposal deck v3 | Approved, **not started** | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
@@ -226,14 +226,32 @@ infographics are not used in the paper.
 Each is excerpted from the shipped source by line range, trimmed to at most 12 lines, in IBM Plex
 Mono at a size that fits the column without wrapping.
 
-### AI-use statement (Acknowledgment; you confirm the model string and that each sentence is true)
+### AI-use statement (Acknowledgment; every sentence must be true at submission)
 
 > Generative AI was used in this work. Claude Fable 5.1 (Anthropic), via Claude Code [n], produced
-> the first draft of Sections I to VI from the author's outline and results, and generated the
-> benchmark source code and analysis scripts to the author's specification. The experimental design
-> and literature search were developed with the same system. The author approved the design, ran
-> all experiments, checked every reported number against the raw data, revised the text, and is
-> responsible for the content.
+> the first draft of Sections I to VI from my outline and results, and generated the benchmark
+> source code and analysis scripts to my specification. The experimental design and literature
+> search were developed with the same system, which also ran the offline study on my laptop under
+> my direction. I approved the design, submitted the GPU jobs, checked every reported number
+> against the raw data, revised the text, and am responsible for the content.
+
+Reworded 2026-10-05 from the wording approved on 2026-10-04, for two reasons: the paper is written
+in the first person and carries no note addressed to its author, and the earlier sentence "ran all
+experiments" did not match how the offline study was run. The disclosure itself stays: the syllabus
+requires it.
+
+**Voice of the paper (2026-10-05).** The paper reads as its author's own work: no placeholder or
+comment addressed to "the author", first-person plural in the body, American spelling, no
+semicolon chains or slogan-like contrasts, and no dashes. The IEEE class prints an em-dash after
+"Abstract" and "Index Terms"; at the author's request a patch at the end of `macros.tex` replaces
+it with a colon, which departs from the template. Only page ranges in the references keep a dash.
+
+A second review on 2026-10-05 removed structural habits that survived the first pass: run-in bold
+labels on most paragraphs (kept only in the methods section), one templated verdict sentence per
+hypothesis, assurances and disclaimers repeated across sections, and spec vocabulary the field
+does not use. In the paper an implementation is an "implementation" or "baseline", never an "arm".
+Left for the author to decide: the title's shape, the prediction and verdict framing, and the
+abstract's length.
 
 ---
 
@@ -328,6 +346,7 @@ if (lane == 0) scores[cand] = dot / (qnorm * sqrtf(nn));
 - [x] **Task 2.2:** Extract pitch v2's inline SVGs as reference material ✓ 2026-10-04
   - Files: `ai_docs/docs/tiran_project/proposal_deck_v2_extract/` (`slides.md`, `slide-N-fig-M.svg`, `styles.css`, `template_decoded.html`); shared with Task 007
 - [ ] **Task 2.3:** Author the four concept figures and export them as PDF into `report/midterm/figures/`
+  - ✓ 2026-10-05 the four drafts are in the paper: `report/midterm/figures/concept-{1-pipeline,2-quantizer,3-window,4-kernels}.pdf`. A snapshot of each artboard is kept in `report/midterm/figures/src/` (canvas version `1791163369-2411`), and `uv run --project analysis python -m analysis.export_concept_figures` prints them with headless Chrome and converts the text to outlines with Ghostscript, so the paper carries no Type 3 font. One fix was made in the snapshot only: the two formulas on Fig. 2's last line ran together. Still open: review of the drawings, after which the box stays unchecked until they are final
   - First drafts exist (2026-10-04) on the design canvas https://claude.ai/artifact/T4RqHUGPj7zTs4WDhbGPgW, built on the author's "Stevens" design system (https://claude.ai/artifact/EiiGCbtc9KFcquYLyFSHvz) and drawn at twice print size (672 px = one 3.5 in column, 1,376 px = both columns). The canvas is now the source for these four figures, replacing hand-written SVG files; each artboard is exported as PDF and included at `\columnwidth` or `\textwidth`. Not yet reviewed by the author
 - [ ] **Task 2.4:** Legibility pass: render each figure and each page to PNG at 300 dpi, inspect at final size, fix, repeat
 

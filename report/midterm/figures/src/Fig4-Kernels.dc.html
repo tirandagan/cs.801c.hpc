@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fig. 4 Measured kernel and ablation row</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 672px; height: 480px; overflow: hidden; background: #ffffff; color: #1f1f1f; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 20px; line-height: 24px">
+<div style="position: absolute; left: 24px; top: 243px; width: 624px; height: 2px; background: #d9d9d9"></div>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 80px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 164px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 248px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 332px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 416px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 500px; top: 168px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 200px; top: 408px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 364px; top: 408px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="26" height="8" viewBox="0 0 26 8" preserveAspectRatio="none" style="position: absolute; left: 512px; top: 408px; width: 26px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 0 4 L 26 4" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<div style="position: absolute; left: 24px; top: 20px; width: 48px; height: 4px; background: #a32638"></div>
+<div style="position: absolute; left: 24px; top: 30px; width: 624px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600; letter-spacing: 0.06em; color: #a32638">MEASURED KERNEL · ONE WARP PER CANDIDATE</div>
+<div style="position: absolute; left: 24px; top: 68px; width: 510px; height: 40px; display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); gap: 2px">
+<div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div>
+<div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div>
+<div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div>
+<div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div><div style="background: #7fbcf5"></div>
+</div>
+<div style="position: absolute; left: 548px; top: 76px; width: 100px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">32 lanes</div>
+<div style="position: absolute; left: 24px; top: 116px; width: 624px; color: #5c5c5c">48 strided values per lane, summed in registers</div>
+<div style="position: absolute; left: 24px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6; font-family: 'IBM Plex Mono', ui-monospace, monospace">32</div>
+<div style="position: absolute; left: 108px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: 'IBM Plex Mono', ui-monospace, monospace">16</div>
+<div style="position: absolute; left: 192px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: 'IBM Plex Mono', ui-monospace, monospace">8</div>
+<div style="position: absolute; left: 276px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: 'IBM Plex Mono', ui-monospace, monospace">4</div>
+<div style="position: absolute; left: 360px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: 'IBM Plex Mono', ui-monospace, monospace">2</div>
+<div style="position: absolute; left: 444px; top: 152px; width: 56px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: 'IBM Plex Mono', ui-monospace, monospace">1</div>
+<div style="position: absolute; left: 528px; top: 152px; width: 96px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #a32638; color: #ffffff; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">score</div>
+<div style="position: absolute; left: 24px; top: 200px; width: 624px">5 warp-shuffle steps · no shared memory · 1 launch</div>
+<div style="position: absolute; left: 24px; top: 260px; width: 48px; height: 4px; background: #a32638"></div>
+<div style="position: absolute; left: 24px; top: 270px; width: 624px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600; letter-spacing: 0.06em; color: #a32638">ABLATION · SPEC V1, 6 BLOCKS × 256 THREADS</div>
+<div style="position: absolute; left: 24px; top: 308px; width: 500px; height: 40px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; font-family: 'IBM Plex Mono', ui-monospace, monospace">
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">256</div>
+</div>
+<div style="position: absolute; left: 538px; top: 316px; width: 110px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">6 blocks</div>
+<div style="position: absolute; left: 24px; top: 356px; width: 624px; color: #5c5c5c">one dimension per thread, 8-level tree in shared memory</div>
+<div style="position: absolute; left: 24px; top: 392px; width: 176px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f">tree 256 → 1</div>
+<div style="position: absolute; left: 228px; top: 392px; width: 136px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f">6 partials</div>
+<div style="position: absolute; left: 392px; top: 392px; width: 120px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f">kernel 2</div>
+<div style="position: absolute; left: 540px; top: 392px; width: 96px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 2px solid #1f1f1f; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">score</div>
+<div style="position: absolute; left: 24px; top: 440px; width: 624px">a barrier after every level · 2 launches</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":672,"height":480}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

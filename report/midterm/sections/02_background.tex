@@ -5,52 +5,53 @@
 \subsection{Exact Scoring After Approximate Search}
 \label{sec:bg-exact}
 
-For a query $q$ and a candidate $x$ in $\mathbb{R}^d$ the score is the cosine
-$q\cdot x/(\lVert q\rVert_2\lVert x\rVert_2)$, and the task is the $K$ candidates with
-the largest scores. Here $d = 1{,}536$ and $K = 10$. A candidate in 32-bit floating
-point (\code{fp32}) occupies 6{,}144 bytes, so one million candidates are 6.1~GB that
-every query reads once. The embeddings we study have unit norm, which makes the cosine
-equal to the dot product; the \code{fp32} arms still compute the candidate norm, as the
-definition asks. At re-rank depth the candidates come from an index and number at most
-ten thousand. Exact search over a shard scores every vector of a partition of the
-corpus, from $10^5$ upward.
+For a query $q$ and a candidate $x$ in $\mathbb{R}^d$, the score is the cosine
+$q\cdot x/(\lVert q\rVert_2\lVert x\rVert_2)$, and the task is to find the $K$
+candidates with the largest scores. We use $d = 1{,}536$ and $K = 10$. A candidate
+stored in 32-bit floating point (\code{fp32}) occupies 6{,}144 bytes, so one million
+candidates amount to 6.1~GB that every query reads once. The embeddings we study have
+unit norm, so the cosine equals the dot product. The \code{fp32} implementations still
+compute the candidate norm, as the definition requires. At re-rank depth the candidates
+come from an index and there are at most ten thousand of them. Exact search over a
+shard scores every vector in one partition of the corpus, starting at $10^5$.
 
 \subsection{Links and Bytes}
 \label{sec:bg-links}
 
 The candidate bytes cross up to two links. Device memory feeds the GPU's cores at a
-finite read bandwidth, and if the candidates are not already on the device they first
-cross the host-to-device link, PCIe, at a lower rate. Each kernel launch also costs a
+finite read bandwidth. If the candidates are not already on the device, they must first
+cross the host-to-device link, PCIe, which is slower. Every kernel launch also costs a
 fixed time that does not depend on $N$. With one query there is one multiply-add per
-element, so little arithmetic stands between the kernel and these limits. The same
-kernel can therefore be reported three ways: the kernel alone, the kernel plus the
-return of the scores with the data resident on the device, and the full path with the
-candidates streamed from the host. Transfers have long been known to dominate such
-comparisons~\cite{gregg2011where}, and a GPU's advantage shrinks sharply once the CPU
-side is vectorized and threaded~\cite{lee2010debunking}. Our CPU arm is built that way
-and reads the same format as the GPU arm it is compared with.
+element, which leaves little arithmetic between the kernel and these limits. This gives
+three ways to report the same kernel. We can time the kernel alone, the
+kernel plus the return of the scores when the data is resident on the device, or the
+full path in which the candidates are streamed from the host. Transfers can dominate
+such comparisons~\cite{gregg2011where}, and a GPU's advantage shrinks considerably once
+the CPU side is vectorized and threaded~\cite{lee2010debunking}. Our CPU baseline is built that way and reads the
+same format as the GPU kernel it is compared with.
 
 \subsection{SZ Quantization}
 \label{sec:bg-sz}
 
 Error-bounded lossy compressors of the SZ family guarantee that every reconstructed
 value lies within a user-set bound $\varepsilon$ of the original. The quantizer of
-Tao~et~al.~\cite{tao2017sz} predicts each value, lays intervals of width $2\varepsilon$
-around the prediction, and stores the index of the interval the value falls in; a value
-outside the available indices is kept separately as unpredictable data. Entropy coding
-then shortens the indices. Later members of the family trade ratio for speed, down to
-bitwise and additive operations only~\cite{yu2022szx}. Fig.~\ref{fig:quantizer} shows
-the quantizer as we use it: the prediction is the per-dimension mean, the index is one
-signed byte, and the entropy coder is left out so that every vector has the same length
-and can be scored in place.
+Tao~et~al.~\cite{tao2017sz} predicts each value, places intervals of width
+$2\varepsilon$ around the prediction and stores the index of the interval that contains
+the value. A value that falls outside the available indices is stored separately as
+unpredictable data, and an entropy coder then shortens the indices. Later members of
+the family give up some compression ratio for speed and use only bitwise and additive
+operations~\cite{yu2022szx}. Fig.~\ref{fig:quantizer} shows the quantizer as we use it.
+The prediction is the mean of each dimension and the index is one signed byte. We leave
+out the entropy coder so that every vector has the same length and can be scored in
+place.
 
-% Placeholder height: first-draft artboard 672 x 452 px at twice print size.
 \begin{figure}[t]
   \centering
   \paperfig{concept-2-quantizer}{\columnwidth}{2.35in}
-  \caption{One vector through the error-bounded quantizer~\cite{tao2017sz}. Each element
-  is measured from its dimension's centre, placed in a bin of width $2\varepsilon$ and
-  stored as an 8-bit code; an element outside the code range is kept as an exception.
-  Below, a strip of 4-byte cells becomes a strip of 1-byte cells.}
+  \caption{One vector through the error-bounded quantizer~\cite{tao2017sz}. At the top,
+  a strip of 4-byte cells becomes a strip of 1-byte cells. Below, each element is
+  measured from the center of its dimension, placed in a bin of width $2\varepsilon$
+  and stored as an 8-bit code. An element outside the code range is kept as an
+  exception.}
   \label{fig:quantizer}
 \end{figure}

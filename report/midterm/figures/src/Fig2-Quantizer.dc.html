@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fig. 2 Error-bounded 8-bit code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 672px; height: 452px; overflow: hidden; background: #ffffff; color: #1f1f1f; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 20px; line-height: 24px">
+<div style="position: absolute; left: 376px; top: 264px; width: 80px; height: 56px; background: #f7eef0"></div>
+<svg width="8" height="28" viewBox="0 0 8 28" preserveAspectRatio="none" style="position: absolute; left: 48px; top: 98px; width: 8px; height: 28px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled" orient="auto" markerWidth="5" markerHeight="5" refX="3.2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#1f1f1f" stroke="none" style="fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 28" marker-end="url(#dc-arrow-head-filled)"></path></svg>
+<svg width="576" height="8" viewBox="0 0 576 8" preserveAspectRatio="none" style="position: absolute; left: 48px; top: 288px; width: 576px; height: 8px; overflow: visible; fill: none; stroke: #1f1f1f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 576 4"></path></svg>
+<svg width="80" height="8" viewBox="0 0 80 8" preserveAspectRatio="none" style="position: absolute; left: 376px; top: 342px; width: 80px; height: 8px; overflow: visible; fill: none; stroke: #a32638; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 80 4"></path></svg>
+<div style="position: absolute; left: 24px; top: 20px; width: 48px; height: 4px; background: #a32638"></div>
+<div style="position: absolute; left: 24px; top: 30px; width: 520px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600; letter-spacing: 0.06em; color: #a32638">ONE CANDIDATE, 1,536 DIMENSIONS</div>
+<div style="position: absolute; left: 24px; top: 72px; width: 72px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">FP32</div>
+<div style="position: absolute; left: 104px; top: 64px; width: 396px; height: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-family: 'IBM Plex Mono', ui-monospace, monospace">
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">0.021</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">−0.137</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">0.084</div>
+<div style="box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #cfe5fb; border: 2px solid #2f80d6">…</div>
+</div>
+<div style="position: absolute; left: 514px; top: 72px; width: 96px; font-family: 'IBM Plex Mono', ui-monospace, monospace">6,144 B</div>
+<div style="position: absolute; left: 24px; top: 130px; width: 72px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600">8-bit</div>
+<div style="position: absolute; left: 104px; top: 122px; width: 108px; height: 40px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+<div style="box-sizing: border-box; background: #f79646; border: 2px solid #1f1f1f"></div>
+<div style="box-sizing: border-box; background: #f79646; border: 2px solid #1f1f1f"></div>
+<div style="box-sizing: border-box; background: #f79646; border: 2px solid #1f1f1f"></div>
+<div style="box-sizing: border-box; background: #f79646; border: 2px solid #1f1f1f"></div>
+</div>
+<div style="position: absolute; left: 226px; top: 130px; width: 300px"><span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace">1,536 B</span>, a quarter of the bytes</span></div>
+<div style="position: absolute; left: 24px; top: 190px; width: 48px; height: 4px; background: #a32638"></div>
+<div style="position: absolute; left: 24px; top: 200px; width: 520px; font-family: Saira, 'Arial Narrow', sans-serif; font-weight: 600; letter-spacing: 0.06em; color: #a32638">ONE DIMENSION: VALUE TO CODE</div>
+<div style="position: absolute; left: 95px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 175px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 255px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 335px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 415px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 495px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 575px; top: 284px; width: 2px; height: 16px; background: #1f1f1f"></div>
+<div style="position: absolute; left: 375px; top: 340px; width: 2px; height: 12px; background: #a32638"></div>
+<div style="position: absolute; left: 455px; top: 340px; width: 2px; height: 12px; background: #a32638"></div>
+<div style="position: absolute; left: 409px; top: 285px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: #ffffff; border: 2px solid #1f1f1f"></div>
+<div style="position: absolute; left: 435px; top: 285px; width: 14px; height: 14px; border-radius: 50%; background: #a32638"></div>
+<div style="position: absolute; left: 322px; top: 236px; width: 28px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">μ</div>
+<div style="position: absolute; left: 404px; top: 236px; width: 24px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">x̂</div>
+<div style="position: absolute; left: 432px; top: 236px; width: 20px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; color: #a32638">x</div>
+<div style="position: absolute; left: 468px; top: 236px; width: 160px; font-family: 'IBM Plex Mono', ui-monospace, monospace">|x − x̂| ≤ ε</div>
+<div style="position: absolute; left: 76px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">−3</div>
+<div style="position: absolute; left: 156px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">−2</div>
+<div style="position: absolute; left: 236px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">−1</div>
+<div style="position: absolute; left: 316px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">0</div>
+<div style="position: absolute; left: 396px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500">+1</div>
+<div style="position: absolute; left: 476px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">+2</div>
+<div style="position: absolute; left: 556px; top: 308px; width: 40px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace">+3</div>
+<div style="position: absolute; left: 608px; top: 308px; width: 56px; text-align: center; color: #5c5c5c">code k</div>
+<div style="position: absolute; left: 356px; top: 352px; width: 120px; text-align: center; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; color: #a32638">Δ = 2ε</div>
+<div style="position: absolute; left: 24px; top: 388px; width: 624px; font-family: 'IBM Plex Mono', ui-monospace, monospace">k = round((x − μ) / Δ),&emsp;x̂ = μ + k·Δ</div>
+<div style="position: absolute; left: 24px; top: 416px; width: 624px; color: #5c5c5c">|k| &gt; 127 is an exception: its residual stays on the host.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":672,"height":452}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

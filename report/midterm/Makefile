@@ -7,7 +7,7 @@
 # "make pdf" does not depend on "make figures": a figure that does not exist yet is drawn
 # as a PENDING FIGURE frame, and the paper still builds.
 
-# TeX Live is not on the default PATH on the author's Mac. Override with TEXBIN=<dir>.
+# TeX Live is not on the default PATH on this Mac. Override with TEXBIN=<dir>.
 TEXBIN ?= $(firstword $(wildcard /usr/local/texlive/2026/bin/universal-darwin /Library/TeX/texbin))
 ifneq ($(TEXBIN),)
 export PATH := $(TEXBIN):$(PATH)

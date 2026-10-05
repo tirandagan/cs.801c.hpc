@@ -26,7 +26,7 @@
 % - `eprint` is present only where the arXiv twin was opened in the same pass.
 % - Pages given as 1--N (hoefler2015scientific, gao2024rabitq, gao2025extrabitq) are what Crossref
 %   returns for article-numbered ACM papers; Crossref returned no article number.
-% - No entry for the AI system the syllabus requires: that slot is the author's to fill.
+% - The source file has no entry for the AI system the syllabus requires; this copy adds one.
 % - IEEEtran.bst lower-cases the first letter of a `note`; leading acronyms are braced for that reason.
 % - harrisNDreduction breaks the firstauthorYEARkeyword pattern because the deck carries no date.
 
@@ -96,7 +96,6 @@
   doi          = {10.1145/3502181.3531473},
   eprint       = {2201.13020},
   archivePrefix = {arXiv},
-  note         = {The SZx paper},
 }
 
 @article{jiao2022qoi,
@@ -119,7 +118,7 @@
   primaryClass = {cs.LG},
   howpublished = {arXiv preprint arXiv:2602.00079},
   url          = {https://arxiv.org/abs/2602.00079},
-  note         = {Accepted at the ICLR 2026 Workshop on Geometry-grounded Representation Learning and Generative Modeling (GRaM), per the arXiv record},
+  note         = {Accepted at the ICLR 2026 Workshop on Geometry-grounded Representation Learning and Generative Modeling (GRaM)},
 }
 
 @article{gao2024rabitq,
@@ -135,7 +134,7 @@
   archivePrefix = {arXiv},
 }
 
-% Dataset citation preferred by the author (2026-10-04), from the source dataset's card:
+% Preferred citation of the source dataset (2026-10-04), from the dataset's card:
 % https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M (DOI 10.57967/hf/6768).
 % Typed as misc because IEEEtran.bst has no dataset entry type. The vectors this project uses are the
 % Qdrant re-embedding of the same 1M entries with text-embedding-3-large at 1,536 dimensions
@@ -306,7 +305,7 @@
   primaryClass = {cs.CL},
   howpublished = {arXiv preprint arXiv:2005.11401},
   url          = {https://arxiv.org/abs/2005.11401},
-  note         = {Accepted at NeurIPS 2020, per the arXiv record},
+  note         = {Accepted at NeurIPS 2020},
 }
 
 @misc{harrisNDreduction,
@@ -379,7 +378,7 @@
 % Not in verified_refs.bib and not checked by the dossier's verification pass.
 % Required by the syllabus: AI-generated material is cited like any other reference, and the
 % Acknowledgment cites this entry.
-% THE AUTHOR MUST CONFIRM THE MODEL STRING BEFORE SUBMISSION. "Claude Fable 5.1" is the name
+% Confirm the model string before submission. "Claude Fable 5.1" is the name
 % the system reported for itself in the Claude Code session of 2026-10-04; check it, and the
 % URL, against what was actually used for the draft, the code and the analysis.
 

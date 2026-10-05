@@ -9,86 +9,94 @@
 \label{sec:model}
 
 % Table IV (hypotheses) is first cited here, but its float is declared in
-% sections/04_results.tex so that the tables keep the numbers the task gives them
+% sections/04_results.tex so that the tables keep their order
 % (I platform, II factors, III constants, IV hypotheses, V reduction).
-Let $b$ be the bytes per element, 4 for \code{fp32} and 1 for the 8-bit code
-(\code{int8}). The model for the three scopes is
+Let $b$ be the number of bytes per element, 4 for \code{fp32} and 1 for the 8-bit code
+(\code{int8}). We model the time of the three scopes as
 \begin{align}
   T_{\mathrm{kernel}}(N)   &= t_0 + \frac{N d\, b}{B_{\mathrm{read}}}, \label{eq:kernel}\\
   T_{\mathrm{resident}}(N) &= T_{\mathrm{kernel}}(N) + \frac{4N}{B_{\mathrm{d2h}}}, \label{eq:resident}\\
   T_{\mathrm{streamed}}(N) &= T_{\mathrm{resident}}(N) + \frac{N d\, b}{B_{\mathrm{h2d}}}. \label{eq:streamed}
 \end{align}
 The launch constant $t_0$, the read bandwidth $B_{\mathrm{read}}$ and the two pinned
-copy rates are measured by a calibration step of the same binary in the same job
-(Section~\ref{sec:protocol}). Nothing is fitted to the sweep, so the ratio of measured
-to modelled time is an outcome. \code{resident} adds the return of $N$ four-byte scores
-and is the headline scope; \code{streamed} adds the transfer of the candidates.
+copy rates are measured by a calibration step that runs in the same binary and the same
+job as the sweep (Section~\ref{sec:protocol}). None of them is fitted to the sweep, so
+the ratio of measured to modeled time is an outcome of the experiment. The
+\code{resident} scope adds the time to return $N$ four-byte scores and is the scope we
+report first. The \code{streamed} scope also includes the transfer of the candidates.
 
-The model makes the reduced format's benefit a prediction. With
+The same model predicts how much the reduced format helps. With
 $x = N d / B_{\mathrm{read}}$, the ratio of \code{fp32} to \code{int8} kernel time is
-$(t_0 + 4x)/(t_0 + x)$: near 1 while the launch constant dominates and approaching 4 as
-$N$ grows. If the 8-bit kernel is instead limited by the instructions that unpack and
-convert its codes, the ratio stalls below 4 and the model is refuted for that format.
+$(t_0 + 4x)/(t_0 + x)$. It stays near 1 while the launch constant dominates and
+approaches 4 as $N$ grows. The prediction fails if the 8-bit kernel is limited by the
+instructions that unpack and convert its codes, in which case the ratio levels off
+below 4.
 
-Table~\ref{tab:hypotheses} lists the seven hypotheses with the rule that refutes each.
-The thresholds were committed before any timed job, and the window widths of H4 were
-predicted from the smaller corpora and committed before the largest was scored. A time
-more than 20\% \emph{below} the model counts as a calibration failure, not as support.
+Table~\ref{tab:hypotheses} lists the seven hypotheses and the rule that refutes each
+one. We committed the thresholds to version control before any timed job ran, and we
+predicted the window widths of H4 from the smaller corpora before scoring the largest.
+We treat a measured time more than 20\% below the model as a calibration failure.
 
 % ---------------------------------------------------------------------------- III-B
 \subsection{Data Reduction and the Certified Window}
 \label{sec:reduction}
 
-\textbf{Code.} For dimension $j$ let $\mu_j$ be its mean over the corpus and let
-$\Delta = 2\varepsilon$. An element $x_j$ is stored as the signed byte
+\textbf{Code.} For dimension $j$, let $\mu_j$ be the mean over the corpus and let
+$\Delta = 2\varepsilon$. Each element $x_j$ is stored as the signed byte
 \begin{equation}
   k_j = \operatorname{clamp}\bigl(\operatorname{round}\bigl((x_j-\mu_j)/\Delta\bigr),\,-127,\,127\bigr),
   \label{eq:code}
 \end{equation}
-rounding half to even. An element whose rounded value falls outside the range is an
-\emph{exception}: its row, dimension and residual $x_j - (\mu_j + k_j\Delta)$ go to a
-side list on the host. A vector then takes 1{,}536 bytes instead of 6{,}144.
+with ties rounded to even. When the rounded value falls outside the range of a byte,
+the element becomes an \emph{exception}, and its row, dimension and residual
+$x_j - (\mu_j + k_j\Delta)$ are kept in a side list on the host. A vector then occupies
+1{,}536 bytes where it took 6{,}144.
 
-\textbf{Scoring in the compressed domain.} The host forms $c_0 = q\cdot\mu$ and the
-prescaled query $q'_j = \Delta q_j$ once. The device computes the coarse score
-$\tilde{s} = c_0 + \sum_j q'_j k_j$ straight from the codes. When the scores return, each
-side-list entry adds $q_j$ times its residual to its row, which removes that element's
-error exactly.
+\textbf{Scoring in the compressed domain.} The host computes $c_0 = q\cdot\mu$ and the
+prescaled query $q'_j = \Delta q_j$ once per query. The device then computes the coarse
+score $\tilde{s} = c_0 + \sum_j q'_j k_j$ directly from the codes. After the scores come
+back, the host adds $q_j$ times the residual for each side-list entry, which cancels
+the error of that element.
 
-\textbf{Bound.} Every stored element is reconstructed within $\varepsilon$ and
-exceptions are exact, so for every candidate
+\textbf{Bound.} In exact arithmetic every stored element is reconstructed to within
+$\varepsilon$, and exceptions are corrected exactly. Then for every candidate
 \begin{equation}
   \lvert \tilde{s} - q\cdot x \rvert \;\le\; \varepsilon \lVert q\rVert_1 \;=\; \delta ,
   \label{eq:bound}
 \end{equation}
-with $\delta \le \varepsilon\sqrt{d}$ for a unit-norm query. If element errors behave as
-uniform on $[-\varepsilon, \varepsilon]$, the score error has root-mean-square
-$\varepsilon/\sqrt{3}$.
+and $\delta \le \varepsilon\sqrt{d}$ when the query has unit norm. Our encoder works in
+32-bit floating point. Rounding in the subtraction and the division can enlarge the
+element error by a relative factor of at most $127.5\cdot2^{-22}$, about
+$3\times10^{-5}$, so strictly the bound holds with $\delta$ enlarged by that factor. If
+the element errors are roughly uniform on $[-\varepsilon, \varepsilon]$, the
+root-mean-square of the score error is $\varepsilon/\sqrt{3}$.
 
 \textbf{Certified window.} Let $\tilde{s}_{(K)}$ be the $K$-th largest coarse score. The
-$K$ candidates at or above it have exact scores of at least $\tilde{s}_{(K)} - \delta$,
-while a candidate with $\tilde{s} < \tilde{s}_{(K)} - 2\delta$ has an exact score below
-that. Such a candidate cannot be in the exact top $K$. The candidates at or above
-$\tilde{s}_{(K)} - 2\delta$ form the certified window, of width $W_{\mathrm{cert}}$
-(Fig.~\ref{fig:window}); rescoring them in \code{fp32} returns the exact top $K$. We
-also report $W_{99}$, the width that sufficed for 99\% of the queries in the data.
-$W_{\mathrm{cert}}$ is a guarantee and $W_{99}$ is an observation, and the paper never
-substitutes one for the other.
+$K$ candidates at or above it have exact scores of at least $\tilde{s}_{(K)} - \delta$.
+A candidate whose coarse score is below $\tilde{s}_{(K)} - 2\delta$ has an exact score
+below that value and therefore cannot belong to the exact top $K$. We call the set of
+candidates at or above $\tilde{s}_{(K)} - 2\delta$ the certified window and write its
+size as $W_{\mathrm{cert}}$ (Fig.~\ref{fig:window}). Rescoring the window in
+\code{fp32} returns the top $K$ that a full \code{fp32} scan would return. We also
+report $W_{99}$, the window that was
+large enough for 99\% of the queries in our data. The first is a guarantee and the second
+an observation, so we report them side by side.
 
 \textbf{Choice of $\varepsilon$.} A larger $\varepsilon$ loosens $\delta$ and widens the
-window; a smaller one narrows the reach of the code range and creates exceptions. The
-rule, fixed in advance, takes the $\varepsilon$ with the smallest median $W_{\mathrm{cert}}$ on a
-100{,}000-row slice, counting every exception row as rescored. It selected
-$\varepsilon = \result{eps.value}$, a code range of \result{eps.clip} pooled standard
-deviations. That value is then used unchanged at every corpus size.
+window. A smaller one shrinks the range the codes can represent and produces
+exceptions. We fixed the selection rule in advance: on a 100{,}000-row slice, take the
+$\varepsilon$ with the smallest median $W_{\mathrm{cert}}$, counting every row that
+holds an exception as rescored. The rule selected $\varepsilon = \result{eps.value}$, a
+code range of \result{eps.clip} pooled standard deviations. We use that value at all
+corpus sizes.
 
-% Placeholder height: first-draft artboard 672 x 364 px at twice print size.
 \begin{figure}[t]
   \centering
   \paperfig{concept-3-window}{\columnwidth}{1.90in}
-  \caption{The certified window on the axis of coarse scores for one query: the $K$-th
-  best coarse score, the band of width $2\delta$ below it, and the $W$ candidates at or
-  above the band's lower edge, which are rescored at full precision.}
+  \caption{The certified window on the axis of coarse scores for one query, drawn for
+  $K = 4$. Candidates more than $2\delta$ below the $K$-th best coarse score are
+  provably outside the top $K$. The remaining $W$ candidates form the window that is
+  rescored at full precision.}
   \label{fig:window}
 \end{figure}
 
@@ -96,50 +104,48 @@ deviations. That value is then used unchanged at every corpus size.
 \subsection{Kernels}
 \label{sec:kernels}
 
-\textbf{\code{gpu\_warp}} is the kernel the hypotheses are tested on
-(Fig.~\ref{fig:kernels}, left). One warp of 32 threads owns one candidate, and a
-256-thread block holds eight. Lane $\ell$ accumulates elements $\ell, \ell+32, \dots$
-in registers, so the 32 lanes read 32 consecutive values in one 128-byte transaction.
-Five shuffle steps then fold the warp's partial sums into lane 0
-(Listing~\ref{lst:shuffle}), replacing a shared-memory reduction with register
-exchanges~\cite{luitjens2014reductions}. There is no shared memory, no barrier and one
-launch. The out-of-range test is per candidate and so is uniform within a warp. The
-8-bit path keeps the mapping and reads 384 four-byte words per candidate, 12 per lane;
-each word is unpacked to four codes and multiplied by four prescaled query values
+\textbf{\code{gpu\_warp}} is the kernel on which the hypotheses are tested
+(Fig.~\ref{fig:kernels}, top). One warp of 32 threads handles one candidate, and a
+block of 256 threads handles eight. Lane $\ell$ accumulates elements
+$\ell, \ell+32, \dots$ in registers, so the 32 lanes of a warp read 32 consecutive
+values in a single 128-byte transaction. Five shuffle steps then reduce the
+partial sums into lane 0 (Listing~\ref{lst:shuffle}). This replaces the usual
+shared-memory reduction with exchanges between
+registers~\cite{luitjens2014reductions}. The kernel uses no shared memory and no
+barrier, and it needs a single launch. Because the range test depends only on the
+candidate index, it gives the same result for every thread of a warp. The 8-bit path
+keeps this mapping and reads 384 four-byte words per candidate, 12 per lane. Each word
+is unpacked into four codes, which are multiplied by four prescaled query values
 (Listing~\ref{lst:int8}).
 
-\textbf{\code{gpu\_tree}} is the design the project first proposed, and it follows the
-course's shared-memory pattern (Fig.~\ref{fig:kernels}, right): six blocks of 256
-threads per candidate, one dimension per thread, an eight-level tree reduction with a
-barrier after every level, and a second kernel that combines the six partial sums,
-because separate blocks cannot synchronize with one another. It is measured at one $N$
-as an ablation row and is deliberately left unoptimized.
+\textbf{\code{gpu\_tree}} is the design we first proposed for this project, and it
+follows the shared-memory pattern taught in the course (Fig.~\ref{fig:kernels},
+bottom). Each candidate gets six blocks of 256 threads, with one dimension per thread.
+An eight-level tree reduction with a barrier after every level produces six partial
+sums, and a second kernel combines them because separate blocks cannot synchronize with
+each other. We measure it at one $N$ as an ablation and have left it unoptimized on
+purpose.
 
-\textbf{CPU arms.} \code{cpu\_simd\_omp} is the only speedup denominator: a
-\code{parallel for} over candidates with a \code{simd reduction} over dimensions, at 1
-and 16 threads bound to the GPU's NUMA node, in both formats, compiled with the same
-flags as everything else. \code{cpu\_oracle} accumulates in 64-bit floating point on one
-thread and serves only as the correctness reference.
+\textbf{CPU baseline.} All speedups are computed against \code{cpu\_simd\_omp}, a
+\code{parallel for} over candidates with a \code{simd reduction} over dimensions. It
+runs with 1 and 16 threads bound to the GPU's NUMA node, in both formats, and is
+compiled with the same flags as the rest of the code. \code{cpu\_oracle} accumulates in
+64-bit floating point on a single thread and is used only to check correctness.
 
-% Placeholder height: first-draft artboard 672 x 480 px at twice print size.
 \begin{figure}[t]
   \centering
   \paperfig{concept-4-kernels}{\columnwidth}{2.50in}
-  \caption{The two GPU mappings. Left: one warp per candidate with register accumulation
-  and a warp-shuffle reduction (\code{gpu\_warp}). Right: six blocks of 256 threads per
-  candidate with a shared-memory tree reduction and a second kernel that combines the
-  partial sums (\code{gpu\_tree}).}
+  \caption{The two GPU mappings. Top: \code{gpu\_warp} assigns one warp to each
+  candidate, accumulates in registers and reduces with five warp shuffles. Bottom:
+  \code{gpu\_tree} uses six blocks of 256 threads per candidate, a tree reduction in
+  shared memory and a second kernel that combines the six partial sums.}
   \label{fig:kernels}
 \end{figure}
 
-% Listings 1 to 3 are EMPTY SLOTS. Phase 3 (Task 3.2) fills each with an excerpt of the
-% shipped source, by line range: at most 12 lines of at most 60 characters. Each slot
-% reserves 12 lines so that the layout shows the largest listing allowed.
 % Listings float like figures (float=tb has to be given on each listing; listings
-% ignores it in a style). showlines=true keeps the blank lines of a slot and can be
-% dropped once the slot holds code.
-% Listing 1: src/gpu_warp.cu, warp_score_fp32_kernel, lines 50-66 of commit d02a081,
-% trimmed. Re-check against the source after the first real build.
+% ignores it in a style). Each is an excerpt of the shipped source, trimmed to at most
+% 12 lines of at most 60 characters.
+% Listing 1: src/gpu_warp.cu, warp_score_fp32_kernel, lines 50-66 of commit d02a081.
 \begin{lstlisting}[float=tb,
   caption={Core of \code{gpu\_warp} in \code{fp32}: strided register accumulation, then a warp-shuffle reduction that leaves the warp's sums in lane 0.},
   label={lst:shuffle}]
@@ -157,8 +163,8 @@ for (int off = WARP / 2; off > 0; off >>= 1) {
 }
 \end{lstlisting}
 
-% Listing 2: src/gpu_warp.cu, warp_score_int8_kernel, lines 84-100 of commit d02a081,
-% trimmed (casts shortened). Re-check against the source after the first real build.
+% Listing 2: src/gpu_warp.cu, warp_score_int8_kernel, lines 84-100 of commit d02a081
+% (casts shortened).
 \begin{lstlisting}[float=tb,
   caption={Compressed-domain scoring of packed 8-bit codes: each 4-byte word is unpacked to four codes, which are multiplied by four prescaled query values.},
   label={lst:int8}]
@@ -179,17 +185,17 @@ scores[cand] = c0 + acc;
 \subsection{Shard Scan}
 \label{sec:shard}
 
-\code{gpu\_shard} splits the corpus into $g$ equal shards on $g \in \{1, 2, 4\}$ GPUs
-of one node. One OpenMP thread per device runs \code{gpu\_warp} on its shard with its
-own buffers and timers (Listing~\ref{lst:shard}). Wall time is taken around the
-parallel region, after every device has synchronized, in the \code{resident} scope.
-Strong scaling holds the total at $4\times10^6$ vectors; weak scaling holds $10^6$ per
-device. At these sizes shards are filled on the device by a counter-based generator,
-and that path is validated at small $N$ against the host-data path. A shard per device
-is also the unit a multi-node version hands to each MPI rank.
+\code{gpu\_shard} divides the corpus into $g$ equal shards on $g \in \{1, 2, 4\}$ GPUs
+of one node. Each device is driven by its own OpenMP thread, which runs
+\code{gpu\_warp} on that shard with separate buffers and timers
+(Listing~\ref{lst:shard}). We take wall time around the parallel region, after every
+device has synchronized, and report it in the \code{resident} scope. The strong-scaling
+runs keep the total at $4\times10^6$ vectors and the weak-scaling runs keep $10^6$ per
+device. Shards of this size are filled on the device by a counter-based generator, a
+path we validate at small $N$ against data generated on the host. One shard per device
+is also the unit that a multi-node version would assign to each MPI rank.
 
-% Listing 3: src/gpu_shard.cu, lines 255-279 of commit d02a081, trimmed. Re-check
-% against the source after the first real build.
+% Listing 3: src/gpu_shard.cu, lines 255-279 of commit d02a081.
 \begin{lstlisting}[float=tb,
   caption={One OpenMP thread per GPU for the shard scan. The clock starts when every thread is ready and stops after every device has synchronized.},
   label={lst:shard}]
@@ -211,41 +217,43 @@ is also the unit a multi-node version hands to each MPI rank.
 \subsection{Measurement Protocol}
 \label{sec:protocol}
 
-\textbf{Platform and factors.} Timed runs use one node with four H100 GPUs
-(Table~\ref{tab:platform}); Table~\ref{tab:factors} lists the factors. Timing uses
-synthetic unit-norm vectors, generated once per sweep point from one seeded generator,
-encoded once outside any timed region and handed to every arm, so all arms read
-identical bytes. Fidelity is measured separately on real embeddings
-(Section~\ref{sec:res-fidelity}).
+\textbf{Platform and factors.} The timed runs use one node with four H100 GPUs
+(Table~\ref{tab:platform}), and Table~\ref{tab:factors} lists the factors. For timing
+we use synthetic unit-norm vectors. They are generated once per sweep point from a
+single seeded generator, encoded once outside any timed region and passed to every
+implementation, so that they all read identical bytes. Fidelity is measured separately on real
+embeddings (Section~\ref{sec:res-fidelity}).
 
-\textbf{Timing.} Each phase (copy in, each kernel, copy out, and each stage of
-\code{two\_stage}) has its own pair of GPU events recorded in the stream of the work it
-times; wall time uses a monotonic host clock after a device synchronization. The three
-scopes are sums of phases computed in analysis and are never stored. At $N \le 10^4$ a
-batch of launches shares one event pair, and the batch size is recorded.
+\textbf{Timing.} Every phase has its own pair of GPU events, recorded in the same
+stream as the work being timed. This covers the copy in, each kernel, the copy out and
+each stage of \code{two\_stage}. Wall time comes from a monotonic host clock read after
+a device synchronization. The three scopes are sums of phases that we compute during
+analysis and never store. For $N \le 10^4$ a batch of launches shares one event pair,
+and the batch size is recorded with the row.
 
-\textbf{Statistics.} After untimed warm-up of the complete path, each configuration is
-repeated at least 30 times. We report the median, its 95\% interval from order
-statistics and the minimum; ratios are ratios of medians with a percentile-bootstrap
-interval. No normality is assumed and absolute times of the base case are
-given~\cite{hoefler2015scientific}. The single-GPU sweep is run twice in shuffled order,
-and a hypothesis is decided only if both runs agree.
+\textbf{Statistics.} We run the complete path untimed as a warm-up and then repeat each
+configuration at least 30 times. We report the median with a 95\% interval from order
+statistics, along with the minimum. Ratios are ratios of medians with a
+percentile-bootstrap interval. We do not assume normality, and we give absolute times
+for the base case~\cite{hoefler2015scientific}. The single-GPU sweep runs twice in
+shuffled order, and we only decide a hypothesis when both runs agree.
 
-\textbf{Calibration.} Every job measures $t_0$ with an empty kernel, the copy rates with
-pinned transfers, and $B_{\mathrm{read}}$ with a read-only kernel that has
-\code{gpu\_warp}'s access pattern over a buffer far larger than the device's cache.
+\textbf{Calibration.} Each job measures $t_0$ with an empty kernel and the copy rates
+with pinned transfers. It measures $B_{\mathrm{read}}$ with a read-only kernel that has
+the access pattern of \code{gpu\_warp}, over a buffer much larger than the device's
+cache.
 
-\textbf{Validation gates.} No timing is read until every arm validates against the
-64-bit oracle. Lossless arms must satisfy
+\textbf{Validation.} We do not read any timing until every implementation has been
+validated against the 64-bit oracle. A lossless implementation passes if
 $\lvert \mathrm{ref} - \mathrm{got}\rvert \le 10^{-6} + d\,u \sum_j \lvert q_j x_j\rvert$
-with $u = 2^{-24}$; bitwise equality is not required, because parallel reductions sum
-in a different order. The \code{int8} arm must show no violation of~\eqref{eq:bound},
-the C++ encoder must reproduce the reference encoder's codes bit for bit, and
-\code{two\_stage} must return the oracle's top $K$.
+with $u = 2^{-24}$. We do not ask for bitwise equality because parallel reductions add
+in a different order. The \code{int8} scan must show no violation
+of~\eqref{eq:bound}. The C++ encoder also has to reproduce the codes of the reference
+encoder bit for bit, and \code{two\_stage} has to return the oracle's top $K$.
 
 % Table I. The values are facts about the machine the jobs ran on. They come from the
 % job logs and the provenance columns of the results CSV, so they stay pending until a
-% job has run. Keys are proposals for analysis/make_results_tex.py (Phase 4).
+% job has run.
 \begin{table}[t]
   \caption{Platform and Software}
   \label{tab:platform}
@@ -283,7 +291,7 @@ the C++ encoder must reproduce the reference encoder's codes bit for bit, and
       & \code{cpu\_oracle} (correctness reference only), \code{cpu\_simd\_omp},
         \code{gpu\_warp}, \code{two\_stage}, \code{gpu\_shard}, \code{gpu\_tree} \\
     Candidate format
-      & \code{fp32}, 6{,}144 bytes per vector; \code{int8}, 1{,}536 bytes per vector \\
+      & \code{fp32}, 6{,}144 bytes per vector, and \code{int8}, 1{,}536 bytes per vector \\
     $N$, re-rank depth
       & $10^2$, $10^3$, $10^4$ \\
     $N$, exact search over a shard
@@ -294,11 +302,11 @@ the C++ encoder must reproduce the reference encoder's codes bit for bit, and
       & 1, 2, 4 \\
     Scope, derived in analysis
       & \code{kernel}, \code{resident}, \code{streamed} \\
-    Restricted arms
-      & \code{gpu\_tree} at $N = 10^5$ only; \code{two\_stage} at
+    Restricted implementations
+      & \code{gpu\_tree} at $N = 10^5$ only, and \code{two\_stage} at
         $N \in \{10^6, 3\times10^6\}$ \\
     Held fixed
-      & one query; 1{,}536 dimensions; $K = 10$; synthetic unit-norm vectors for timing \\
+      & one query, 1{,}536 dimensions, $K = 10$, synthetic unit-norm vectors for timing \\
     \bottomrule
   \end{tabular}
 \end{table}
