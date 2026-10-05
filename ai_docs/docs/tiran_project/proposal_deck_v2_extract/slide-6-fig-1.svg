@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch5" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah5" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="30" style="font-size:30px;">1,536 dimensions  ÷  256 threads per block  =  6 blocks</text>
+    <text x="0" y="86" style="font-size:34px;">q</text>
+    <path d="M40 58 q 600 -3 1200 0 q 3 22 0 44 q -600 3 -1200 0 q -3 -22 0 -44 z" class="ink"></path>
+    <text x="0" y="146" style="font-size:34px;">d</text>
+    <path d="M40 118 q 600 3 1200 0 q -3 22 0 44 q -600 -3 -1200 0 q 3 -22 0 -44 z" class="ink"></path>
+    <path d="M240 56 L 240 164 M440 56 L 440 164 M640 56 L 640 164 M840 56 L 840 164 M1040 56 L 1040 164" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M440 58 l 200 0 l 0 44 l -200 0 z M440 118 l 200 0 l 0 44 l -200 0 z" style="fill:url(#hatch5);stroke:none;"></path>
+    <text x="140" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 0</text>
+    <text x="340" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 1</text>
+    <text x="540" y="196" text-anchor="middle" class="redtxt" style="font-size:26px;">block 2 · dims 512–767</text>
+    <text x="740" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 3</text>
+    <text x="940" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 4</text>
+    <text x="1140" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 5</text>
+    </g><g data-build="2">
+    <path d="M450 168 Q 300 220 60 250" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M630 168 Q 700 220 780 250" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M40 252 q 370 -3 740 0 q 3 150 0 300 q -370 3 -740 0 q -3 -150 0 -300 z" class="ink"></path>
+    <text x="60" y="292" style="font-size:30px;">Inside one block · 256 threads = 8 warps × 32</text>
+    <path d="M60 318 l 34 0 l 0 34 l -34 0 z M104 318 l 34 0 l 0 34 l -34 0 z M148 318 l 34 0 l 0 34 l -34 0 z M192 318 l 34 0 l 0 34 l -34 0 z M236 318 l 34 0 l 0 34 l -34 0 z M280 318 l 34 0 l 0 34 l -34 0 z M324 318 l 34 0 l 0 34 l -34 0 z M368 318 l 34 0 l 0 34 l -34 0 z" class="ink"></path>
+    <path d="M148 318 l 34 0 l 0 34 l -34 0 z" style="fill:var(--color-accent);stroke:none;"></path>
+    <text x="418" y="346" style="font-size:30px;">…</text>
+    <path d="M460 318 l 34 0 l 0 34 l -34 0 z M504 318 l 34 0 l 0 34 l -34 0 z" class="ink"></path>
+    <text x="460" y="392" class="dim" style="font-size:26px;">one warp, one instruction</text>
+    <path d="M165 356 Q 165 380 165 400" class="red" marker-end="url(#ah5)"></path>
+    <text x="60" y="440" class="redtxt" style="font-size:30px;">thread i :</text>
+    <text x="200" y="440" style="font-size:30px;">q[i] · d[i]</text>
+    <text x="380" y="440" style="font-size:30px;">q[i]²</text>
+    <text x="480" y="440" style="font-size:30px;">d[i]²</text>
+    <text x="60" y="490" class="dim" style="font-size:26px;">the three per-dimension terms from the formula — one i per thread</text>
+    <text x="60" y="530" class="dim" style="font-size:26px;">SIMT: same instruction, different element</text>
+    </g><g data-build="3">
+    <path d="M790 400 Q 830 400 870 400" class="ink" marker-end="url(#ah5)"></path>
+    <text x="900" y="292" style="font-size:30px;">Block reduction (shared memory)</text>
+    <path d="M900 320 l 256 0 l 0 26 l -256 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 358 l 128 0 l 0 26 l -128 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 396 l 64 0 l 0 26 l -64 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 434 l 32 0 l 0 26 l -32 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 472 l 8 0 l 0 26 l -8 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <text x="1170" y="342" class="dim" style="font-size:26px;">256</text>
+    <text x="1040" y="380" class="dim" style="font-size:26px;">128</text>
+    <text x="976" y="418" class="dim" style="font-size:26px;">64</text>
+    <text x="944" y="456" class="dim" style="font-size:26px;">32 … </text>
+    <text x="920" y="494" class="dim" style="font-size:26px;">1 per block  →  P_b, Q_b, D_b</text>
+    </g><g data-build="4">
+    <path d="M1270 400 Q 1300 400 1330 400" class="ink" marker-end="url(#ah5)"></path>
+    <text x="1350" y="292" style="font-size:30px;">Combine 6 blocks</text>
+    <text x="1350" y="342" style="font-size:30px;">q · d  = Σ P_b</text>
+    <text x="1350" y="384" style="font-size:30px;">‖q‖² = Σ Q_b</text>
+    <text x="1350" y="426" style="font-size:30px;">‖d‖² = Σ D_b</text>
+    <path d="M1350 448 q 150 -3 300 0" class="ink"></path>
+    <text x="1350" y="500" class="redtxt" style="font-size:34px;">cos(q, d) → one score</text>
+    </g>
+  </svg>

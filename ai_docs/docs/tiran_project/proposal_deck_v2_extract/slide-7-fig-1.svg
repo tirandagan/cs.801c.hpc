@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 1120 560" width="1120" height="560" style="overflow:visible;">
+      <defs>
+        <pattern id="hatch6" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+        <marker id="ah6" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+        <marker id="ahr6" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+      </defs>
+      <g data-build="1">
+      <text x="0" y="238" style="font-size:30px;">Query q</text>
+      <path d="M0 262 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink" style="fill:url(#hatch6);"></path>
+      <text x="0" y="340" class="dim" style="font-size:26px;">1,536 dims · shared by every block</text>
+      </g><g data-build="2">
+            <text x="450" y="30" style="font-size:30px;">Candidates in the index</text>
+      <path d="M450 44 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="76" style="font-size:28px;">d₁</text>
+      <path d="M450 144 q 130 3 260 0 q -3 20 0 40 q -130 -3 -260 0 q 3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="176" style="font-size:28px;">d₂</text>
+      <path d="M450 244 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="red"></path>
+      <text x="720" y="276" class="redtxt" style="font-size:28px;">d₃</text>
+      <path d="M450 344 q 130 3 260 0 q -3 20 0 40 q -130 -3 -260 0 q 3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="376" style="font-size:28px;">d₄</text>
+      <text x="580" y="450" text-anchor="middle" style="font-size:34px;">⋮</text>
+      <path d="M450 480 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="512" style="font-size:28px;">d_N</text>
+      </g><g data-build="3">
+      <path d="M272 282 Q 380 282 428 64" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 164" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 264" class="red" marker-end="url(#ahr6)"></path>
+      <path d="M272 282 Q 380 282 428 364" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 500" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 64 Q 830 64 880 64" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 164 Q 830 164 880 164" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 264 Q 830 264 880 264" class="red" marker-end="url(#ahr6)"></path>
+      <path d="M780 364 Q 830 364 880 364" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 500 Q 830 500 880 500" class="ink" marker-end="url(#ah6)"></path>
+      <text x="900" y="30" style="font-size:30px;">Scores</text>
+      <text x="900" y="76" style="font-size:30px;">0.12</text>
+      <text x="900" y="176" style="font-size:30px;">0.34</text>
+      <text x="900" y="276" class="redtxt" style="font-size:34px;">0.94</text>
+      <text x="990" y="276" class="redtxt" style="font-size:26px;">best</text>
+      <text x="900" y="376" style="font-size:30px;">0.18</text>
+      <text x="900" y="512" style="font-size:30px;">0.27</text>
+      <text x="450" y="556" class="dim" style="font-size:26px;">grid of N blocks — one block per candidate, identical kernel</text>
+      </g>
+    </svg>

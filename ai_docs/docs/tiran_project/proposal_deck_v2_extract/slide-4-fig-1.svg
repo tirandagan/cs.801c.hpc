@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch4" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah4" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="120" style="font-size:30px;">Question</text>
+    <path d="M0 140 q 170 -3 340 0 q 3 45 0 90 q -170 3 -340 0 q -3 -45 0 -90 z" class="ink"></path>
+    <text x="18" y="180" style="font-size:30px;">What fruit is yellow</text>
+    <text x="18" y="216" style="font-size:30px;">and C-shaped?</text>
+    </g><g data-build="2">
+    <path d="M352 185 Q 400 185 448 185" class="ink" marker-end="url(#ah4)"></path>
+    <path d="M510 135 q 52 -3 50 50 q 2 52 -50 50 q -52 2 -50 -50 q -2 -52 50 -50 z" class="ink" style="fill:url(#hatch4);"></path>
+    <text x="510" y="110" text-anchor="middle" style="font-size:28px;">same embedding model</text>
+    <path d="M572 185 Q 610 185 648 185" class="ink" marker-end="url(#ah4)"></path>
+    <text x="660" y="120" style="font-size:30px;">Query vector</text>
+    <text x="660" y="196" style="font-size:30px;">[ 0.026, −0.129,  0.091, … ]</text>
+    </g><g data-build="3">
+    <path d="M1150 410 Q 1152 330 1150 240" class="ink" marker-end="url(#ah4)"></path>
+    <text x="1170" y="330" class="dim" style="font-size:28px;">load index</text>
+    <text x="1150" y="446" text-anchor="middle" style="font-size:28px;">[ 0.018, −0.092, … ]</text>
+    <text x="1150" y="480" text-anchor="middle" style="font-size:28px;">[ 0.021, −0.137, … ]</text>
+    <text x="1150" y="514" text-anchor="middle" style="font-size:28px;">[ −0.044, 0.106, … ]</text>
+    <text x="1150" y="548" text-anchor="middle" style="font-size:28px;">[ 0.063, −0.041, … ]  …</text>
+    </g><g data-build="4">
+    <path d="M1020 185 Q 1060 185 1100 185" class="ink" marker-end="url(#ah4)"></path>
+    <path d="M1150 148 q 40 -2 38 38 q 2 40 -38 38 q -40 2 -38 -38 q -2 -40 38 -38 z" style="fill:var(--color-text);"></path>
+    <text x="1150" y="110" text-anchor="middle" style="font-size:30px;">cosine similarity</text>
+    <text x="1150" y="76" text-anchor="middle" class="redtxt" style="font-size:28px;">query × every stored vector</text>
+    
+    </g><g data-build="5">
+    <path d="M1200 185 Q 1240 185 1280 185" class="ink" marker-end="url(#ah4)"></path>
+    <text x="1300" y="120" style="font-size:30px;">Ranked results</text>
+    <path d="M1300 140 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="red"></path>
+    <text x="1318" y="175" class="redtxt" style="font-size:30px;">1. Banana</text><text x="1318" y="207" class="dim" style="font-size:26px;">yellow curved fruit</text>
+    <text x="1600" y="192" class="redtxt" style="font-size:34px;">0.94</text>
+    <path d="M1300 250 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="red"></path>
+    <text x="1318" y="285" class="redtxt" style="font-size:30px;">2. Plantain</text><text x="1318" y="317" class="dim" style="font-size:26px;">yellow-green curved fruit</text>
+    <text x="1600" y="302" class="redtxt" style="font-size:34px;">0.91</text>
+    <path d="M1300 360 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="1318" y="395" style="font-size:30px;">3. Lemon</text><text x="1318" y="427" class="dim" style="font-size:26px;">yellow citrus fruit</text>
+    <text x="1600" y="412" style="font-size:34px;">0.71</text>
+    <text x="1300" y="490" class="dim" style="font-size:28px;">two near-parallel vectors, two near-equal scores</text>
+    </g>
+  </svg>

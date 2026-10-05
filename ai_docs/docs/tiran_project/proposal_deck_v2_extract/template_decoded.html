@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="74107895-4150-4344-979f-4f7738f162dc"></script>
+
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>/* Modernist — design-system tokens and component classes. This file is the source of truth for the system's look; retune it here and see readme.md. */
+/* vietnamese */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("f5c2b267-7e2e-4da5-91cb-fc5a86436a1d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d8e39e24-6441-4698-918b-6f6d0b2adee7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d36eb272-871a-466b-b361-2b504ab9899b") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("f5c2b267-7e2e-4da5-91cb-fc5a86436a1d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d8e39e24-6441-4698-918b-6f6d0b2adee7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d36eb272-871a-466b-b361-2b504ab9899b") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("f5c2b267-7e2e-4da5-91cb-fc5a86436a1d") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d8e39e24-6441-4698-918b-6f6d0b2adee7") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("d36eb272-871a-466b-b361-2b504ab9899b") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+
+:root {
+  --color-bg: #f3f2f2;
+  --color-surface: #eae9e9;
+  --color-text: #201e1d;
+  --color-accent: #ec3013;
+  --color-accent-2: #e15b47;
+  --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
+
+  /* Tonal ramps — generated in OKLCH on one shared lightness scale, so the
+     same step of any role matches the others in visual value. */
+  --color-neutral-100: #f8f4f4;
+  --color-neutral-200: #eae7e7;
+  --color-neutral-300: #d7d3d3;
+  --color-neutral-400: #bab6b6;
+  --color-neutral-500: #9b9797;
+  --color-neutral-600: #7d7979;
+  --color-neutral-700: #605d5d;
+  --color-neutral-800: #444141;
+  --color-neutral-900: #2d2b2b;
+
+  --color-accent-100: #fff2ef;
+  --color-accent-200: #ffe0d9;
+  --color-accent-300: #ffc4b8;
+  --color-accent-400: #ff9783;
+  --color-accent-500: #ff563c;
+  --color-accent-600: #dd2b0f;
+  --color-accent-700: #ae1800;
+  --color-accent-800: #7c1405;
+  --color-accent-900: #4d170e;
+
+  --color-accent-2-100: #fff2ef;
+  --color-accent-2-200: #ffe0da;
+  --color-accent-2-300: #ffc4b9;
+  --color-accent-2-400: #ff9784;
+  --color-accent-2-500: #ef6853;
+  --color-accent-2-600: #c94b39;
+  --color-accent-2-700: #9e3526;
+  --color-accent-2-800: #71261b;
+  --color-accent-2-900: #471d16;
+
+  --font-heading: "Archivo", system-ui, sans-serif;
+  --font-heading-weight: 800;
+  --font-body: "Archivo", system-ui, sans-serif;
+
+  --space-1: 4.0px;
+  --space-2: 8.0px;
+  --space-3: 12.0px;
+  --space-4: 16.0px;
+  --space-6: 24.0px;
+  --space-8: 32.0px;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+
+  /* Elevation — derived from the ground: soft ink-tinted shadows on a
+     light theme, a hairline edge + ambient darkness on a dark one. */
+  --shadow-sm: 0 1px 2px color-mix(in srgb, #2d2b2b 14%, transparent);
+  --shadow-md: 0 3px 10px color-mix(in srgb, #2d2b2b 16%, transparent);
+  --shadow-lg: 0 12px 32px color-mix(in srgb, #2d2b2b 22%, transparent);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: var(--font-heading-weight); }
+
+.grayscale{filter:grayscale(1) contrast(1.08)}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Components — built with the tokens above. Plain CSS
+   on plain HTML: no JavaScript, no build step. Each class is documented in
+   readme.md and demonstrated in foundations/ and components/.
+   ══════════════════════════════════════════════════════════════════════ */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-size: 15px; line-height: 1.55; font-weight: 400; }
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
+  line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 var(--space-2);
+}
+h1 { font-size: 42px; }
+h2 { font-size: 32px; }
+h3 { font-size: 25px; }
+h4 { font-size: 20px; }
+h5 { font-size: 16px; }
+h6 { font-size: 13px; }
+h6 { letter-spacing: 0.08em; text-transform: uppercase; }
+p { margin: 0 0 var(--space-3); }
+a { color: var(--color-accent); text-underline-offset: 3px; }
+img { display: block; max-width: 100%; }
+figure { margin: 0; }
+figcaption {
+  font-size: 11px; margin-top: var(--space-1);
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.text-muted { color: color-mix(in srgb, var(--color-text) 55%, transparent); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--color-accent) 30%, transparent); }
+
+/* — rules — */
+.hr {
+  height: 2px; border: 0; margin: var(--space-4) 0;
+  background: var(--color-divider);
+}
+
+/* — buttons — */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; text-decoration: none;
+  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
+  font-size: 14px; line-height: 1.2; color: var(--color-text); /* matches the .input's 14px —
+     the pair sits side by side in sign-up rows */
+  background: transparent; border: 1px solid transparent;
+  padding: var(--space-2) calc(var(--space-3) * 1.2);
+  border-radius: var(--radius-md);
+}
+.btn svg { display: block; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--color-accent); color: var(--color-bg); }
+.btn-primary:hover { background: var(--color-accent-600); }
+.btn-primary:active { background: var(--color-accent-700); }
+.btn-secondary { border-color: var(--color-divider); }
+.btn-secondary:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.btn-secondary:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
+.btn-ghost { color: var(--color-accent); padding-inline: var(--space-1); }
+.btn-ghost:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.btn-ghost:active { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+.btn-icon { width: 36px; height: 36px; padding: 0; }
+.btn-block { width: 100%; margin-top: var(--space-2); justify-content: flex-start; text-align: left; }
+
+/* — forms — */
+.field > label {
+  display: block; font-size: 12px; margin-bottom: 5px;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+.input {
+  width: 100%; min-height: 36px; padding: 6px 10px; font: inherit;
+  font-size: 14px; color: var(--color-text); caret-color: var(--color-accent);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+.input:hover { border-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
+textarea.input { min-height: 90px; resize: vertical; }
+.radio { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.radio input, .seg-opt input {
+  position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;
+}
+.radio .dot {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 1.5px solid var(--color-divider);
+}
+.radio:hover .dot { border-color: var(--color-accent); }
+.radio input:checked + .dot {
+  border-color: var(--color-accent); background: var(--color-accent);
+  box-shadow: inset 0 0 0 4px var(--color-bg);
+}
+.radio input:focus-visible + .dot { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.seg {
+  display: inline-flex; overflow: hidden;
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+.seg-opt {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; font-size: 13px; cursor: pointer;
+}
+.seg-opt + .seg-opt { border-left: 1px solid var(--color-divider); }
+.seg-opt:has(input:checked) { background: var(--color-accent); color: var(--color-bg); }
+.seg-opt:not(:has(input:checked)):hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.seg-opt:has(input:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+/* — cards — */
+.card {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-3); border-radius: var(--radius-md); background: var(--color-surface);
+}
+.card-kicker { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-accent); }
+.card-title {
+  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
+  font-size: 17px; line-height: 1.2;
+}
+.card-body { margin: 0; font-size: 13px; opacity: 0.8; flex: 1; }
+.card-meta {
+  display: flex; align-items: center; gap: 6px; font-size: 11px;
+  color: color-mix(in srgb, var(--color-text) 50%, transparent);
+}
+.elev-sm { box-shadow: var(--shadow-sm); }
+.elev-md { box-shadow: var(--shadow-md); }
+.elev-lg { box-shadow: var(--shadow-lg); }
+
+/* — tags — */
+.tag {
+  display: inline-flex; align-items: center; font-size: 11px;
+  letter-spacing: 0.02em; padding: 3px 10px;
+  border-radius: calc(var(--radius-md) * 0.75);
+}
+.tag-accent { background: var(--color-accent-100); color: var(--color-accent-800); }
+.tag-accent-2 { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.tag-neutral { background: var(--color-neutral-100); color: var(--color-neutral-800); }
+.tag-outline { border: 1px solid var(--color-accent); color: var(--color-accent); }
+
+/* — navigation — */
+.nav {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 2px solid var(--color-divider);
+}
+.nav-brand {
+  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
+  font-size: 18px; margin-right: auto;
+}
+.nav a { color: inherit; text-decoration: none; font-size: 14px; }
+.nav a:hover, .nav a[aria-current='page'] { color: var(--color-accent); }
+
+/* — tables — */
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th {
+  text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  padding: var(--space-2); border-bottom: 2px solid var(--color-divider);
+}
+.table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-divider);
+}
+.table tbody tr:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+
+/* — dialog — */
+.dialog-backdrop {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--color-neutral-900) 50%, transparent);
+}
+.dialog {
+  width: min(440px, 100%); display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4); border-radius: var(--radius-lg);
+  background: var(--color-surface); box-shadow: var(--shadow-lg);
+}
+.dialog-title {
+  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
+  font-size: 20px;
+}
+.dialog-body { font-size: 14px; opacity: 0.85; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+
+</style>
+<script src="c7b1a4d2-8cb2-4baa-9476-718aae4e5d20"></script>
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("b39a3177-a19f-456d-9505-c96794490396") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("33714c0a-526a-481e-ae9e-e4fe39f745fa") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("5b82fee7-fec5-4822-baac-2bd10d8b391a") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("8630fc05-0841-426b-8dd0-a8fc8df121a0") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("b39a3177-a19f-456d-9505-c96794490396") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("33714c0a-526a-481e-ae9e-e4fe39f745fa") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("5b82fee7-fec5-4822-baac-2bd10d8b391a") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("8630fc05-0841-426b-8dd0-a8fc8df121a0") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<title>GPU-Accelerated Vector Similarity Search — Proposal</title>
+<style>
+deck-stage { --type-display: 92px; --type-title: 64px; --type-subtitle: 36px; --type-body: 32px; --type-small: 28px; --type-kicker: 24px; --pad-x: 120px; --pad-top: 96px; --pad-bottom: 100px; --gap-title: 44px; --font-hand: "Caveat", "Segoe Print", cursive; }
+deck-stage section svg text { font-family: var(--font-hand); font-weight: 600; fill: var(--color-text); }
+deck-stage section svg .ink { stroke: var(--color-text); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+deck-stage section svg .red { stroke: var(--color-accent); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+deck-stage section svg .redtxt { fill: var(--color-accent-700); }
+deck-stage section svg .dim { fill: var(--color-neutral-600); }
+deck-stage > section [data-build] { opacity: 0; transform: translateY(14px); transition: opacity .55s ease, transform .55s ease; }
+deck-stage > section [data-build][data-on] { opacity: 1; transform: none; }
+@media print { deck-stage > section [data-build] { opacity: 1 !important; transform: none !important; } }
+body { margin: 0; }
+html[data-fullscreen] [data-fs-hide] { display: none !important; }
+a { color: var(--color-accent-700); } a:hover { color: var(--color-accent-600); }
+</style>
+</helmet>
+<x-import component-from-global-scope="deck-stage" from="2059473d-7b73-4c8d-9013-88a34fec7c90#/deck-stage.js" width="1920" height="1080" hint-size="100%,100%">
+
+<section data-label="Cover" data-speaker-notes="Project proposal for the HPC course. The project takes the cosine-similarity step of embedding-based retrieval and implements it in CUDA. Five ideas: embeddings, similarity, retrieval, the CUDA mapping, and scaling to many candidates." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;padding-bottom:22px;border-bottom:2px solid var(--color-divider);"><span style="color:var(--color-accent);">HPC Course · Project Proposal</span><span style="color:var(--color-neutral-700);">CS.810.C</span></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:120px;flex:1;align-items:center;">
+    <div style="display:flex;flex-direction:column;gap:44px;">
+      <h1 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-display);line-height:1.02;letter-spacing:-.02em;margin:0 0 0 -0.05em;text-wrap:balance;">GPU-Accelerated Vector Similarity Search</h1>
+      <div style="width:120px;height:4px;background:var(--color-accent);"></div>
+      <p style="font-size:var(--type-subtitle);line-height:1.35;margin:0;color:var(--color-neutral-700);max-width:860px;text-wrap:pretty;">The cosine-similarity step of embedding-based retrieval, implemented with CUDA threads, blocks and parallel reductions.</p>
+    </div>
+    <svg sc-camel-view-box="0 0 520 420" width="520" height="420" style="overflow:visible;">
+      <defs><marker id="ah1" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker></defs>
+      <path d="M40 300 L 440 80" class="ink" marker-end="url(#ah1)"></path>
+      <path d="M40 300 L 470 220" class="ink" marker-end="url(#ah1)"></path>
+      <path d="M181 222 A 160 160 0 0 1 198 271" class="red"></path>
+      <text x="236" y="262" class="redtxt" style="font-size:36px;">θ</text>
+      <text x="452" y="70" style="font-size:34px;">A</text>
+      <text x="486" y="230" style="font-size:34px;">B</text>
+      <text x="40" y="400" style="font-size:40px;">cos θ  =</text>
+      <text x="270" y="372" text-anchor="middle" style="font-size:40px;">A · B</text>
+      <path d="M190 388 q 80 -3 160 0" class="ink"></path>
+      <text x="270" y="424" text-anchor="middle" style="font-size:40px;">‖A‖ ‖B‖</text>
+    </svg>
+  </div>
+  <div style="display:flex;gap:40px;align-items:baseline;font-size:var(--type-kicker);color:var(--color-neutral-700);padding-top:22px;border-top:2px solid var(--color-divider);"><span style="color:var(--color-text);">Tiran Dagan</span><span>September 2026</span><button data-fs-hide="" sc-camel-on-click="{{ fullscreen }}" style="margin-left:auto;font:inherit;font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:0;border:0;background:transparent;color:var(--color-neutral-700);cursor:pointer;border-radius:0;" style-hover="color:var(--color-accent-700);">Present fullscreen · F</button><button data-fs-hide="" sc-camel-on-click="{{ notes }}" style="font:inherit;font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;text-align:left;padding:0;border:0;background:transparent;color:var(--color-neutral-700);cursor:pointer;border-radius:0;" style-hover="color:var(--color-accent-700);">Speaker notes · N</button></div>
+</section>
+
+<section data-label="Indexing" data-speaker-notes="Before any search, the knowledge base is prepared. Each stored record is passed independently through the same embedding model, OpenAI text-embedding-3-small, which turns its meaning into a 1,536-number vector. The vectors are stored in an index. Nothing here runs at query time." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">01 · Embeddings</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Indexing — Text Records Become Vectors</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">Every record goes through the same embedding model once; the numbers are stored, the text is not searched.</p>
+  <svg sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch2" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah2" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="28" style="font-size:30px;">Stored records</text>
+    <path d="M0 52 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="86" style="font-size:30px;">Apple</text><text x="120" y="86" class="dim" style="font-size:28px;">— red or green round fruit</text>
+    <path d="M0 152 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="186" style="font-size:30px;">Banana</text><text x="140" y="186" class="dim" style="font-size:28px;">— yellow curved fruit</text>
+    <path d="M0 252 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="286" style="font-size:30px;">Orange</text><text x="140" y="286" class="dim" style="font-size:28px;">— round citrus fruit</text>
+    <path d="M0 352 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="386" style="font-size:30px;">Pear</text><text x="100" y="386" class="dim" style="font-size:28px;">— green teardrop fruit</text>
+    <path d="M0 452 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="486" style="font-size:30px;">Lemon</text><text x="130" y="486" class="dim" style="font-size:28px;">— yellow citrus fruit</text>
+    </g><g data-build="2">
+    <path d="M392 92 Q 480 92 560 262" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 192 Q 480 192 556 272" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 292 Q 470 292 550 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 392 Q 480 392 556 312" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 492 Q 480 492 560 322" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M640 218 q 78 -4 76 74 q 2 78 -76 74 q -78 2 -74 -74 q -2 -78 74 -74 z" class="ink" style="fill:url(#hatch2);"></path>
+    <text x="640" y="190" text-anchor="middle" style="font-size:30px;">Embedding model</text>
+    <text x="640" y="410" text-anchor="middle" class="dim" style="font-size:28px;">text-embedding-3-small</text>
+    <text x="640" y="446" text-anchor="middle" class="dim" style="font-size:28px;">same model for every record</text>
+    </g><g data-build="3">
+    <path d="M720 262 Q 800 92 880 92" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M724 272 Q 800 192 880 192" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M730 292 Q 800 292 880 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M724 312 Q 800 392 880 392" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M720 322 Q 800 492 880 492" class="ink" marker-end="url(#ah2)"></path>
+    <text x="900" y="28" style="font-size:30px;">Vectors · 1,536 numbers each</text>
+    <text x="900" y="102" style="font-size:30px;">[ 0.018, −0.092,  0.141, …,  0.007 ]</text>
+    <text x="900" y="202" style="font-size:30px;">[ 0.021, −0.137,  0.084, …,  0.012 ]</text>
+    <text x="900" y="302" style="font-size:30px;">[ −0.044,  0.106,  0.073, …,  0.031 ]</text>
+    <text x="900" y="402" style="font-size:30px;">[ 0.063, −0.041,  0.019, …,  0.055 ]</text>
+    <text x="900" y="502" style="font-size:30px;">[ 0.029, −0.101,  0.067, …,  0.014 ]</text>
+    </g><g data-build="4">
+    <path d="M1390 92 Q 1450 92 1500 240" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 192 Q 1450 192 1496 248" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 292 Q 1440 292 1490 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 392 Q 1450 392 1496 336" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 492 Q 1450 492 1500 344" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1520 210 q 80 -30 160 0 l 2 160 q -82 30 -164 0 z" class="ink" style="fill:url(#hatch2);"></path>
+    <path d="M1520 210 q 80 30 160 0" class="ink"></path>
+    <text x="1600" y="190" text-anchor="middle" style="font-size:30px;">Index</text>
+    <text x="1600" y="428" text-anchor="middle" class="dim" style="font-size:28px;">vectors at rest</text>
+    </g>
+  </svg>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">2 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="Cosine similarity" data-speaker-notes="Similarity is the cosine of the angle between two embedding vectors, not the distance between their endpoints. Banana and plantain point almost the same way, so the cosine is near 1. Watermelon points elsewhere. Real vectors have 1,536 dimensions; this 2-D picture only illustrates the geometry. Written per dimension, the formula is a sum of A_i times B_i over a square root of the sum of A_i squared, times the same for B. Every dimension i contributes three independent products; that independence is what lets the GPU split the work across threads, which is exactly what the CUDA slide shows." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">02 · Similarity</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Cosine Similarity — The Angle Between Two Vectors</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">Direction carries meaning; a small angle means the two records say similar things.</p>
+  <div style="display:grid;grid-template-columns:900px 1fr;gap:80px;margin-top:24px;flex:1;align-items:start;">
+    <svg sc-camel-view-box="0 0 900 560" width="900" height="560" style="overflow:visible;">
+      <defs><marker id="ah3" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker><marker id="ahr3" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker></defs>
+      <g data-build="1">
+      <path d="M80 500 Q 450 502 860 500" class="ink" marker-end="url(#ah3)"></path>
+      <path d="M80 500 Q 79 280 80 40" class="ink" marker-end="url(#ah3)"></path>
+      <text x="560" y="540" class="dim" style="font-size:26px;">embedding space (2-D view)</text>
+      <path d="M80 500 L 720 110" class="ink" marker-end="url(#ah3)"></path>
+      <text x="740" y="105" style="font-size:32px;">Banana</text>
+      </g><g data-build="2">
+      <path d="M80 500 L 780 290" class="ink" marker-end="url(#ah3)"></path>
+      <text x="798" y="290" style="font-size:32px;">Plantain</text>
+      <path d="M303 366 A 260 260 0 0 1 330 428" class="red"></path>
+      <text x="392" y="384" text-anchor="middle" class="redtxt" style="font-size:34px;">θ ≈ 14°</text>
+      <text x="560" y="470" class="redtxt" style="font-size:30px;">small angle → cos θ ≈ 0.97</text>
+      </g><g data-build="3">
+      <path d="M80 500 L 200 90" class="ink" marker-end="url(#ah3)"></path>
+      <text x="218" y="80" style="font-size:32px;">Watermelon</text>
+      <text x="218" y="118" class="dim" style="font-size:26px;">large angle → low similarity</text>
+      </g>
+    </svg>
+    <div style="display:flex;flex-direction:column;gap:22px;">
+      <div data-build="4" style="display:flex;align-items:center;gap:28px;font-family:var(--font-hand);font-weight:600;font-size:50px;line-height:1;">
+        <span>cos θ  =</span>
+        <span style="display:inline-flex;flex-direction:column;align-items:center;">
+          <span style="padding:0 10px 8px;">A · B</span>
+          <span style="width:100%;height:3px;background:var(--color-text);"></span>
+          <span style="padding:8px 10px 0;">‖A‖ ‖B‖</span>
+        </span>
+      </div>
+      <div data-build="4" style="display:flex;align-items:center;gap:22px;font-family:var(--font-hand);font-weight:600;font-size:40px;line-height:1;color:var(--color-text);">
+        <span>=</span>
+        <span style="display:inline-flex;flex-direction:column;align-items:center;">
+          <span style="padding:0 10px 8px;white-space:nowrap;">Σ<sub style="font-size:.65em;">i</sub> A<sub style="font-size:.65em;">i</sub> · B<sub style="font-size:.65em;">i</sub></span>
+          <span style="width:100%;height:3px;background:var(--color-text);"></span>
+          <span style="padding:8px 10px 0;white-space:nowrap;">√Σ<sub style="font-size:.65em;">i</sub> A<sub style="font-size:.65em;">i</sub>²  ·  √Σ<sub style="font-size:.65em;">i</sub> B<sub style="font-size:.65em;">i</sub>²</span>
+        </span>
+        <span style="color:var(--color-accent-700);font-size:32px;white-space:nowrap;">i = 1 … 1,536</span>
+      </div>
+      <p data-build="4" style="font-size:var(--type-small);line-height:1.4;margin:0;color:var(--color-neutral-700);text-wrap:pretty;">Per dimension, each i contributes three independent products — A<sub style="font-size:.9em;">i</sub>B<sub style="font-size:.9em;">i</sub>, A<sub style="font-size:.9em;">i</sub>², B<sub style="font-size:.9em;">i</sub>² — that are summed; independent terms are what GPU threads split up.</p>
+      <div data-build="5" style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;border-top:2px solid var(--color-divider);padding-top:16px;">
+        <svg sc-camel-view-box="0 0 200 130" width="200" height="130"><path d="M20 90 Q 90 60 170 30" class="ink" marker-end="url(#ah3)"></path><path d="M20 100 Q 100 74 176 44" class="ink" marker-end="url(#ah3)"></path><text x="10" y="126" style="font-size:26px;">same way  cos ≈ 1</text></svg>
+        <svg sc-camel-view-box="0 0 200 130" width="200" height="130"><path d="M30 95 Q 100 96 170 95" class="ink" marker-end="url(#ah3)"></path><path d="M30 95 Q 31 60 30 15" class="ink" marker-end="url(#ah3)"></path><text x="10" y="126" style="font-size:26px;">right angle  cos ≈ 0</text></svg>
+        <svg sc-camel-view-box="0 0 200 130" width="200" height="130"><path d="M100 50 Q 140 51 180 50" class="ink" marker-end="url(#ah3)"></path><path d="M100 50 Q 60 49 20 50" class="ink" marker-end="url(#ah3)"></path><text x="10" y="126" style="font-size:26px;">opposite  cos ≈ −1</text></svg>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">3 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="Retrieval" data-speaker-notes="At query time the question is embedded with the same model, producing a new 1,536-dimension vector. That query vector is compared against every stored vector using cosine similarity and the results are ranked. Banana and plantain — the two near-parallel vectors from the previous slide — score almost the same, well above lemon. The comparison happens in vector space, not on words. The similarity step in the middle is the kernel this project accelerates." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">03 · Retrieval</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Retrieval — A Query Vector Against the Index</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">The question is embedded the same way, then scored against every stored vector.</p>
+  <svg sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch4" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah4" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="120" style="font-size:30px;">Question</text>
+    <path d="M0 140 q 170 -3 340 0 q 3 45 0 90 q -170 3 -340 0 q -3 -45 0 -90 z" class="ink"></path>
+    <text x="18" y="180" style="font-size:30px;">What fruit is yellow</text>
+    <text x="18" y="216" style="font-size:30px;">and C-shaped?</text>
+    </g><g data-build="2">
+    <path d="M352 185 Q 400 185 448 185" class="ink" marker-end="url(#ah4)"></path>
+    <path d="M510 135 q 52 -3 50 50 q 2 52 -50 50 q -52 2 -50 -50 q -2 -52 50 -50 z" class="ink" style="fill:url(#hatch4);"></path>
+    <text x="510" y="110" text-anchor="middle" style="font-size:28px;">same embedding model</text>
+    <path d="M572 185 Q 610 185 648 185" class="ink" marker-end="url(#ah4)"></path>
+    <text x="660" y="120" style="font-size:30px;">Query vector</text>
+    <text x="660" y="196" style="font-size:30px;">[ 0.026, −0.129,  0.091, … ]</text>
+    </g><g data-build="3">
+    <path d="M1150 410 Q 1152 330 1150 240" class="ink" marker-end="url(#ah4)"></path>
+    <text x="1170" y="330" class="dim" style="font-size:28px;">load index</text>
+    <text x="1150" y="446" text-anchor="middle" style="font-size:28px;">[ 0.018, −0.092, … ]</text>
+    <text x="1150" y="480" text-anchor="middle" style="font-size:28px;">[ 0.021, −0.137, … ]</text>
+    <text x="1150" y="514" text-anchor="middle" style="font-size:28px;">[ −0.044, 0.106, … ]</text>
+    <text x="1150" y="548" text-anchor="middle" style="font-size:28px;">[ 0.063, −0.041, … ]  …</text>
+    </g><g data-build="4">
+    <path d="M1020 185 Q 1060 185 1100 185" class="ink" marker-end="url(#ah4)"></path>
+    <path d="M1150 148 q 40 -2 38 38 q 2 40 -38 38 q -40 2 -38 -38 q -2 -40 38 -38 z" style="fill:var(--color-text);"></path>
+    <text x="1150" y="110" text-anchor="middle" style="font-size:30px;">cosine similarity</text>
+    <text x="1150" y="76" text-anchor="middle" class="redtxt" style="font-size:28px;">query × every stored vector</text>
+    
+    </g><g data-build="5">
+    <path d="M1200 185 Q 1240 185 1280 185" class="ink" marker-end="url(#ah4)"></path>
+    <text x="1300" y="120" style="font-size:30px;">Ranked results</text>
+    <path d="M1300 140 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="red"></path>
+    <text x="1318" y="175" class="redtxt" style="font-size:30px;">1. Banana</text><text x="1318" y="207" class="dim" style="font-size:26px;">yellow curved fruit</text>
+    <text x="1600" y="192" class="redtxt" style="font-size:34px;">0.94</text>
+    <path d="M1300 250 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="red"></path>
+    <text x="1318" y="285" class="redtxt" style="font-size:30px;">2. Plantain</text><text x="1318" y="317" class="dim" style="font-size:26px;">yellow-green curved fruit</text>
+    <text x="1600" y="302" class="redtxt" style="font-size:34px;">0.91</text>
+    <path d="M1300 360 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="1318" y="395" style="font-size:30px;">3. Lemon</text><text x="1318" y="427" class="dim" style="font-size:26px;">yellow citrus fruit</text>
+    <text x="1600" y="412" style="font-size:34px;">0.71</text>
+    <text x="1300" y="490" class="dim" style="font-size:28px;">two near-parallel vectors, two near-equal scores</text>
+    </g>
+  </svg>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">4 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="Two jobs" data-speaker-notes="Two separate jobs. The vector database's job is search: an index such as HNSW walks a graph of neighbours so it never checks every stored vector — out of millions it returns a small candidate set, say 20 or 100. Our job starts once those candidates are in GPU memory: score each one against the query with cosine similarity across all 1,536 dimensions, in parallel, and rank them. Analogy: HNSW finds the right shelf in a huge library; CUDA compares the books on that shelf to pick the best one. This project is the second job." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">04 · Where it runs</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Two Jobs — Database Search, Then GPU Scoring</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">The index narrows millions of vectors to a few candidates; our CUDA kernel scores those candidates exactly.</p>
+  <svg sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch7" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah7" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+      <marker id="ahr7" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="36" class="dim" style="font-size:30px;">Job 1 · the database searches</text>
+    <path d="M20 130 q 90 -30 180 0 l 2 200 q -92 30 -184 0 z" class="ink" style="fill:url(#hatch7);"></path>
+    <path d="M20 130 q 90 30 180 0" class="ink"></path>
+    <text x="110" y="400" text-anchor="middle" style="font-size:30px;">Vector database</text>
+    <text x="110" y="436" text-anchor="middle" class="dim" style="font-size:28px;">millions of stored vectors</text>
+    <path d="M230 230 Q 265 230 300 230" class="ink" marker-end="url(#ah7)"></path>
+    <path d="M320 96 q 200 -3 400 0 q 3 132 0 264 q -200 3 -400 0 q -3 -132 0 -264 z" class="ink"></path>
+    <path d="M360 300 L 430 200 L 520 250 L 600 150 L 680 210 M430 200 L 470 130 L 600 150 M360 300 L 470 330 L 520 250 M520 250 L 620 320 L 680 210" class="ink" style="stroke-width:2;stroke-opacity:.45;"></path>
+    <path d="M360 300 L 430 200 L 520 250 L 600 150" class="red" marker-end="url(#ahr7)"></path>
+    <circle cx="360" cy="300" r="9" style="fill:var(--color-text);"></circle><circle cx="430" cy="200" r="9" style="fill:var(--color-text);"></circle><circle cx="520" cy="250" r="9" style="fill:var(--color-text);"></circle><circle cx="470" cy="130" r="9" style="fill:var(--color-text);"></circle><circle cx="470" cy="330" r="9" style="fill:var(--color-text);"></circle><circle cx="620" cy="320" r="9" style="fill:var(--color-text);"></circle><circle cx="680" cy="210" r="9" style="fill:var(--color-text);"></circle>
+    <circle cx="600" cy="150" r="12" style="fill:var(--color-accent);"></circle>
+    <text x="520" y="400" text-anchor="middle" style="font-size:30px;">HNSW index</text>
+    <text x="520" y="436" text-anchor="middle" class="dim" style="font-size:28px;">walks neighbours, skips most vectors</text>
+    </g><g data-build="2">
+    <path d="M730 230 Q 765 230 800 230" class="ink" marker-end="url(#ah7)"></path>
+    <text x="930" y="36" text-anchor="middle" style="font-size:30px;">“these 20–100 look promising”</text>
+    <path d="M820 130 q 110 -3 220 0 q 3 18 0 36 q -110 3 -220 0 q -3 -18 0 -36 z" class="ink"></path>
+    <path d="M820 186 q 110 3 220 0 q -3 18 0 36 q -110 -3 -220 0 q 3 -18 0 -36 z" class="ink"></path>
+    <path d="M820 242 q 110 -3 220 0 q 3 18 0 36 q -110 3 -220 0 q -3 -18 0 -36 z" class="ink"></path>
+    <path d="M820 298 q 110 3 220 0 q -3 18 0 36 q -110 -3 -220 0 q 3 -18 0 -36 z" class="ink"></path>
+    <text x="930" y="400" text-anchor="middle" style="font-size:30px;">Candidate set</text>
+    <text x="930" y="436" text-anchor="middle" class="dim" style="font-size:28px;">loaded into GPU memory</text>
+    </g><g data-build="3">
+    <path d="M1075 60 Q 1077 250 1075 460" class="ink" style="stroke-dasharray:8 10;"></path>
+    <text x="1110" y="36" class="redtxt" style="font-size:30px;">Job 2 · our CUDA kernel scores</text>
+    <path d="M1050 230 Q 1085 230 1120 230" class="ink" marker-end="url(#ah7)"></path>
+    <path d="M1140 130 q 140 -3 280 0 q 3 100 0 200 q -140 3 -280 0 q -3 -100 0 -200 z" class="ink" style="fill:url(#hatch7);"></path>
+    <text x="1280" y="220" text-anchor="middle" style="font-size:32px;">cosine similarity</text>
+    <text x="1280" y="258" text-anchor="middle" style="font-size:32px;">query ↔ each candidate</text>
+    <text x="1280" y="400" text-anchor="middle" style="font-size:30px;">CUDA</text>
+    <text x="1280" y="436" text-anchor="middle" class="dim" style="font-size:28px;">1,536 dims in parallel, exact scores</text>
+    <path d="M1435 230 Q 1470 230 1505 230" class="ink" marker-end="url(#ah7)"></path>
+    <text x="1530" y="158" class="redtxt" style="font-size:34px;">0.94  Banana</text>
+    <text x="1530" y="214" class="redtxt" style="font-size:34px;">0.91  Plantain</text>
+    <text x="1530" y="270" style="font-size:30px;">0.71</text>
+    <text x="1530" y="326" style="font-size:30px;">0.12</text>
+    <text x="1530" y="400" style="font-size:30px;">Ranked</text>
+    </g><g data-build="4">
+    <path d="M0 476 q 840 -3 1680 0" class="ink" style="stroke-width:2;"></path>
+    <text x="0" y="516" style="font-size:30px;">HNSW finds the right shelf in a huge library;</text>
+    <text x="0" y="552" class="redtxt" style="font-size:30px;">CUDA compares the books on that shelf to pick the best one.</text>
+    </g>
+  </svg>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">5 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="CUDA mapping" data-speaker-notes="Two 1,536-dimensional vectors. Instead of one dimension at a time, the work is spread across CUDA threads: 256 threads per block, so 1,536 dimensions split across six blocks. Each thread handles one dimension and does the same three operations: multiply q_i by d_i for the dot product, square q_i and square d_i for the norms. That is SIMT — threads in a warp run the same instruction on different elements. Then a reduction: each block reduces its 256 thread results to partial sums in shared memory, then the six partials combine into the dot product and the two magnitudes, and the cosine formula gives one score." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">05 · CUDA</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Cosine Similarity on CUDA</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">Threads compute the pieces in parallel, blocks reduce them, the formula gives one score.</p>
+  <svg sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch5" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah5" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="30" style="font-size:30px;">1,536 dimensions  ÷  256 threads per block  =  6 blocks</text>
+    <text x="0" y="86" style="font-size:34px;">q</text>
+    <path d="M40 58 q 600 -3 1200 0 q 3 22 0 44 q -600 3 -1200 0 q -3 -22 0 -44 z" class="ink"></path>
+    <text x="0" y="146" style="font-size:34px;">d</text>
+    <path d="M40 118 q 600 3 1200 0 q -3 22 0 44 q -600 -3 -1200 0 q 3 -22 0 -44 z" class="ink"></path>
+    <path d="M240 56 L 240 164 M440 56 L 440 164 M640 56 L 640 164 M840 56 L 840 164 M1040 56 L 1040 164" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M440 58 l 200 0 l 0 44 l -200 0 z M440 118 l 200 0 l 0 44 l -200 0 z" style="fill:url(#hatch5);stroke:none;"></path>
+    <text x="140" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 0</text>
+    <text x="340" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 1</text>
+    <text x="540" y="196" text-anchor="middle" class="redtxt" style="font-size:26px;">block 2 · dims 512–767</text>
+    <text x="740" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 3</text>
+    <text x="940" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 4</text>
+    <text x="1140" y="196" text-anchor="middle" class="dim" style="font-size:26px;">block 5</text>
+    </g><g data-build="2">
+    <path d="M450 168 Q 300 220 60 250" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M630 168 Q 700 220 780 250" class="ink" style="stroke-dasharray:6 8;"></path>
+    <path d="M40 252 q 370 -3 740 0 q 3 150 0 300 q -370 3 -740 0 q -3 -150 0 -300 z" class="ink"></path>
+    <text x="60" y="292" style="font-size:30px;">Inside one block · 256 threads = 8 warps × 32</text>
+    <path d="M60 318 l 34 0 l 0 34 l -34 0 z M104 318 l 34 0 l 0 34 l -34 0 z M148 318 l 34 0 l 0 34 l -34 0 z M192 318 l 34 0 l 0 34 l -34 0 z M236 318 l 34 0 l 0 34 l -34 0 z M280 318 l 34 0 l 0 34 l -34 0 z M324 318 l 34 0 l 0 34 l -34 0 z M368 318 l 34 0 l 0 34 l -34 0 z" class="ink"></path>
+    <path d="M148 318 l 34 0 l 0 34 l -34 0 z" style="fill:var(--color-accent);stroke:none;"></path>
+    <text x="418" y="346" style="font-size:30px;">…</text>
+    <path d="M460 318 l 34 0 l 0 34 l -34 0 z M504 318 l 34 0 l 0 34 l -34 0 z" class="ink"></path>
+    <text x="460" y="392" class="dim" style="font-size:26px;">one warp, one instruction</text>
+    <path d="M165 356 Q 165 380 165 400" class="red" marker-end="url(#ah5)"></path>
+    <text x="60" y="440" class="redtxt" style="font-size:30px;">thread i :</text>
+    <text x="200" y="440" style="font-size:30px;">q[i] · d[i]</text>
+    <text x="380" y="440" style="font-size:30px;">q[i]²</text>
+    <text x="480" y="440" style="font-size:30px;">d[i]²</text>
+    <text x="60" y="490" class="dim" style="font-size:26px;">the three per-dimension terms from the formula — one i per thread</text>
+    <text x="60" y="530" class="dim" style="font-size:26px;">SIMT: same instruction, different element</text>
+    </g><g data-build="3">
+    <path d="M790 400 Q 830 400 870 400" class="ink" marker-end="url(#ah5)"></path>
+    <text x="900" y="292" style="font-size:30px;">Block reduction (shared memory)</text>
+    <path d="M900 320 l 256 0 l 0 26 l -256 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 358 l 128 0 l 0 26 l -128 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 396 l 64 0 l 0 26 l -64 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 434 l 32 0 l 0 26 l -32 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <path d="M900 472 l 8 0 l 0 26 l -8 0 z" class="ink" style="fill:url(#hatch5);"></path>
+    <text x="1170" y="342" class="dim" style="font-size:26px;">256</text>
+    <text x="1040" y="380" class="dim" style="font-size:26px;">128</text>
+    <text x="976" y="418" class="dim" style="font-size:26px;">64</text>
+    <text x="944" y="456" class="dim" style="font-size:26px;">32 … </text>
+    <text x="920" y="494" class="dim" style="font-size:26px;">1 per block  →  P_b, Q_b, D_b</text>
+    </g><g data-build="4">
+    <path d="M1270 400 Q 1300 400 1330 400" class="ink" marker-end="url(#ah5)"></path>
+    <text x="1350" y="292" style="font-size:30px;">Combine 6 blocks</text>
+    <text x="1350" y="342" style="font-size:30px;">q · d  = Σ P_b</text>
+    <text x="1350" y="384" style="font-size:30px;">‖q‖² = Σ Q_b</text>
+    <text x="1350" y="426" style="font-size:30px;">‖d‖² = Σ D_b</text>
+    <path d="M1350 448 q 150 -3 300 0" class="ink"></path>
+    <text x="1350" y="500" class="redtxt" style="font-size:34px;">cos(q, d) → one score</text>
+    </g>
+  </svg>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">6 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="Scaling out" data-speaker-notes="Retrieval never compares one pair — it compares the query against every candidate. The same kernel applies: launch a grid with one block, or set of blocks, per candidate vector; every block runs the identical thread work and reduction against the shared query. The output is one score per candidate, ranked. The plan is to build this kernel, compare it against a CPU baseline, and measure how the speedup changes as the number of candidates grows." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">06 · Scale</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Scaling Out — One Query, Many Candidates</h2>
+  <p style="font-size:var(--type-body);line-height:1.4;margin:20px 0 0;color:var(--color-neutral-700);">The same kernel runs for every stored vector at once; the grid grows with the index, the code does not.</p>
+  <div style="display:grid;grid-template-columns:1fr 480px;gap:80px;margin-top:36px;flex:1;align-items:start;">
+    <svg sc-camel-view-box="0 0 1120 560" width="1120" height="560" style="overflow:visible;">
+      <defs>
+        <pattern id="hatch6" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+        <marker id="ah6" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+        <marker id="ahr6" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+      </defs>
+      <g data-build="1">
+      <text x="0" y="238" style="font-size:30px;">Query q</text>
+      <path d="M0 262 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink" style="fill:url(#hatch6);"></path>
+      <text x="0" y="340" class="dim" style="font-size:26px;">1,536 dims · shared by every block</text>
+      </g><g data-build="2">
+            <text x="450" y="30" style="font-size:30px;">Candidates in the index</text>
+      <path d="M450 44 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="76" style="font-size:28px;">d₁</text>
+      <path d="M450 144 q 130 3 260 0 q -3 20 0 40 q -130 -3 -260 0 q 3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="176" style="font-size:28px;">d₂</text>
+      <path d="M450 244 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="red"></path>
+      <text x="720" y="276" class="redtxt" style="font-size:28px;">d₃</text>
+      <path d="M450 344 q 130 3 260 0 q -3 20 0 40 q -130 -3 -260 0 q 3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="376" style="font-size:28px;">d₄</text>
+      <text x="580" y="450" text-anchor="middle" style="font-size:34px;">⋮</text>
+      <path d="M450 480 q 130 -3 260 0 q 3 20 0 40 q -130 3 -260 0 q -3 -20 0 -40 z" class="ink"></path>
+      <text x="720" y="512" style="font-size:28px;">d_N</text>
+      </g><g data-build="3">
+      <path d="M272 282 Q 380 282 428 64" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 164" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 264" class="red" marker-end="url(#ahr6)"></path>
+      <path d="M272 282 Q 380 282 428 364" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M272 282 Q 380 282 428 500" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 64 Q 830 64 880 64" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 164 Q 830 164 880 164" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 264 Q 830 264 880 264" class="red" marker-end="url(#ahr6)"></path>
+      <path d="M780 364 Q 830 364 880 364" class="ink" marker-end="url(#ah6)"></path>
+      <path d="M780 500 Q 830 500 880 500" class="ink" marker-end="url(#ah6)"></path>
+      <text x="900" y="30" style="font-size:30px;">Scores</text>
+      <text x="900" y="76" style="font-size:30px;">0.12</text>
+      <text x="900" y="176" style="font-size:30px;">0.34</text>
+      <text x="900" y="276" class="redtxt" style="font-size:34px;">0.94</text>
+      <text x="990" y="276" class="redtxt" style="font-size:26px;">best</text>
+      <text x="900" y="376" style="font-size:30px;">0.18</text>
+      <text x="900" y="512" style="font-size:30px;">0.27</text>
+      <text x="450" y="556" class="dim" style="font-size:26px;">grid of N blocks — one block per candidate, identical kernel</text>
+      </g>
+    </svg>
+    <div data-build="4" style="display:flex;flex-direction:column;gap:0;">
+      <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:16px;border-bottom:2px solid var(--color-divider);">What I will build</div>
+      <div style="display:flex;flex-direction:column;">
+        <p style="font-size:var(--type-small);line-height:1.4;margin:0;padding:16px 0;border-bottom:1px solid var(--color-divider);">CUDA cosine-similarity kernel: per-thread products, shared-memory reduction, one score per candidate.</p>
+        <p style="font-size:var(--type-small);line-height:1.4;margin:0;padding:16px 0;border-bottom:1px solid var(--color-divider);">CPU baseline for the same query and index, checked for identical scores.</p>
+        <p style="font-size:var(--type-small);line-height:1.4;margin:0;padding:16px 0;">Speedup measured as the number of candidates N grows.</p>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">7 · Tiran Dagan · CS.810.C</div>
+</section>
+
+<section data-label="Experiments" data-speaker-notes="Same input for every run: one 1,536-dimension query plus N candidate vectors returned by HNSW. Three benchmark paths. CPU serial is the baseline — one core, one candidate after another. GPU serial moves the identical algorithm to the GPU with one block and one thread; it isolates the hardware from the algorithm, and I expect it to be no faster and possibly slower because of launch and transfer overhead. GPU parallel restructures the work: one block per candidate, 256 threads per block, so each thread covers about six dimensions, then a parallel reduction gives one score per block. Hypothesis: the hardware alone won't buy the speedup; the restructuring will. The benchmark question is how much of the gain is the GPU and how much is the parallelization, measured as N grows." style="background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);padding:var(--pad-top) var(--pad-x) var(--pad-bottom);display:flex;flex-direction:column;">
+  <div style="font-size:var(--type-kicker);letter-spacing:.08em;text-transform:uppercase;color:var(--color-accent);padding-bottom:22px;border-bottom:2px solid var(--color-divider);">07 · Experiments</div>
+  <h2 style="font-family:var(--font-heading);font-weight:800;font-size:var(--type-title);line-height:1.1;letter-spacing:-.015em;margin:var(--gap-title) 0 0;">Experimental Setup &amp; Hypothesis</h2>
+  <svg sc-camel-view-box="0 0 1680 640" width="1680" height="640" style="margin-top:24px;overflow:visible;">
+    <defs>
+      <pattern id="hatch8" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah8" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+      <marker id="ahr8" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <path d="M440 4 q 400 -3 800 0 q 3 30 0 60 q -400 3 -800 0 q -3 -30 0 -60 z" class="ink" style="fill:url(#hatch8);"></path>
+    <text x="840" y="44" text-anchor="middle" style="font-size:32px;">1 query vector (1,536 dims)  +  N candidate vectors from HNSW</text>
+    <path d="M700 68 Q 500 90 280 120" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M840 68 Q 841 95 840 120" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M980 68 Q 1180 90 1400 120" class="ink" marker-end="url(#ah8)"></path>
+    </g>
+    <g data-build="2">
+    <text x="0" y="160" style="font-size:30px;">1 · CPU serial</text>
+    <path d="M0 176 q 270 -3 540 0" class="ink" style="stroke-width:2;"></path>
+    <path d="M60 200 l 90 0 l 0 90 l -90 0 z" class="ink"></path>
+    <path d="M78 218 l 54 0 l 0 54 l -54 0 z" class="ink" style="stroke-width:2;"></path>
+    <text x="105" y="254" text-anchor="middle" style="font-size:26px;">CPU</text>
+    <text x="105" y="318" text-anchor="middle" class="dim" style="font-size:24px;">one core</text>
+    <path d="M160 245 Q 195 245 230 245" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 200 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="223" text-anchor="middle" style="font-size:22px;">candidate 1</text>
+    <path d="M380 215 Q 405 215 405 236 Q 405 254 385 254" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 239 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="262" text-anchor="middle" style="font-size:22px;">candidate 2</text>
+    <path d="M380 254 Q 405 254 405 275 Q 405 293 385 293" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 278 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="301" text-anchor="middle" style="font-size:22px;">candidate 3</text>
+    <text x="315" y="336" text-anchor="middle" style="font-size:26px;">⋮</text>
+    <path d="M315 342 Q 315 360 315 378" class="ink" marker-end="url(#ah8)"></path>
+    <text x="315" y="410" text-anchor="middle" style="font-size:26px;">similarity scores</text>
+    <text x="0" y="470" style="font-size:26px;">Sequential baseline</text>
+    <text x="0" y="504" class="dim" style="font-size:24px;">one execution path · no parallelism</text>
+    <text x="0" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="130" y="560" style="font-size:26px;">baseline</text>
+    </g>
+    <g data-build="3">
+    <text x="570" y="160" style="font-size:30px;">2 · GPU serial</text>
+    <path d="M570 176 q 270 -3 540 0" class="ink" style="stroke-width:2;"></path>
+    <path d="M620 200 l 100 0 l 0 90 l -100 0 z" class="ink" style="fill:url(#hatch8);"></path>
+    <path d="M630 200 l 0 90 M640 200 l 0 90 M650 200 l 0 90 M660 200 l 0 90 M670 200 l 0 90 M680 200 l 0 90 M690 200 l 0 90 M700 200 l 0 90 M710 200 l 0 90" class="ink" style="stroke-width:1;stroke-opacity:.35;"></path>
+    <path d="M660 236 l 20 0 l 0 20 l -20 0 z" style="fill:var(--color-accent);"></path>
+    <text x="670" y="318" text-anchor="middle" class="dim" style="font-size:24px;">1 block · 1 thread</text>
+    <path d="M730 245 Q 765 245 800 245" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 200 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="223" text-anchor="middle" style="font-size:22px;">candidate 1</text>
+    <path d="M950 215 Q 975 215 975 236 Q 975 254 955 254" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 239 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="262" text-anchor="middle" style="font-size:22px;">candidate 2</text>
+    <path d="M950 254 Q 975 254 975 275 Q 975 293 955 293" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 278 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="301" text-anchor="middle" style="font-size:22px;">candidate 3</text>
+    <text x="885" y="336" text-anchor="middle" style="font-size:26px;">⋮</text>
+    <path d="M885 342 Q 885 360 885 378" class="ink" marker-end="url(#ah8)"></path>
+    <text x="885" y="410" text-anchor="middle" style="font-size:26px;">similarity scores</text>
+    <text x="570" y="470" style="font-size:26px;">Same serial algorithm, moved to the GPU</text>
+    <text x="570" y="504" class="dim" style="font-size:24px;">no meaningful parallelism</text>
+    <text x="570" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="700" y="560" style="font-size:26px;">little or no gain, possibly slower</text>
+    </g>
+    <g data-build="4">
+    <text x="1140" y="160" class="redtxt" style="font-size:30px;">3 · GPU parallel</text>
+    <path d="M1140 176 q 270 -3 540 0" class="red" style="stroke-width:2;"></path>
+    <path d="M1140 200 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="223" text-anchor="middle" style="font-size:22px;">block 0</text>
+    <path d="M1140 246 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="269" text-anchor="middle" style="font-size:22px;">block 1</text>
+    <path d="M1140 292 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="315" text-anchor="middle" style="font-size:22px;">block 2</text>
+    <path d="M1140 338 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="361" text-anchor="middle" style="font-size:22px;">block N</text>
+    <text x="1185" y="336" text-anchor="middle" style="font-size:22px;">⋮</text>
+    <path d="M1240 215 L 1280 215 M1240 261 L 1280 261 M1240 307 L 1280 307 M1240 353 L 1280 353" class="red" marker-end="url(#ahr8)"></path>
+    <path d="M1300 200 l 8 0 l 0 30 l -8 0 z M1312 200 l 8 0 l 0 30 l -8 0 z M1324 200 l 8 0 l 0 30 l -8 0 z M1336 200 l 8 0 l 0 30 l -8 0 z M1348 200 l 8 0 l 0 30 l -8 0 z M1360 200 l 8 0 l 0 30 l -8 0 z M1372 200 l 8 0 l 0 30 l -8 0 z M1384 200 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 246 l 8 0 l 0 30 l -8 0 z M1312 246 l 8 0 l 0 30 l -8 0 z M1324 246 l 8 0 l 0 30 l -8 0 z M1336 246 l 8 0 l 0 30 l -8 0 z M1348 246 l 8 0 l 0 30 l -8 0 z M1360 246 l 8 0 l 0 30 l -8 0 z M1372 246 l 8 0 l 0 30 l -8 0 z M1384 246 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 292 l 8 0 l 0 30 l -8 0 z M1312 292 l 8 0 l 0 30 l -8 0 z M1324 292 l 8 0 l 0 30 l -8 0 z M1336 292 l 8 0 l 0 30 l -8 0 z M1348 292 l 8 0 l 0 30 l -8 0 z M1360 292 l 8 0 l 0 30 l -8 0 z M1372 292 l 8 0 l 0 30 l -8 0 z M1384 292 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 338 l 8 0 l 0 30 l -8 0 z M1312 338 l 8 0 l 0 30 l -8 0 z M1324 338 l 8 0 l 0 30 l -8 0 z M1336 338 l 8 0 l 0 30 l -8 0 z M1348 338 l 8 0 l 0 30 l -8 0 z M1360 338 l 8 0 l 0 30 l -8 0 z M1372 338 l 8 0 l 0 30 l -8 0 z M1384 338 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <text x="1346" y="392" text-anchor="middle" class="dim" style="font-size:22px;">256 threads · all dims at once</text>
+    <path d="M1400 215 Q 1440 215 1470 215 M1400 261 Q 1440 261 1470 261 M1400 307 Q 1440 307 1470 307 M1400 353 Q 1440 353 1470 353" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M1490 200 L 1530 200 L 1510 215 L 1530 230 L 1490 230 M1490 246 L 1530 246 L 1510 261 L 1530 276 L 1490 276 M1490 292 L 1530 292 L 1510 307 L 1530 322 L 1490 322 M1490 338 L 1530 338 L 1510 353 L 1530 368 L 1490 368" class="ink" style="stroke-width:2;"></path>
+    <text x="1510" y="392" text-anchor="middle" class="dim" style="font-size:22px;">reduce</text>
+    <text x="1550" y="223" style="font-size:26px;">s₀</text><text x="1550" y="269" style="font-size:26px;">s₁</text><text x="1550" y="315" style="font-size:26px;">s₂</text><text x="1550" y="361" style="font-size:26px;">s_N</text>
+    <text x="1620" y="290" class="dim" style="font-size:22px;">all at</text><text x="1620" y="316" class="dim" style="font-size:22px;">once</text>
+    <text x="1140" y="440" style="font-size:24px;">1 candidate ≈ 1 CUDA block  ·  256 threads per block  ·  1,536 dims → ~6 values per thread</text>
+    <text x="1140" y="470" style="font-size:26px;">Restructured for CUDA — parallel across candidates and dimensions</text>
+    <text x="1140" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="1270" y="560" class="redtxt" style="font-size:26px;">significant speedup, growing with N</text>
+    </g>
+    <g data-build="5">
+    <path d="M0 592 q 840 -3 1680 0" class="ink" style="stroke-width:2;"></path>
+    </g>
+  </svg>
+  <div data-build="5" style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:60px;margin-top:20px;">
+    <p style="font-size:var(--type-small);line-height:1.4;margin:0;text-wrap:pretty;"><span style="color:var(--color-accent-700);font-weight:600;">Hypothesis.</span> Moving the computation to a GPU will not by itself make it faster. The gain should come from restructuring the workload to exploit CUDA parallelism across both candidate vectors and vector dimensions.</p>
+    <p style="font-size:var(--type-small);line-height:1.4;margin:0;color:var(--color-neutral-700);text-wrap:pretty;"><span style="color:var(--color-text);font-weight:600;">Benchmark question.</span> How much of the gain comes from the GPU itself, and how much from parallelizing the algorithm?</p>
+  </div>
+  <div style="margin-top:auto;font-size:var(--type-kicker);color:var(--color-neutral-700);">8 · Tiran Dagan · CS.810.C</div>
+</section>
+
+</x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;builds&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Presentation&quot;}}">
+class Component extends DCLogic {
+  componentDidMount() {
+    this._key = (e) => this._onKey(e);
+    window.addEventListener('keydown', this._key, true);
+    const wait = () => {
+      const st = document.querySelector('deck-stage');
+      if (!st || !st.querySelector('section')) { this._t = setTimeout(wait, 120); return; }
+      this._stage = st;
+      st.addEventListener('slidechange', (e) => { this._onSlide(e.detail); this._syncNotes(); });
+      window.addEventListener('beforeunload', () => { if (this._notesWin && !this._notesWin.closed) this._notesWin.close(); });
+      this._fs = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); st.toggleAttribute('no-rail', on); document.documentElement.toggleAttribute('data-fullscreen', on); requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); };
+      document.addEventListener('fullscreenchange', this._fs); document.addEventListener('webkitfullscreenchange', this._fs);
+      this._onSlide({ index: st.index || 0, previousIndex: -1, slide: st.querySelectorAll('section')[st.index || 0] });
+    };
+    wait();
+  }
+  componentWillUnmount() { window.removeEventListener('keydown', this._key, true); clearTimeout(this._t); if (this._fs) { document.removeEventListener('fullscreenchange', this._fs); document.removeEventListener('webkitfullscreenchange', this._fs); } }
+  componentDidUpdate() { if (this._stage && !this._enabled()) this._stage.querySelectorAll('[data-build]').forEach((el) => this._show(el, false)); }
+  _enabled() { return this.props.builds ?? true; }
+  _steps(s) { return [...s.querySelectorAll('[data-build]')].sort((a, b) => +a.dataset.build - +b.dataset.build); }
+  _onSlide(d) {
+    const s = d.slide; if (!s) return;
+    const back = d.previousIndex > d.index;
+    this._steps(s).forEach((el) => (back || !this._enabled()) ? this._show(el, false) : this._hide(el));
+  }
+  _show(el, anim) {
+    el.setAttribute('data-on', '');
+    if (!anim) return;
+    let i = 0;
+    el.querySelectorAll('path.ink, path.red').forEach((p) => {
+      if (p.style.strokeDasharray) return;
+      const L = p.getTotalLength(); if (!L) return;
+      p.dataset.drawn = '1';
+      p.style.transition = 'none';
+      p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+      const delay = 120 + (i++) * 70;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        p.style.transition = 'stroke-dashoffset .7s ease ' + delay + 'ms';
+        p.style.strokeDashoffset = 0;
+      }));
+    });
+  }
+  _hide(el) {
+    el.removeAttribute('data-on');
+    el.querySelectorAll('path[data-drawn]').forEach((p) => { p.style.transition = ''; p.style.strokeDasharray = ''; p.style.strokeDashoffset = ''; delete p.dataset.drawn; });
+  }
+  toggleFullscreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+    else { (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+  }
+  _onKey(e) {
+    if (!this._stage) return;
+    const t = e.composedPath ? e.composedPath()[0] : e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === 'f' || e.key === 'F') { this.toggleFullscreen(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.key === 'n' || e.key === 'N' || e.key === 's' || e.key === 'S') { this.toggleNotes(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (!this._enabled()) return;
+    const fwd = e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ' || e.key === 'Spacebar';
+    const bwd = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp';
+    if (!fwd && !bwd) return;
+    const cur = this._stage.querySelectorAll('section')[this._stage.index]; if (!cur) return;
+    const steps = this._steps(cur);
+    if (fwd) {
+      const next = steps.find((el) => !el.hasAttribute('data-on'));
+      if (!next) return;
+      steps.filter((el) => el.dataset.build === next.dataset.build).forEach((el) => this._show(el, true));
+    } else {
+      const shown = steps.filter((el) => el.hasAttribute('data-on'));
+      if (!shown.length) return;
+      const n = shown[shown.length - 1].dataset.build;
+      shown.filter((el) => el.dataset.build === n).forEach((el) => this._hide(el));
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    this._syncNotes();
+  }
+  toggleNotes() {
+    if (this._notesWin && !this._notesWin.closed) { this._notesWin.close(); this._notesWin = null; return; }
+    const w = window.open('', 'hpc-speaker-notes', 'width=900,height=640,menubar=no,toolbar=no,location=no,status=no');
+    if (!w) return;
+    this._notesWin = w; this._t0 = this._t0 || Date.now();
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Speaker notes</title><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet"><style>html,body{margin:0;height:100%;background:#201e1d;color:#f3f2f2;font-family:system-ui,-apple-system,Helvetica,Arial,sans-serif;}body{display:grid;grid-template-rows:auto 1fr auto;padding:32px 40px;box-sizing:border-box;gap:24px;}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid rgba(243,242,242,.4);padding-bottom:16px;}#title{font-weight:800;font-size:28px;letter-spacing:-.01em;}#pos{font-size:18px;color:#bab6b6;font-variant-numeric:tabular-nums;}#notes{font-size:26px;line-height:1.45;overflow:auto;text-wrap:pretty;}footer{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid rgba(243,242,242,.4);padding-top:16px;font-size:18px;color:#bab6b6;}#next b{color:#f3f2f2;font-weight:600;}#clock{font-size:28px;color:#f3f2f2;font-variant-numeric:tabular-nums;}#step{color:#ff9783;}kbd{color:#bab6b6;}</style></head><body><header><div id="title"></div><div id="pos"></div></header><div id="notes"></div><footer><div id="next"></div><div id="clock">00:00</div></footer></body></html>');
+    w.document.close();
+    w.document.addEventListener('keydown', (e) => { if (e.key === 'n' || e.key === 'N') { w.close(); return; } window.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true })); e.preventDefault(); });
+    clearInterval(this._clock);
+    this._clock = setInterval(() => { if (w.closed) { clearInterval(this._clock); return; } const s = Math.floor((Date.now() - this._t0) / 1000); const el = w.document.getElementById('clock'); if (el) el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+    this._syncNotes();
+  }
+  _syncNotes() {
+    const w = this._notesWin; if (!w || w.closed || !this._stage) return;
+    const secs = [...this._stage.querySelectorAll('section')]; const i = this._stage.index || 0; const cur = secs[i]; if (!cur) return;
+    const steps = this._steps(cur); const shown = steps.filter((el) => el.hasAttribute('data-on')).length; const total = new Set(steps.map((el) => el.dataset.build)).size; const done = new Set(steps.filter((el) => el.hasAttribute('data-on')).map((el) => el.dataset.build)).size;
+    const d = w.document; const set = (id, html) => { const el = d.getElementById(id); if (el) el.innerHTML = html; };
+    const h2 = cur.querySelector('h1, h2'); set('title', h2 ? h2.textContent : cur.dataset.label || '');
+    set('pos', 'Slide ' + (i + 1) + ' / ' + secs.length + (total ? ' &nbsp;·&nbsp; <span id="step">build ' + done + ' / ' + total + '</span>' : ''));
+    set('notes', (cur.dataset.speakerNotes || '—').replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+    const nx = secs[i + 1]; const nh = nx && nx.querySelector('h1, h2'); set('next', nx ? 'Next: <b>' + (nh ? nh.textContent : nx.dataset.label) + '</b> &nbsp;·&nbsp; <kbd>→</kbd> advance &nbsp;<kbd>←</kbd> back &nbsp;<kbd>N</kbd> close' : 'Last slide');
+  }
+  renderVals() { return { fullscreen: () => this.toggleFullscreen(), notes: () => this.toggleNotes() }; }
+}
+</script>
+
+
+</body></html>

@@ -14,9 +14,28 @@ toolchain (`.claude/commands/`, `.claude/agents/`, `.claude/skills/`). An unscaf
 expected state, not an error. Scaffolding is Phase 0 of the roadmap that
 `.claude/commands/09_generate_build_order.md` produces at `ai_docs/prep/roadmap.md`.
 
-`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` is the single source of truth. Every
-command and agent file cites it by section number. When a `.claude/` document disagrees with the
-spec, the spec wins — and several of them do disagree (see "Known stale content" at the bottom).
+`ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` is the single source of
+truth. Every command and agent file cites it by section number. When a `.claude/` document disagrees
+with the spec, the spec wins — and several of them do disagree (see "Known stale content" at the
+bottom). Some `.claude/` files still cite the old path `ai_docs/docs/cuda_vector_similarity_…`.
+
+## Course requirements and taught principles
+
+**Read `ai_docs/docs/course_slides/course_knowledge_base.md` before implementing any arm, designing
+an experiment, or writing the report.** It condenses every CS 801C lecture (HPC intro, GPU
+architecture + CUDA, GPU performance, OpenMP, compression) plus the course's grading requirements,
+and maps each taught principle onto this benchmark. Never open the `.pptx`/`.pdf` files in that
+folder; the Markdown replaces them. When a new deck is added, fold it into that file.
+
+The course's deliverables go beyond the current spec, and the gap is **unresolved**:
+
+- **Midterm**: CUDA on JARVIS **plus an applied data-reduction (compression) technique**. IEEE paper
+  of 5 or more double-column pages; 15 + 5 min code-and-results talk.
+- **Final**: extend to **multi-node GPU-aware MPI** and add a **multi-core OpenMP CPU arm**. Paper of
+  8 or more pages; 30 + 5 min talk.
+- Spec §20 lists multi-GPU as out of scope, and the spec has no OpenMP or compression arm. Close the
+  gap via `update_spec_workflow.md`, never by ad-hoc code. Any new arm is *added*; CPU serial stays
+  the trust anchor.
 
 ## The benchmark design (fixed by spec, not open for redesign)
 
@@ -64,8 +83,11 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
 `ai_docs/` (the only part that exists today):
 
-- `docs/` — the spec. Revisions are stored **side by side, never overwritten** (`..._spec_v2.md`),
-  with an applied-change log in `docs/spec_changelog.md`.
+- `docs/tiran_project/` — the spec (plus the proposal deck). Revisions are stored **side by side,
+  never overwritten** (`..._spec_v2.md`), with an applied-change log in `docs/spec_changelog.md`.
+- `docs/course_slides/` — lecture decks (binary, don't read) and `course_knowledge_base.md`, the
+  token-cheap summary of course principles and deliverables to read instead.
+- `docs/jarvis/` — the JARVIS cluster knowledge base.
 - `prep/` — output of the 01–08 pipeline: `project_charter.md`, `project_name.md`,
   `visualization_theme.md`, `presentation_visuals.md`, `cli_and_functionality.md`,
   `output_design.md`, `data_design.md`, `system_architecture.md`, `roadmap.md`, `environment.md`.

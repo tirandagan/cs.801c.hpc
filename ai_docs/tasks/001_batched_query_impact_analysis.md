@@ -2,8 +2,19 @@
 
 **Complexity:** 🔴 COMPLEX (planning/analysis task – deliverable is documents, not code)
 **Created:** 2026-09-15
-**Status:** Awaiting approval
+**Status:** Superseded 2026-10-04, never implemented. **Do not implement.** Replaced by Tasks 003 to 007; the task map is section 0 of `006_create_midterm_paper_draft.md`
 **Spec baseline:** `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` (commit `26ede37`)
+
+> **Why this task is no longer correct.** It assumed the three-arm premise of spec v1 and extended it
+> with a query-batch sweep and a tiled kernel. The 2026-10-04 research debate replaced that scope
+> (`ai_docs/research/2026-10-04_midterm_debate/40_verdict.md`, motion M3): the midterm runs at
+> Q = 1, the tiled arm and the Q sweep wait for the final, and the roofline figures below
+> (19.5 TFLOPS, 1,555 GB/s, ridge at Q ≈ 25) were computed for an A100 while the platform is the
+> H100. Section 4's document-impact list predates the course knowledge base and the syllabus.
+>
+> **Still useful:** §5 (analysis of proposal deck v2, including the ways it already contradicted
+> the spec) and §6 (course vocabulary; written against Week 2 only, so warps, coalescing, residency
+> and bank conflicts are missing from it).
 
 ---
 

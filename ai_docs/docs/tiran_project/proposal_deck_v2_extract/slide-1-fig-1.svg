@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 520 420" width="520" height="420" style="overflow:visible;">
+      <defs><marker id="ah1" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker></defs>
+      <path d="M40 300 L 440 80" class="ink" marker-end="url(#ah1)"></path>
+      <path d="M40 300 L 470 220" class="ink" marker-end="url(#ah1)"></path>
+      <path d="M181 222 A 160 160 0 0 1 198 271" class="red"></path>
+      <text x="236" y="262" class="redtxt" style="font-size:36px;">θ</text>
+      <text x="452" y="70" style="font-size:34px;">A</text>
+      <text x="486" y="230" style="font-size:34px;">B</text>
+      <text x="40" y="400" style="font-size:40px;">cos θ  =</text>
+      <text x="270" y="372" text-anchor="middle" style="font-size:40px;">A · B</text>
+      <path d="M190 388 q 80 -3 160 0" class="ink"></path>
+      <text x="270" y="424" text-anchor="middle" style="font-size:40px;">‖A‖ ‖B‖</text>
+    </svg>

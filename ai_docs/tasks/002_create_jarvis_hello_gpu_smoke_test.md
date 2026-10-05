@@ -2,7 +2,7 @@
 
 **Complexity:** 🟢 SIMPLE (sections 1, 4, 10, 11 of `task_template.md`, plus a telemetry plan)
 **Created:** 2026-09-29 · **Revised:** 2026-09-29 (telemetry and provenance added after review)
-**Status:** Complete — two jobs run and compared (2026-10-01); uncommitted
+**Status:** Complete — two jobs run and compared (2026-10-01); committed (`e2de9d0`, `2a60e1d`, `4920b74`). Still correct; Task 005 reuses its `CUDA_CHECK` macro, per-phase event timing and job-script provenance block
 **Spec baseline:** `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` (commit `26ede37`)
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29)
 

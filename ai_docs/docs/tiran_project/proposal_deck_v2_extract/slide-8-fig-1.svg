@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 1680 640" width="1680" height="640" style="margin-top:24px;overflow:visible;">
+    <defs>
+      <pattern id="hatch8" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah8" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+      <marker id="ahr8" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <path d="M440 4 q 400 -3 800 0 q 3 30 0 60 q -400 3 -800 0 q -3 -30 0 -60 z" class="ink" style="fill:url(#hatch8);"></path>
+    <text x="840" y="44" text-anchor="middle" style="font-size:32px;">1 query vector (1,536 dims)  +  N candidate vectors from HNSW</text>
+    <path d="M700 68 Q 500 90 280 120" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M840 68 Q 841 95 840 120" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M980 68 Q 1180 90 1400 120" class="ink" marker-end="url(#ah8)"></path>
+    </g>
+    <g data-build="2">
+    <text x="0" y="160" style="font-size:30px;">1 · CPU serial</text>
+    <path d="M0 176 q 270 -3 540 0" class="ink" style="stroke-width:2;"></path>
+    <path d="M60 200 l 90 0 l 0 90 l -90 0 z" class="ink"></path>
+    <path d="M78 218 l 54 0 l 0 54 l -54 0 z" class="ink" style="stroke-width:2;"></path>
+    <text x="105" y="254" text-anchor="middle" style="font-size:26px;">CPU</text>
+    <text x="105" y="318" text-anchor="middle" class="dim" style="font-size:24px;">one core</text>
+    <path d="M160 245 Q 195 245 230 245" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 200 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="223" text-anchor="middle" style="font-size:22px;">candidate 1</text>
+    <path d="M380 215 Q 405 215 405 236 Q 405 254 385 254" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 239 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="262" text-anchor="middle" style="font-size:22px;">candidate 2</text>
+    <path d="M380 254 Q 405 254 405 275 Q 405 293 385 293" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M250 278 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="315" y="301" text-anchor="middle" style="font-size:22px;">candidate 3</text>
+    <text x="315" y="336" text-anchor="middle" style="font-size:26px;">⋮</text>
+    <path d="M315 342 Q 315 360 315 378" class="ink" marker-end="url(#ah8)"></path>
+    <text x="315" y="410" text-anchor="middle" style="font-size:26px;">similarity scores</text>
+    <text x="0" y="470" style="font-size:26px;">Sequential baseline</text>
+    <text x="0" y="504" class="dim" style="font-size:24px;">one execution path · no parallelism</text>
+    <text x="0" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="130" y="560" style="font-size:26px;">baseline</text>
+    </g>
+    <g data-build="3">
+    <text x="570" y="160" style="font-size:30px;">2 · GPU serial</text>
+    <path d="M570 176 q 270 -3 540 0" class="ink" style="stroke-width:2;"></path>
+    <path d="M620 200 l 100 0 l 0 90 l -100 0 z" class="ink" style="fill:url(#hatch8);"></path>
+    <path d="M630 200 l 0 90 M640 200 l 0 90 M650 200 l 0 90 M660 200 l 0 90 M670 200 l 0 90 M680 200 l 0 90 M690 200 l 0 90 M700 200 l 0 90 M710 200 l 0 90" class="ink" style="stroke-width:1;stroke-opacity:.35;"></path>
+    <path d="M660 236 l 20 0 l 0 20 l -20 0 z" style="fill:var(--color-accent);"></path>
+    <text x="670" y="318" text-anchor="middle" class="dim" style="font-size:24px;">1 block · 1 thread</text>
+    <path d="M730 245 Q 765 245 800 245" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 200 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="223" text-anchor="middle" style="font-size:22px;">candidate 1</text>
+    <path d="M950 215 Q 975 215 975 236 Q 975 254 955 254" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 239 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="262" text-anchor="middle" style="font-size:22px;">candidate 2</text>
+    <path d="M950 254 Q 975 254 975 275 Q 975 293 955 293" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M820 278 l 130 0 l 0 30 l -130 0 z" class="ink"></path><text x="885" y="301" text-anchor="middle" style="font-size:22px;">candidate 3</text>
+    <text x="885" y="336" text-anchor="middle" style="font-size:26px;">⋮</text>
+    <path d="M885 342 Q 885 360 885 378" class="ink" marker-end="url(#ah8)"></path>
+    <text x="885" y="410" text-anchor="middle" style="font-size:26px;">similarity scores</text>
+    <text x="570" y="470" style="font-size:26px;">Same serial algorithm, moved to the GPU</text>
+    <text x="570" y="504" class="dim" style="font-size:24px;">no meaningful parallelism</text>
+    <text x="570" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="700" y="560" style="font-size:26px;">little or no gain, possibly slower</text>
+    </g>
+    <g data-build="4">
+    <text x="1140" y="160" class="redtxt" style="font-size:30px;">3 · GPU parallel</text>
+    <path d="M1140 176 q 270 -3 540 0" class="red" style="stroke-width:2;"></path>
+    <path d="M1140 200 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="223" text-anchor="middle" style="font-size:22px;">block 0</text>
+    <path d="M1140 246 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="269" text-anchor="middle" style="font-size:22px;">block 1</text>
+    <path d="M1140 292 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="315" text-anchor="middle" style="font-size:22px;">block 2</text>
+    <path d="M1140 338 l 90 0 l 0 30 l -90 0 z" class="ink"></path><text x="1185" y="361" text-anchor="middle" style="font-size:22px;">block N</text>
+    <text x="1185" y="336" text-anchor="middle" style="font-size:22px;">⋮</text>
+    <path d="M1240 215 L 1280 215 M1240 261 L 1280 261 M1240 307 L 1280 307 M1240 353 L 1280 353" class="red" marker-end="url(#ahr8)"></path>
+    <path d="M1300 200 l 8 0 l 0 30 l -8 0 z M1312 200 l 8 0 l 0 30 l -8 0 z M1324 200 l 8 0 l 0 30 l -8 0 z M1336 200 l 8 0 l 0 30 l -8 0 z M1348 200 l 8 0 l 0 30 l -8 0 z M1360 200 l 8 0 l 0 30 l -8 0 z M1372 200 l 8 0 l 0 30 l -8 0 z M1384 200 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 246 l 8 0 l 0 30 l -8 0 z M1312 246 l 8 0 l 0 30 l -8 0 z M1324 246 l 8 0 l 0 30 l -8 0 z M1336 246 l 8 0 l 0 30 l -8 0 z M1348 246 l 8 0 l 0 30 l -8 0 z M1360 246 l 8 0 l 0 30 l -8 0 z M1372 246 l 8 0 l 0 30 l -8 0 z M1384 246 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 292 l 8 0 l 0 30 l -8 0 z M1312 292 l 8 0 l 0 30 l -8 0 z M1324 292 l 8 0 l 0 30 l -8 0 z M1336 292 l 8 0 l 0 30 l -8 0 z M1348 292 l 8 0 l 0 30 l -8 0 z M1360 292 l 8 0 l 0 30 l -8 0 z M1372 292 l 8 0 l 0 30 l -8 0 z M1384 292 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <path d="M1300 338 l 8 0 l 0 30 l -8 0 z M1312 338 l 8 0 l 0 30 l -8 0 z M1324 338 l 8 0 l 0 30 l -8 0 z M1336 338 l 8 0 l 0 30 l -8 0 z M1348 338 l 8 0 l 0 30 l -8 0 z M1360 338 l 8 0 l 0 30 l -8 0 z M1372 338 l 8 0 l 0 30 l -8 0 z M1384 338 l 8 0 l 0 30 l -8 0 z" style="fill:var(--color-accent);"></path>
+    <text x="1346" y="392" text-anchor="middle" class="dim" style="font-size:22px;">256 threads · all dims at once</text>
+    <path d="M1400 215 Q 1440 215 1470 215 M1400 261 Q 1440 261 1470 261 M1400 307 Q 1440 307 1470 307 M1400 353 Q 1440 353 1470 353" class="ink" marker-end="url(#ah8)"></path>
+    <path d="M1490 200 L 1530 200 L 1510 215 L 1530 230 L 1490 230 M1490 246 L 1530 246 L 1510 261 L 1530 276 L 1490 276 M1490 292 L 1530 292 L 1510 307 L 1530 322 L 1490 322 M1490 338 L 1530 338 L 1510 353 L 1530 368 L 1490 368" class="ink" style="stroke-width:2;"></path>
+    <text x="1510" y="392" text-anchor="middle" class="dim" style="font-size:22px;">reduce</text>
+    <text x="1550" y="223" style="font-size:26px;">s₀</text><text x="1550" y="269" style="font-size:26px;">s₁</text><text x="1550" y="315" style="font-size:26px;">s₂</text><text x="1550" y="361" style="font-size:26px;">s_N</text>
+    <text x="1620" y="290" class="dim" style="font-size:22px;">all at</text><text x="1620" y="316" class="dim" style="font-size:22px;">once</text>
+    <text x="1140" y="440" style="font-size:24px;">1 candidate ≈ 1 CUDA block  ·  256 threads per block  ·  1,536 dims → ~6 values per thread</text>
+    <text x="1140" y="470" style="font-size:26px;">Restructured for CUDA — parallel across candidates and dimensions</text>
+    <text x="1140" y="560" class="dim" style="font-size:26px;">expected:</text>
+    <text x="1270" y="560" class="redtxt" style="font-size:26px;">significant speedup, growing with N</text>
+    </g>
+    <g data-build="5">
+    <path d="M0 592 q 840 -3 1680 0" class="ink" style="stroke-width:2;"></path>
+    </g>
+  </svg>

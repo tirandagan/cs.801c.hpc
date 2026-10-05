@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 900 560" width="900" height="560" style="overflow:visible;">
+      <defs><marker id="ah3" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker><marker id="ahr3" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-accent);stroke-width:1.6;stroke-linecap:round;"></path></marker></defs>
+      <g data-build="1">
+      <path d="M80 500 Q 450 502 860 500" class="ink" marker-end="url(#ah3)"></path>
+      <path d="M80 500 Q 79 280 80 40" class="ink" marker-end="url(#ah3)"></path>
+      <text x="560" y="540" class="dim" style="font-size:26px;">embedding space (2-D view)</text>
+      <path d="M80 500 L 720 110" class="ink" marker-end="url(#ah3)"></path>
+      <text x="740" y="105" style="font-size:32px;">Banana</text>
+      </g><g data-build="2">
+      <path d="M80 500 L 780 290" class="ink" marker-end="url(#ah3)"></path>
+      <text x="798" y="290" style="font-size:32px;">Plantain</text>
+      <path d="M303 366 A 260 260 0 0 1 330 428" class="red"></path>
+      <text x="392" y="384" text-anchor="middle" class="redtxt" style="font-size:34px;">θ ≈ 14°</text>
+      <text x="560" y="470" class="redtxt" style="font-size:30px;">small angle → cos θ ≈ 0.97</text>
+      </g><g data-build="3">
+      <path d="M80 500 L 200 90" class="ink" marker-end="url(#ah3)"></path>
+      <text x="218" y="80" style="font-size:32px;">Watermelon</text>
+      <text x="218" y="118" class="dim" style="font-size:26px;">large angle → low similarity</text>
+      </g>
+    </svg>

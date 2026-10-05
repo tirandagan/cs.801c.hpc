@@ -1,0 +1,483 @@
+# Task 005 – Build the midterm benchmark
+
+**Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
+**Created:** 2026-10-04
+**Status:** Approved 2026-10-04; not started (waits for Task 003 Phase 2). Validate-only job deviation authorized, see section 2
+**Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
+**Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
+**Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
+**Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M3, M5, M7)
+**Depends on:** Task 003 (names, CSV schema, quantizer); Task 004 supplies the golden code sample, the ε and the window widths
+
+---
+
+## 1. Task Overview
+
+### Task Title
+
+**Title:** Build the midterm benchmark: fair CPU baseline, warp-per-candidate GPU scan in FP32 and int8, two-stage rescoring, four-GPU shard scan, and the spec's tree kernel as an ablation rung
+
+### Goal Statement
+
+**Goal:** After this task one binary, `bin/vecsim`, can run every arm of spec v2 on JARVIS, time
+each phase separately, calibrate the three constants the bytes model needs inside the same binary,
+and write one CSV row per timed repetition. Three job scripts exist for you to submit (C0, C1, C2).
+Nothing in this task produces a number for the paper; it produces the instrument.
+
+---
+
+## 2. Strategic Analysis
+
+The arms, sweep and protocol were decided in the approved plan. Two points still need a decision.
+
+**🚨 Deviation from "Who runs what" (authorized by the author, 2026-10-04, this task only).**
+`CLAUDE.md` reserves every `sbatch` for you. Debugging a kernel through you would cost a round trip
+of an hour or more each time, out of a 20-hour budget. You authorized Claude to submit **one kind
+of job: `jobs/validate.sbatch`**, at most five minutes on one GPU, running `--validate` and
+`compute-sanitizer` only. Its timings are discarded and never reach `results/` or the paper. C0,
+C1 and C2 stay yours, as does anything whose numbers are quoted. This follows the pattern Task 002
+set and does not extend to any other task.
+
+**What the unit-norm assumption buys.** Real embeddings are unit-norm, so cosine equals the dot
+product. The FP32 arm still computes the candidate norm (it reads the same bytes once and keeps
+v1's definition of cosine); the int8 arm estimates the dot product only, which is what the error
+bound is stated for. Both are documented in the run header.
+
+---
+
+## 3. Project Analysis & Current State
+
+No `src/`, `include/`, `Makefile`, `jobs/` or `results/` exists. The smoke test is the only
+compiled code, and three of its pieces are lifted rather than rewritten:
+
+| Reused from | What | Goes to |
+|---|---|---|
+| `smoke/hello_gpu.cu:25` | `CUDA_CHECK` macro | `include/cuda_utils.h` |
+| `smoke/hello_gpu.cu:167-199`, `238-261` | empty-kernel launch timing; one event pair per phase with `cudaEventSynchronize` | `include/timing.h`, `--calibrate` |
+| `smoke/hello_gpu.sbatch` | provenance and telemetry block, `Cpus_allowed_list` logging | `jobs/*.sbatch` |
+
+Known from the smoke jobs and still to be respected: `--gres-flags=enforce-binding` is a no-op on
+JARVIS, both jobs received cores split across sockets, and `numactl` on GPU nodes is unverified.
+
+---
+
+## 4. Context & Problem Definition
+
+### Problem Statement
+
+The paper's claims are about bytes per link. They can only be tested if (a) the GPU kernel is
+competent enough to reach the bandwidth bound, (b) the CPU baseline is vectorized, multi-threaded
+and reads the same reduced format, (c) the model's constants are measured in the same binary and
+job as the sweep, and (d) small-N timings are not swallowed by the launch constant.
+
+### Success Criteria
+
+- [ ] `make ARCH=sm_90` on the login node builds every translation unit under one flags variable with zero warnings
+- [ ] `--validate` passes for every arm at N ∈ {100, 1,000, 4,097}: lossless arms within a derived FP32 tolerance of the FP64 oracle; `int8` with zero bound violations; `two_stage` returning the oracle's top-K
+- [ ] The C++ encoder reproduces Task 004's golden codes bit for bit
+- [ ] `--calibrate` writes `t0`, `B_pcie` (both directions) and `B_read` (FP32 and int8) to a calibration CSV
+- [ ] Results CSV matches Task 003's schema exactly; `analysis/` reads it and fails loudly on a missing column
+- [ ] `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch` exist, each self-contained, each logging core placement and binding to the GPU's NUMA node
+- [ ] `compute-sanitizer` is clean on the validate path
+
+---
+
+## 6. Technical Requirements
+
+### Functional
+
+- One input set per sweep point, generated once in `main.cpp` from a single `std::mt19937`, encoded once outside any timed region, and handed to every arm
+- Warmup, then ≥ 30 timed repetitions where a repetition is cheap (fewer, stated in the run header, where it is not); warmup rows never reach the CSV
+- Launch batching at N ≤ 10^4: M back-to-back launches inside one event pair, M recorded in the row
+- `cpu_simd_omp` runs at 1 and 16 threads, bound to the GPU's NUMA node; split-socket placement is logged and flagged
+- `two_stage` prints the composed sum of its phases beside the executed total
+- `gpu_shard` runs g ∈ {1, 2, 4} devices with one OpenMP thread per device
+- Unknown flags fail fast; a GPU initialisation failure aborts, never falls back to the CPU
+
+### Non-Functional
+
+- Every CUDA call through `CUDA_CHECK`; every launch followed by `cudaGetLastError()` and a synchronize before the stop timestamp; every allocation freed on every exit path
+- `-G` and `--use_fast_math` absent; `steady_clock` only on the host
+- Each job finishes in under 45 minutes of wall time and flushes the CSV per repetition
+
+### Constraints
+
+- Login nodes compile only. Timed runs are 👤 yours, via `sbatch`
+- No kernel is tuned after C0 except to fix a correctness bug; a performance change after results exist goes through the rollback protocol
+
+---
+
+## 7. Data & Memory Design
+
+| Buffer | Type | Size at N = 3×10^6 | Owner | Freed in |
+|---|---|---|---|---|
+| Host candidates | FP32, pinned | 18.4 GB | `main.cpp` | `main.cpp` |
+| Host codes | int8, pinned | 4.6 GB | `main.cpp` | `main.cpp` |
+| Device candidates or codes | FP32 or int8 | 18.4 GB or 4.6 GB | `run_*()` | `run_*()` |
+| Query, prescaled query | FP32 | 6 KiB each | `run_*()` | `run_*()` |
+| Scores | FP32 | 12 MB | `run_*()` | `run_*()` |
+| Tree partials (`gpu_tree` only, N ≤ 10^5) | FP32 | 2 × 6N floats | `run_gpu_tree()` | `run_gpu_tree()` |
+
+Candidates are stored candidate-major. A warp's 32 lanes read 32 consecutive FP32 values, or 32
+consecutive 32-bit words holding four codes each, so every load is one 128-byte transaction.
+Index math is widened: `(size_t)cand * DIMS`.
+
+Jobs request `--mem=64G` and `--cpus-per-task=16` explicitly (the default is 4 GB per core).
+`gpu_shard` at 10^7 codes per device fills its shards on the device with a counter-based generator,
+because 61 GB of host data would dominate the job; that path is validated at small N against the
+host-data path, and the run header says so.
+
+**Rollback protocol.** It does not fire: there is no existing, baselined code to transform. The
+ablation rungs are arms compared inside one job, not experiments on a baseline. The first results
+file becomes the baseline for anything that follows.
+
+---
+
+## 8. Kernel & Host Code Design
+
+`main.cpp` never sees CUDA syntax; each arm exposes a host-safe `run_*()` through `include/`.
+
+- **`gpu_warp`** (`src/gpu_warp.cu`). Blocks of 256 threads, eight warps, one candidate per warp. Lane ℓ accumulates elements ℓ, ℓ+32, … in registers, then five `__shfl_down_sync` steps reduce the warp and lane 0 writes the score. No shared memory, no barrier, one launch. The out-of-range test is per warp, so it is uniform within a warp.
+- **`gpu_warp` in int8.** Same mapping over 384 words per candidate, 12 per lane; each word is unpacked to four codes and multiplied by four prescaled query values.
+- **`gpu_tree`** (`src/gpu_tree.cu`). Spec v1 §5 to §12 unchanged: 6 blocks × 256 threads per candidate, eight-level shared-memory tree with a barrier after every level, second kernel for the six partials. FP32, N ≤ 10^5.
+- **`two_stage`** (`src/two_stage.cpp`). int8 scan, copy N scores to the host, select, gather W FP32 rows from the pinned host buffer, copy to the device, `gpu_warp` FP32 at N = W, copy back. W comes from `--window`.
+- **`gpu_shard`** (`src/gpu_shard.cu`). One OpenMP thread per device, each with its own buffers and events; wall time is taken around the parallel region after every device has synchronized.
+- **`cpu_simd_omp`** (`src/cpu_simd_omp.cpp`). `parallel for schedule(static)` over candidates, `simd reduction` over dimensions, FP32 and int8.
+- **`cpu_oracle`** (`src/cpu_oracle.cpp`). FP64 accumulation, single thread, results consumed by a checksum.
+- **Calibration** (`src/calibrate.cu`). Empty-kernel launch for `t0`; pinned copies for `B_pcie`; a read-only sum kernel with `gpu_warp`'s access pattern over a buffer far larger than the 50 MiB L2 for `B_read`.
+
+**Validation predicates** (`include/validation.h`). Lossless: `|ref − got| ≤ kAbs + DIMS·u·Σ|q_d c_d|`
+with u = 2⁻²⁴ and the sum taken by the oracle. Lossy: `|coarse − exact| ≤ ε‖q‖₁ +` the lossless
+term. Bit-for-bit comparison is never used.
+
+---
+
+## 9. CLI & Output
+
+```
+bin/vecsim --impl <name> --format fp32|int8 --sweep <list> | --n <N>
+bin/vecsim --sweep-file <path>   # one configuration per line; C1 uses two shuffled orders
+           [--runs 30] [--warmup 2] [--seed 42] [--k 10] [--window W] [--threads T]
+           [--gpus G] [--batch M] [--eps E] --csv <path>
+bin/vecsim --validate            # every arm against the oracle, timings discarded
+bin/vecsim --calibrate --csv <path>
+```
+
+The results and calibration schemas are Task 003's, unchanged. Files are named
+`results/YYYY-MM-DD_HHMMSS_<job>_h100.csv` and never rewritten.
+
+---
+
+## 10. Code Changes Overview
+
+Everything is new except the flags line, which changes relative to the smoke test.
+
+**Flags, before** (`smoke/Makefile`):
+```make
+NVCCFLAGS  = -O3 -std=c++17 -arch=$(ARCH) -lineinfo -Xcompiler -Wall,-Wextra
+```
+**Flags, after** (`Makefile`, one variable for every translation unit):
+```make
+NVCCFLAGS  = -O3 -std=c++17 -arch=$(ARCH) -lineinfo \
+             -Xcompiler -Wall,-Wextra,-march=sapphirerapids,-fopenmp
+LDLIBS     = -lgomp
+```
+
+**`gpu_warp`, FP32 core (planned):**
+```cpp
+const size_t cand = (size_t)blockIdx.x * WARPS_PER_BLOCK + threadIdx.x / WARP;
+const int    lane = threadIdx.x % WARP;
+float dot = 0.0f, nn = 0.0f;
+if (cand < n) {
+    const float* c = cands + cand * DIMS;
+    for (int i = lane; i < DIMS; i += WARP) { const float x = c[i]; dot += q[i] * x; nn += x * x; }
+}
+for (int off = WARP / 2; off > 0; off >>= 1) {
+    dot += __shfl_down_sync(0xffffffffu, dot, off);
+    nn  += __shfl_down_sync(0xffffffffu, nn,  off);
+}
+if (lane == 0 && cand < n) scores[cand] = dot / (qnorm * sqrtf(nn));
+```
+
+**`gpu_warp`, int8 inner loop (planned):**
+```cpp
+const uint32_t* w = reinterpret_cast<const uint32_t*>(codes + cand * DIMS);
+for (int j = lane; j < DIMS / 4; j += WARP) {
+    const uint32_t v = w[j]; const float* s = qscaled + 4 * j;
+    acc += s[0] * (int8_t)(v) + s[1] * (int8_t)(v >> 8) + s[2] * (int8_t)(v >> 16) + s[3] * (int8_t)(v >> 24);
+}
+```
+
+### Detailed preview (requested at the A/B/C step, 2026-10-04)
+
+Planned code, shown before implementation. Names may shift slightly when compiled; structure will not.
+
+**Error checking, lifted unchanged** from `smoke/hello_gpu.cu:25-34` into `include/cuda_utils.h`:
+```cpp
+#define CUDA_CHECK(call)                                                        \
+    do {                                                                        \
+        cudaError_t err_ = (call);                                              \
+        if (err_ != cudaSuccess) {                                              \
+            std::fprintf(stderr, "CUDA error %s at %s:%d: %s\n",                \
+                         cudaGetErrorName(err_), __FILE__, __LINE__,            \
+                         cudaGetErrorString(err_));                             \
+            std::exit(EXIT_FAILURE);                                            \
+        }                                                                       \
+    } while (0)
+```
+
+**One timed repetition equals one CSV row** (`include/timing.h`). The smoke test's `RepTiming` grows
+one field per phase; an RAII pair replaces its raw event array:
+```cpp
+struct PhaseTimes {
+    double h2d_ms = 0, kernel1_ms = 0, kernel2_ms = 0, d2h_ms = 0;                    // every GPU arm
+    double select_ms = 0, gather_ms = 0, h2d2_ms = 0, rescore_ms = 0, d2h2_ms = 0;    // two_stage only
+    double total_ms = 0;                                  // steady_clock, after cudaDeviceSynchronize()
+};
+class EventPair {                                         // recorded in the stream of the work it times
+    cudaEvent_t a_, b_;
+public:
+    EventPair()  { CUDA_CHECK(cudaEventCreate(&a_)); CUDA_CHECK(cudaEventCreate(&b_)); }
+    ~EventPair() { cudaEventDestroy(a_); cudaEventDestroy(b_); }
+    void start() { CUDA_CHECK(cudaEventRecord(a_)); }
+    void stop()  { CUDA_CHECK(cudaEventRecord(b_)); }
+    double ms()  { float m = 0; CUDA_CHECK(cudaEventSynchronize(b_));
+                   CUDA_CHECK(cudaEventElapsedTime(&m, a_, b_)); return m; }
+};
+```
+
+**Quantizer** (`include/quantize.h`, host only). Codes must match Task 004's reference bit for bit,
+so it rounds half to even like `np.rint` (not `lround`) and accumulates the centres in double;
+residuals may differ from the reference in the last bit:
+```cpp
+struct Sz8Exception { uint32_t row; uint16_t dim; float residual; };   // x - (centre + k*delta)
+struct Sz8Code {
+    std::vector<int8_t>       codes;    // N x DIMS, candidate-major
+    std::vector<float>        centre;   // per-dimension mean
+    float                     eps = 0, delta = 0;                     // delta = 2 * eps
+    std::vector<Sz8Exception> side;     // saturated elements, sorted by row
+};
+inline int8_t quantize_one(float x, float centre, float delta, float* residual) {
+    const long k  = static_cast<long>(std::nearbyint((x - centre) / delta));   // half to even
+    const long ks = std::clamp(k, -127L, 127L);
+    *residual = (k == ks) ? 0.0f : x - (centre + static_cast<float>(ks) * delta);
+    return static_cast<int8_t>(ks);
+}
+// Query side, once per query:  c0 = q . centre,  qscaled[d] = delta * q[d]
+// Device:                      coarse = c0 + sum_d qscaled[d] * k[d]
+// Host, after D2H:             coarse[row] += q[dim] * residual  for each side-list entry
+```
+
+**Launch and timing sequence** for `gpu_warp` (`src/gpu_warp.cu`), showing where each event pair sits:
+```cpp
+const unsigned blocks = static_cast<unsigned>((n + WARPS_PER_BLOCK - 1) / WARPS_PER_BLOCK);
+const auto wall0 = Clock::now();
+h2d.start(); CUDA_CHECK(cudaMemcpy(d_cands, h_cands, bytes, cudaMemcpyHostToDevice)); h2d.stop();
+k1.start();
+for (int m = 0; m < batch_m; ++m)                       // batch_m > 1 only at N <= 10^4
+    warp_score_fp32<<<blocks, WARPS_PER_BLOCK * WARP>>>(d_cands, d_q, qnorm, n, d_scores);
+CUDA_CHECK(cudaGetLastError());
+k1.stop();
+d2h.start(); CUDA_CHECK(cudaMemcpy(h_scores, d_scores, n * sizeof(float), cudaMemcpyDeviceToHost)); d2h.stop();
+CUDA_CHECK(cudaDeviceSynchronize());
+t.total_ms = ms_between(wall0, Clock::now());
+t.h2d_ms = h2d.ms(); t.kernel1_ms = k1.ms() / batch_m; t.d2h_ms = d2h.ms();
+```
+
+**Calibration of the read bandwidth** (`src/calibrate.cu`): the same access pattern as the scan, with
+no arithmetic to hide behind, over a buffer far larger than the L2 cache:
+```cpp
+__global__ void read_sum_u32(const uint32_t* w, size_t words, uint32_t* out) {
+    const size_t warp_id = (size_t)blockIdx.x * (blockDim.x / WARP) + threadIdx.x / WARP;
+    const int    lane    = threadIdx.x % WARP;
+    uint32_t acc = 0;
+    for (size_t j = warp_id * WORDS_PER_WARP + lane; j < (warp_id + 1) * WORDS_PER_WARP && j < words; j += WARP)
+        acc += w[j];
+    for (int off = WARP / 2; off > 0; off >>= 1) acc += __shfl_down_sync(0xffffffffu, acc, off);
+    if (lane == 0) out[warp_id] = acc;
+}
+```
+
+**The spec's tree kernel, kept as written in v1** (`src/gpu_tree.cu`), for the ablation row and the talk:
+```cpp
+__global__ void tree_partials(const float* cands, const float* q, size_t n, float* pdot, float* pnorm) {
+    __shared__ float sdot[THREADS_PER_BLOCK], snorm[THREADS_PER_BLOCK];
+    const size_t cand  = blockIdx.x / BLOCKS_PER_CANDIDATE;
+    const int    chunk = blockIdx.x % BLOCKS_PER_CANDIDATE, tid = threadIdx.x;
+    const int    dim   = chunk * THREADS_PER_BLOCK + tid;
+    float x = 0.0f, qd = 0.0f;
+    if (cand < n) { x = cands[cand * DIMS + dim]; qd = q[dim]; }   // out of range contributes 0
+    sdot[tid] = qd * x;  snorm[tid] = x * x;
+    __syncthreads();
+    for (int s = THREADS_PER_BLOCK / 2; s > 0; s >>= 1) {
+        if (tid < s) { sdot[tid] += sdot[tid + s]; snorm[tid] += snorm[tid + s]; }
+        __syncthreads();                                           // outside the branch, every level
+    }
+    if (tid == 0 && cand < n) { pdot[blockIdx.x] = sdot[0]; pnorm[blockIdx.x] = snorm[0]; }
+}
+// Kernel 2: one thread per candidate adds its six partials and divides (blocks cannot synchronize with each other).
+```
+
+**Fair CPU baseline** (`src/cpu_simd_omp.cpp`), the course's `parallel for` and `reduction`:
+```cpp
+#pragma omp parallel for schedule(static)
+for (size_t c = 0; c < n; ++c) {
+    const float* x = cands + c * DIMS;
+    float dot = 0.0f, nn = 0.0f;
+    #pragma omp simd reduction(+ : dot, nn)
+    for (int d = 0; d < DIMS; ++d) { dot += q[d] * x[d]; nn += x[d] * x[d]; }
+    scores[c] = dot / (qnorm * std::sqrt(nn));
+}
+```
+
+**Two-stage pipeline** (`src/two_stage.cpp`), every phase timed on its own:
+```cpp
+scan_int8(codes, qscaled, c0, n, coarse, t);              // kernel1_ms, d2h_ms: N coarse scores on the host
+apply_side_list(coarse, side, q);                         // inside select_ms
+auto idx = top_w_indices(coarse, n, window_w);            // select_ms: one nth_element pass
+gather_rows(h_cands, idx, staging);                       // gather_ms: W FP32 rows into pinned staging
+rescore_fp32(staging, q, qnorm, window_w, exact, t);      // h2d2_ms, rescore_ms, d2h2_ms
+const double composed = t.kernel1_ms + t.d2h_ms + t.select_ms + t.gather_ms
+                      + t.h2d2_ms + t.rescore_ms + t.d2h2_ms;   // printed beside t.total_ms (H6)
+```
+
+**Shard scan** (`src/gpu_shard.cu`), one OpenMP thread per device:
+```cpp
+#pragma omp parallel num_threads(gpus)
+{
+    const int dev = omp_get_thread_num();
+    CUDA_CHECK(cudaSetDevice(dev));
+    Shard s = make_shard(dev, n_per_gpu, format);         // allocate and fill, untimed
+    #pragma omp barrier
+    #pragma omp single
+    wall0 = Clock::now();
+    scan_shard(s);                                        // per-device event pair inside
+    CUDA_CHECK(cudaDeviceSynchronize());
+    #pragma omp barrier
+    #pragma omp single
+    wall1 = Clock::now();
+}
+```
+
+**Validation predicates** (`include/validation.h`):
+```cpp
+constexpr float kUnitRoundoff = 5.9604645e-8f;            // 2^-24
+constexpr float kAbsTolerance = 1e-6f;
+inline bool lossless_ok(double ref, float got, double sum_abs_terms) {
+    return std::fabs(ref - got) <= kAbsTolerance + DIMS * kUnitRoundoff * sum_abs_terms;
+}
+inline bool bound_ok(double exact, float coarse, double eps, double q_l1, double sum_abs_terms) {
+    return std::fabs(exact - coarse) <= eps * q_l1 + kAbsTolerance + DIMS * kUnitRoundoff * sum_abs_terms;
+}
+```
+
+**Job script core** (`jobs/c1_sweep.sbatch`), binding to the GPU's NUMA node as
+`09_verified_environment.md` prescribes, failing loudly otherwise:
+```bash
+#SBATCH --partition=gpu-h100sxm --gres=gpu:1 --cpus-per-task=16 --mem=64G --time=00:45:00
+module load cuda12.8/toolkit
+BUS=$(nvidia-smi --query-gpu=pci.bus_id --format=csv,noheader | head -1 | tr 'A-F' 'a-f')
+NODE=$(cat /sys/bus/pci/devices/${BUS#0000}/numa_node)
+grep Cpus_allowed_list /proc/self/status
+numactl --cpunodebind="$NODE" --membind="$NODE" true || { echo "no cores on NUMA node $NODE"; exit 3; }
+srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --calibrate --csv "$CAL"
+srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file jobs/c1_order_a.txt --csv "$OUT"
+srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file jobs/c1_order_b.txt --csv "$OUT"
+```
+
+---
+
+## 11. Implementation Plan
+
+### Phase 1: Harness, oracle and CPU arms
+**Goal:** `bin/vecsim --validate` passes for the CPU arms and a results row can be written
+
+- [ ] **Task 1.1:** Create the build — `Makefile` (shared flags, `make probe`, `make validate`, `make clean`)
+- [ ] **Task 1.2:** Create the shared headers — `include/cuda_utils.h`, `timing.h`, `data_gen.h`, `quantize.h`, `validation.h`, `kernels.h`
+- [ ] **Task 1.3:** Create `src/main.cpp` — CLI, generation, encoding, dispatch, validation, console header, CSV writer
+- [ ] **Task 1.4:** Implement `src/cpu_oracle.cpp` and `src/cpu_simd_omp.cpp`
+- [ ] **Task 1.5:** Add the golden-code check against Task 004's sample
+
+### Phase 2: Warp kernel, calibration and two-stage
+**Goal:** the headline arm validates in both formats
+
+- [ ] **Task 2.1:** Implement `src/gpu_warp.cu` (FP32, int8) with its launch wrapper and launch batching
+- [ ] **Task 2.2:** Implement `src/calibrate.cu` and `--calibrate`
+- [ ] **Task 2.3:** Implement `src/two_stage.cpp` with per-phase timing and the composed sum
+
+### Phase 3: Shard scan and tree kernel
+**Goal:** the scale arm and the ablation rung exist
+
+- [ ] **Task 3.1:** Implement `src/gpu_shard.cu` (one OpenMP thread per device, device-side fill at large N)
+- [ ] **Task 3.2:** Implement `src/gpu_tree.cu` (spec v1 two-kernel design)
+
+### Phase 4: Readers and job scripts
+**Goal:** results can be read, and jobs can be submitted
+
+- [ ] **Task 4.1:** Create `analysis/load_results.py` and `analysis/analyze.py` — typed loader, expected columns from `config.py`, median, order-statistic interval, minimum, derived scopes
+- [ ] **Task 4.2:** Create `jobs/validate.sbatch`, `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch` — provenance block from the smoke test, NUMA binding with a loud failure if the allocation has no local cores, randomized configuration order in C1 with the sweep run twice, `--gres=gpu:4` for C2
+
+### Phase 5: Basic code validation (AI-only)
+- [ ] **Task 5.1:** `make clean && make ARCH=sm_90` on the login node, zero warnings; `uv run ruff check` and `uv run mypy` on the readers
+- [ ] **Task 5.2:** Static review: index widening, per-warp guard, `CUDA_CHECK` coverage, free on every exit path, no device syntax in any `.cpp`
+- [ ] **Task 5.3:** `--validate` and `compute-sanitizer` through `jobs/validate.sbatch` (submitted by Claude only if you authorize the deviation in section 2; otherwise 👤)
+
+### Phase 6: Comprehensive code review
+- [ ] **Task 6.1:** Present "Implementation Complete!" and wait
+- [ ] **Task 6.2:** Review against `task_review.md`
+
+### Phase 7: 👤 User benchmark testing
+- [ ] **Task 7.1:** 👤 Submit **C0** (`sbatch jobs/c0_calibrate.sbatch`): calibration, validate, `numactl` and cuBLAS link probes, host-selection timing. Target 2026-10-08
+- [ ] **Task 7.2:** Second commit of `ai_docs/prep/midterm_predictions.md` with numbers computed from C0's constants. **Must precede 7.3**
+- [ ] **Task 7.3:** 👤 Submit **C1** (single-GPU sweep, twice, randomized). Target 2026-10-11
+- [ ] **Task 7.4:** 👤 Submit **C2** (four GPUs). Target 2026-10-12, code freeze the same day
+- [ ] **Task 7.5:** 👤 Pull `results/`; confirm row counts and that no configuration is missing
+
+---
+
+## 13. File Structure
+
+```
+Makefile
+include/  cuda_utils.h  timing.h  data_gen.h  quantize.h  validation.h  kernels.h
+src/      main.cpp  cpu_oracle.cpp  cpu_simd_omp.cpp  gpu_warp.cu  gpu_tree.cu
+          gpu_shard.cu  two_stage.cpp  calibrate.cu
+jobs/     validate.sbatch  c0_calibrate.sbatch  c1_sweep.sbatch  c2_multigpu.sbatch
+analysis/ load_results.py  analyze.py        (added to Task 004's project)
+results/  (written by jobs; immutable)
+```
+
+---
+
+## 14. Potential Issues
+
+| Issue | Consequence | Handling |
+|---|---|---|
+| `numactl` absent on GPU nodes | CPU arm reads across sockets; H2 unreadable | C0 probes it; fall back to in-process affinity; if neither works H2 is reported as unresolved at the logged placement |
+| `-march=sapphirerapids` binary on a different CPU | illegal instruction | never run on the login node; C0 confirms the node model |
+| 18.4 GB pinned allocation fails | streamed scope capped | cap streamed runs at 10^6 and record the cap in the run header |
+| int8 kernel instruction-bound, ratio well below 4 | H1 refuted | that is a result; report it with the fraction of the bound reached |
+| Four-GPU node not allocatable in time | no H7 | C2 is submitted as early as the shard arm validates; cut order puts strong-scaling points first |
+| Device-side fill differs from host data | unvalidated shard path | validated at small N against the host path; stated in the paper |
+
+---
+
+## 15. Build & Run Configuration
+
+```bash
+module load cuda12.8/toolkit          # or NVCC=/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc
+make ARCH=sm_90                       # login node, compile only
+sbatch jobs/c0_calibrate.sbatch       # 👤 partition gpu-h100sxm, --gres=gpu:1, --cpus-per-task=16, --mem=64G
+```
+
+`-arch` is confirmed inside C0 from `nvidia-smi --query-gpu=compute_cap`.
+
+---
+
+## 18. Second-Order Consequences
+
+- **The 6×256 design stops being the headline.** It is measured at one N and explained in the talk. The paper says so and credits it as the course's shared-memory design.
+- **A fair CPU baseline may win.** H2 predicts the streamed GPU never beats it at Q = 1. The paper is written so that this is a confirmed prediction, not a failure.
+- **The schema is frozen by the first file C0 writes.** Any column forgotten now is appended at the end later, never inserted.
+- **`.claude/` agents and commands still describe v1.** They will give stale advice (three arms, `kRelTolerance` against a CPU serial reference) until repurposed; this task follows spec v2 where they disagree.
+- **The final project inherits this code.** `gpu_shard`'s shard-per-device structure is the shape the GPU-aware MPI version needs, and `cpu_simd_omp` is the OpenMP arm the final requires.

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" sc-camel-view-box="0 0 1680 560" width="1680" height="560" style="margin-top:36px;overflow:visible;">
+    <defs>
+      <pattern id="hatch2" width="9" height="9" sc-camel-pattern-units="userSpaceOnUse" sc-camel-pattern-transform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" style="stroke:var(--color-text);stroke-opacity:.22;stroke-width:2;"></line></pattern>
+      <marker id="ah2" sc-camel-view-box="0 0 10 10" sc-camel-ref-x="8" sc-camel-ref-y="5" sc-camel-marker-width="7" sc-camel-marker-height="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" style="fill:none;stroke:var(--color-text);stroke-width:1.6;stroke-linecap:round;"></path></marker>
+    </defs>
+    <g data-build="1">
+    <text x="0" y="28" style="font-size:30px;">Stored records</text>
+    <path d="M0 52 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="86" style="font-size:30px;">Apple</text><text x="120" y="86" class="dim" style="font-size:28px;">— red or green round fruit</text>
+    <path d="M0 152 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="186" style="font-size:30px;">Banana</text><text x="140" y="186" class="dim" style="font-size:28px;">— yellow curved fruit</text>
+    <path d="M0 252 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="286" style="font-size:30px;">Orange</text><text x="140" y="286" class="dim" style="font-size:28px;">— round citrus fruit</text>
+    <path d="M0 352 q 190 3 380 0 q -3 40 0 80 q -190 -3 -380 0 q 3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="386" style="font-size:30px;">Pear</text><text x="100" y="386" class="dim" style="font-size:28px;">— green teardrop fruit</text>
+    <path d="M0 452 q 190 -3 380 0 q 3 40 0 80 q -190 3 -380 0 q -3 -40 0 -80 z" class="ink"></path>
+    <text x="18" y="486" style="font-size:30px;">Lemon</text><text x="130" y="486" class="dim" style="font-size:28px;">— yellow citrus fruit</text>
+    </g><g data-build="2">
+    <path d="M392 92 Q 480 92 560 262" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 192 Q 480 192 556 272" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 292 Q 470 292 550 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 392 Q 480 392 556 312" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M392 492 Q 480 492 560 322" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M640 218 q 78 -4 76 74 q 2 78 -76 74 q -78 2 -74 -74 q -2 -78 74 -74 z" class="ink" style="fill:url(#hatch2);"></path>
+    <text x="640" y="190" text-anchor="middle" style="font-size:30px;">Embedding model</text>
+    <text x="640" y="410" text-anchor="middle" class="dim" style="font-size:28px;">text-embedding-3-small</text>
+    <text x="640" y="446" text-anchor="middle" class="dim" style="font-size:28px;">same model for every record</text>
+    </g><g data-build="3">
+    <path d="M720 262 Q 800 92 880 92" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M724 272 Q 800 192 880 192" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M730 292 Q 800 292 880 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M724 312 Q 800 392 880 392" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M720 322 Q 800 492 880 492" class="ink" marker-end="url(#ah2)"></path>
+    <text x="900" y="28" style="font-size:30px;">Vectors · 1,536 numbers each</text>
+    <text x="900" y="102" style="font-size:30px;">[ 0.018, −0.092,  0.141, …,  0.007 ]</text>
+    <text x="900" y="202" style="font-size:30px;">[ 0.021, −0.137,  0.084, …,  0.012 ]</text>
+    <text x="900" y="302" style="font-size:30px;">[ −0.044,  0.106,  0.073, …,  0.031 ]</text>
+    <text x="900" y="402" style="font-size:30px;">[ 0.063, −0.041,  0.019, …,  0.055 ]</text>
+    <text x="900" y="502" style="font-size:30px;">[ 0.029, −0.101,  0.067, …,  0.014 ]</text>
+    </g><g data-build="4">
+    <path d="M1390 92 Q 1450 92 1500 240" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 192 Q 1450 192 1496 248" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 292 Q 1440 292 1490 292" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 392 Q 1450 392 1496 336" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1390 492 Q 1450 492 1500 344" class="ink" marker-end="url(#ah2)"></path>
+    <path d="M1520 210 q 80 -30 160 0 l 2 160 q -82 30 -164 0 z" class="ink" style="fill:url(#hatch2);"></path>
+    <path d="M1520 210 q 80 30 160 0" class="ink"></path>
+    <text x="1600" y="190" text-anchor="middle" style="font-size:30px;">Index</text>
+    <text x="1600" y="428" text-anchor="middle" class="dim" style="font-size:28px;">vectors at rest</text>
+    </g>
+  </svg>
