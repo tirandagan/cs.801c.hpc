@@ -1,0 +1,20 @@
+# c0_pilot.txt - job C0's pilot: a few repetitions of the points most likely to
+# fail for reasons of size, before C1 depends on them. Its rows are plumbing
+# checks: the file is named c0pilot and is not a source of numbers for the paper.
+#
+# Largest sweep point in both formats: 18.4 GB of pinned host memory, the same
+# on the device, and the CPU arm at its largest N.
+--impl gpu_warp --format fp32 --n 3000000
+--impl gpu_warp --format int8 --n 3000000
+--impl cpu_simd_omp --format fp32 --n 3000000 --threads 16
+--impl cpu_simd_omp --format int8 --n 3000000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 1000000 --threads 1
+# Launch batching at re-rank depth.
+--impl gpu_warp --format fp32 --n 1000
+--impl gpu_warp --format int8 --n 1000
+# The ablation row.
+--impl gpu_tree --n 100000
+# Host-selection timing: select_ms at both corpus sizes and at both ends of the ladder.
+--impl two_stage --n 1000000 --window 101
+--impl two_stage --n 1000000 --window 100000
+--impl two_stage --n 3000000 --window 101

@@ -9,10 +9,13 @@ that measures what exact top-K cosine scoring of embedding vectors costs on NVID
 how an error-bounded 8-bit code changes that cost. The thesis under test: at one query, time is set
 by the bytes moved across each link (PCIe, device memory) plus a launch constant.
 
-**There is no benchmark source yet.** The repo holds the specification, the research record behind
-it, task documents and a Claude Code workflow toolchain (`.claude/commands/`, `.claude/agents/`,
-`.claude/skills/`). `smoke/` is a JARVIS toolchain check, not the benchmark. An unscaffolded tree is
-the expected state, not an error.
+**The benchmark source exists but has never been built** (state on 2026-10-04). `src/`, `include/`,
+`Makefile` and `jobs/` were written on a Mac with no CUDA; no file has been through `nvcc` and no
+kernel has run. Task 005 section 19 says what is unverified and how to continue. The offline study
+in `analysis/` is real and has run: its results are in `results/offline/` and Task 004 section 12.
+The repo also holds the specification, the research record behind it, task documents and a Claude
+Code workflow toolchain (`.claude/commands/`, `.claude/agents/`, `.claude/skills/`). `smoke/` is a
+JARVIS toolchain check, not the benchmark.
 
 `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` is the single source of
 truth (adopted 2026-10-04). Spec v1 (`…_spec_final.md`) sits beside it unchanged as the record of
@@ -112,7 +115,7 @@ smoke/      JARVIS toolchain check (Task 002); not the benchmark
 through `include/`. Device code (`__global__`, `<<< >>>`, `__shared__`) never appears in a `.cpp`.
 Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
-`ai_docs/` (with `smoke/`, the only part that exists today):
+`ai_docs/`:
 
 - `docs/tiran_project/` — the specs, v1 and v2 **side by side, never overwritten**, with the change
   log in `docs/spec_changelog.md`; the proposal decks; `proposal_deck_v2_extract/` (the v2 deck's
@@ -136,9 +139,12 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
 ## Build and run
 
-Development is on macOS with **no local CUDA**; all builds and runs happen on **JARVIS, Stevens'
-SLURM cluster** (not the Jarvis Labs cloud), over SSH. Code that only compiled locally does not
-exist yet. Python work in `analysis/` is safe locally, including the whole offline study.
+Development is on macOS with **no local CUDA**; builds and runs happen on **JARVIS, Stevens'
+SLURM cluster** (not the Jarvis Labs cloud), over SSH, and every number in the paper comes from
+there. A second Linux or WSL machine with an NVIDIA GPU may be used to build and validate, never
+for quoted timings; it needs a CUDA toolkit of version 11 or later (`-std=c++17`) and builds with
+`make ARCH=sm_XY MARCH=native`. Python work in `analysis/` is safe locally, including the whole
+offline study.
 `setup_environment.md` owns the rsync-push / remote-`make` / rsync-pull-`results/` loop; do not
 duplicate it. The cluster knowledge base is `ai_docs/docs/jarvis/README.md` (partitions, job
 scripts, verified module names); read it before touching anything remote.
@@ -157,6 +163,8 @@ with `numactl` and fail loudly if the allocation has no cores there. Login nodes
 ```bash
 make ARCH=sm_XY                 # the build. Never hand-compose nvcc lines for the project build —
                                 # it bypasses the shared flag set that makes comparisons fair
+make ARCH=sm_XY MARCH=native    # off JARVIS only: MARCH defaults to sapphirerapids, which stops
+                                # with an illegal instruction on any other CPU
 make probe                      # bin/device_probe, prints the -arch to use
 make validate                   # ./bin/vecsim --validate
 make clean                      # rm -rf build bin
@@ -371,7 +379,8 @@ describe v1.
 **Commits** use Conventional Commits (`feat|fix|refactor|style|docs|chore|perf|test`), subject under
 50 chars, imperative, lowercase, no trailing period, body wrapped at 72 explaining what and why. One
 comprehensive commit per work session is preferred over fragmenting; `git add -p` only for genuinely
-unrelated changes. There is no git remote configured.
+unrelated changes. The remote is `origin` (GitHub); work is committed to `main` and pushed only
+when the author asks.
 
 **Out of scope** (spec v2 §20): the index algorithms, a vector database, PostgreSQL or pgvector, the
 embedding model, a full RAG app. **Deferred to the final:** multi-node execution with GPU-aware MPI,

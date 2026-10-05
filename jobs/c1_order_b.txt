@@ -1,0 +1,66 @@
+# c1_order_b.txt - job C1, the single-GPU sweep in one of two shuffled orders.
+#
+# One configuration per line, in the flag syntax of bin/vecsim. 52 lines:
+#   gpu_warp      fp32, int8 x N in 10^2 .. 3x10^6                      14
+#   cpu_simd_omp  fp32, int8 x 1 and 16 threads x the same seven N      28
+#   gpu_tree      fp32 at N = 10^5 (ablation row)                        1
+#   two_stage     N in 10^6, 3x10^6 x W in 12, 38, 101 (offline widths)  6
+#   two_stage     N = 10^6 x W in 10^3, 10^4, 10^5 (break-even ladder)   3
+# N <= 10^4 is "re-rank depth"; N >= 10^5 is "exact search over a shard".
+#
+# Order: Python random.Random(8102).shuffle of the list in generation order
+# (formats, then N, then gpu_warp / cpu 1 thread / cpu 16 threads; gpu_tree;
+# two_stage). Both order files hold the same set. Do not edit one of them
+# without the other: the two runs of C1 must cover identical configurations.
+--impl two_stage --n 3000000 --window 12
+--impl cpu_simd_omp --format fp32 --n 100 --threads 16
+--impl cpu_simd_omp --format fp32 --n 10000 --threads 1
+--impl gpu_tree --n 100000
+--impl gpu_warp --format int8 --n 300000
+--impl gpu_warp --format fp32 --n 3000000
+--impl gpu_warp --format fp32 --n 100
+--impl cpu_simd_omp --format fp32 --n 1000000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 1000000 --threads 1
+--impl cpu_simd_omp --format int8 --n 1000 --threads 1
+--impl cpu_simd_omp --format int8 --n 100 --threads 16
+--impl cpu_simd_omp --format int8 --n 1000000 --threads 16
+--impl gpu_warp --format fp32 --n 10000
+--impl gpu_warp --format int8 --n 100000
+--impl two_stage --n 1000000 --window 10000
+--impl two_stage --n 3000000 --window 101
+--impl cpu_simd_omp --format fp32 --n 3000000 --threads 16
+--impl gpu_warp --format int8 --n 10000
+--impl cpu_simd_omp --format int8 --n 100 --threads 1
+--impl two_stage --n 1000000 --window 12
+--impl cpu_simd_omp --format int8 --n 3000000 --threads 1
+--impl cpu_simd_omp --format int8 --n 10000 --threads 16
+--impl two_stage --n 1000000 --window 100000
+--impl gpu_warp --format fp32 --n 1000
+--impl gpu_warp --format fp32 --n 300000
+--impl cpu_simd_omp --format fp32 --n 1000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 10000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 300000 --threads 16
+--impl gpu_warp --format int8 --n 3000000
+--impl two_stage --n 1000000 --window 38
+--impl cpu_simd_omp --format int8 --n 300000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 3000000 --threads 1
+--impl gpu_warp --format fp32 --n 1000000
+--impl cpu_simd_omp --format int8 --n 1000 --threads 16
+--impl cpu_simd_omp --format int8 --n 10000 --threads 1
+--impl cpu_simd_omp --format int8 --n 1000000 --threads 1
+--impl cpu_simd_omp --format fp32 --n 100 --threads 1
+--impl cpu_simd_omp --format fp32 --n 100000 --threads 1
+--impl gpu_warp --format int8 --n 1000
+--impl cpu_simd_omp --format int8 --n 3000000 --threads 16
+--impl two_stage --n 1000000 --window 101
+--impl cpu_simd_omp --format fp32 --n 300000 --threads 1
+--impl cpu_simd_omp --format int8 --n 100000 --threads 1
+--impl gpu_warp --format int8 --n 100
+--impl gpu_warp --format int8 --n 1000000
+--impl cpu_simd_omp --format fp32 --n 100000 --threads 16
+--impl cpu_simd_omp --format fp32 --n 1000 --threads 1
+--impl gpu_warp --format fp32 --n 100000
+--impl two_stage --n 3000000 --window 38
+--impl cpu_simd_omp --format int8 --n 300000 --threads 1
+--impl cpu_simd_omp --format int8 --n 100000 --threads 16
+--impl two_stage --n 1000000 --window 1000

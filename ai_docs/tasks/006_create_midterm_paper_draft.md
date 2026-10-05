@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents plus a Python phase (sections 1, 2, 4, 6, 9, 11 of `task_template.md`; kernel and memory sections do not apply)
 **Created:** 2026-10-04
-**Status:** In progress (Phase 1). Approved 2026-10-04. Phase 2 Task 2.2 done, and first drafts of the four concept figures exist on the design canvas
+**Status:** In progress. Approved 2026-10-04. Phase 1 complete 2026-10-04 (the skeleton builds: 5 pages, PENDING markers, 18 references in one column). Phase 2: Task 2.2 done and first drafts of the four concept figures exist on the design canvas, not yet reviewed by the author. Phases 3 to 5 not started. Open decision: reference list with author lists shortened to "et al." (current) or full lists with three references cut
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); the paper describes spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 5 and 6
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M2, M9), `01_position_ieee.md` (skeleton)
@@ -19,11 +19,11 @@
 |---|---|---|---|
 | [001](001_batched_query_impact_analysis.md) Batched-query impact analysis | Never implemented; **now incorrect** (A100 figures, Q sweep, tiled arm, three-arm premise) | **Do not implement.** Marked superseded. Still worth reading: §5 (analysis of deck v2) and §6 (course vocabulary, Week 2 only) | – |
 | [002](002_create_jarvis_hello_gpu_smoke_test.md) JARVIS smoke test | Implemented and committed; still correct | Nothing. Task 005 lifts three pieces of its code | – |
-| [003](003_create_spec_v2_midterm_scope.md) Spec v2, contracts, predictions | New | **Implement first.** Everything below builds against its names, CSV schema and thresholds | 1 |
-| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | New | Implement. No GPU needed; settles H3, H4, H5 | 2 |
-| [005](005_build_midterm_benchmark.md) Midterm benchmark build | New | Implement. Ends with the three jobs you submit | 2 |
-| **006** (this file) Paper draft, figures, results pipeline | New | Phases 1 to 3 start with 003; phases 4 and 5 need 004 and 005's outputs | 2, then 3 |
-| [007](007_create_proposal_deck_v3.md) Proposal deck v3 | New | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
+| [003](003_create_spec_v2_midterm_scope.md) Spec v2, contracts, predictions | **Done** (`636869a`) | Nothing | 1 |
+| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | **Phases 1 to 4 done.** H3, H4 and H5 measured at 10^5 and 10^6; results in `results/offline/`, findings in its [section 12](004_build_offline_fidelity_study.md#12-progress-and-findings-2026-10-04) | Phase 5 (verdict file) on "proceed", then review | 2 |
+| [005](005_build_midterm_benchmark.md) Midterm benchmark build | **In progress.** Source for every arm, the Makefile and the job scripts are written (2026-10-04) but have **never been compiled with nvcc or run on a GPU** | Continue from its [section 19](005_build_midterm_benchmark.md#19-handover-state-on-2026-10-04-and-how-to-continue): build and validate on a machine with CUDA, then the three jobs you submit | 2 |
+| **006** (this file) Paper draft, figures, results pipeline | **In progress.** Phase 1 done (skeleton builds); first drafts of the four concept figures on the canvas, not reviewed | Phases 2 and 3 next; phases 4 and 5 need 004 and 005's outputs | 2, then 3 |
+| [007](007_create_proposal_deck_v3.md) Proposal deck v3 | Approved, **not started** | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
 
 ```
 003 ──┬──► 004 ───────────────┐

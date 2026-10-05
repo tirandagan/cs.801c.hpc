@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
 **Created:** 2026-10-04
-**Status:** Approved 2026-10-04; not started (waits for Task 003 Phase 2). Validate-only job deviation authorized, see section 2
+**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written but **has never been compiled with nvcc or run on a GPU**: it was written on a Mac with no CUDA while JARVIS was unreachable. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
@@ -393,29 +393,39 @@ srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file j
 **Goal:** `bin/vecsim --validate` passes for the CPU arms and a results row can be written
 
 - [ ] **Task 1.1:** Create the build — `Makefile` (shared flags, `make probe`, `make validate`, `make clean`)
+  - Written 2026-10-04, not yet run: `Makefile`. `MARCH` is a variable beside `ARCH` (default `sapphirerapids`), see section 19
 - [ ] **Task 1.2:** Create the shared headers — `include/cuda_utils.h`, `timing.h`, `data_gen.h`, `quantize.h`, `validation.h`, `kernels.h`
+  - Written 2026-10-04, not compiled: all six, in `include/`
 - [ ] **Task 1.3:** Create `src/main.cpp` — CLI, generation, encoding, dispatch, validation, console header, CSV writer
+  - Written 2026-10-04, not compiled: `src/main.cpp`, and `src/gpu_runtime.cu` (not in the plan: the checked wrappers for device discovery, pinned memory and synchronization that let `main.cpp` stay free of CUDA headers)
 - [ ] **Task 1.4:** Implement `src/cpu_oracle.cpp` and `src/cpu_simd_omp.cpp`
+  - Written 2026-10-04, not compiled with the project flags: both files
 - [ ] **Task 1.5:** Add the golden-code check against Task 004's sample
+  - Written 2026-10-04: `analysis/export_golden.py` turns the `.npz` sample into a flat binary the C++ can read, `results/offline/golden_codes_cliprange.bin` (64 vectors, the 99,000-row centre, the chosen ε); `vecsim --golden <path>` compares codes byte for byte and needs no GPU. Not yet run through the real build
 
 ### Phase 2: Warp kernel, calibration and two-stage
 **Goal:** the headline arm validates in both formats
 
 - [ ] **Task 2.1:** Implement `src/gpu_warp.cu` (FP32, int8) with its launch wrapper and launch batching
+  - Written 2026-10-04, not compiled: `src/gpu_warp.cu`
 - [ ] **Task 2.2:** Implement `src/calibrate.cu` and `--calibrate`
+  - Written 2026-10-04, not compiled: `src/calibrate.cu`, `src/device_probe.cu` (for `make probe`)
 - [ ] **Task 2.3:** Implement `src/two_stage.cpp` with per-phase timing and the composed sum
+  - Written 2026-10-04, not compiled: `src/two_stage.cpp`. Window widths from Task 004: 12, 38, 101 (default 101)
 
 ### Phase 3: Shard scan and tree kernel
 **Goal:** the scale arm and the ablation rung exist
 
 - [ ] **Task 3.1:** Implement `src/gpu_shard.cu` (one OpenMP thread per device, device-side fill at large N)
+  - Written 2026-10-04, not compiled: `src/gpu_shard.cu`
 - [ ] **Task 3.2:** Implement `src/gpu_tree.cu` (spec v1 two-kernel design)
+  - Written 2026-10-04, not compiled: `src/gpu_tree.cu`
 
 ### Phase 4: Readers and job scripts
 **Goal:** results can be read, and jobs can be submitted
 
-- [ ] **Task 4.1:** Create `analysis/load_results.py` and `analysis/analyze.py` — typed loader, expected columns from `config.py`, median, order-statistic interval, minimum, derived scopes
-- [ ] **Task 4.2:** Create `jobs/validate.sbatch`, `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch` — provenance block from the smoke test, NUMA binding with a loud failure if the allocation has no local cores, randomized configuration order in C1 with the sweep run twice, `--gres=gpu:4` for C2
+- [ ] **Task 4.1:** (not started) Create `analysis/load_results.py` and `analysis/analyze.py` — typed loader, expected columns from `config.py`, median, order-statistic interval, minimum, derived scopes
+- [ ] **Task 4.2:** (written 2026-10-04, never submitted: the four scripts, the shuffled orders `jobs/c1_order_a.txt` and `c1_order_b.txt`, and two files beyond the plan, `jobs/c0_pilot.txt` and `jobs/c2_order.txt`) Create `jobs/validate.sbatch`, `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch` — provenance block from the smoke test, NUMA binding with a loud failure if the allocation has no local cores, randomized configuration order in C1 with the sweep run twice, `--gres=gpu:4` for C2
 
 ### Phase 5: Basic code validation (AI-only)
 - [ ] **Task 5.1:** `make clean && make ARCH=sm_90` on the login node, zero warnings; `uv run ruff check` and `uv run mypy` on the readers
@@ -481,3 +491,52 @@ sbatch jobs/c0_calibrate.sbatch       # 👤 partition gpu-h100sxm, --gres=gpu:1
 - **The schema is frozen by the first file C0 writes.** Any column forgotten now is appended at the end later, never inserted.
 - **`.claude/` agents and commands still describe v1.** They will give stale advice (three arms, `kRelTolerance` against a CPU serial reference) until repurposed; this task follows spec v2 where they disagree.
 - **The final project inherits this code.** `gpu_shard`'s shard-per-device structure is the shape the GPU-aware MPI version needs, and `cpu_simd_omp` is the OpenMP arm the final requires.
+
+---
+
+## 19. Handover: state on 2026-10-04 and how to continue
+
+**What exists.** `Makefile`, six headers in `include/`, ten sources in `src/` (about 3,300 lines,
+`main.cpp` is 1,800 of them), the job scripts and sweep-order files in `jobs/`, the golden-code
+exporter and its exported sample. Phases 1 to 3 and Task 4.2 are written; Task 4.1 (the Python
+readers) and phases 5 to 7 are not started.
+
+**What has not happened.** No file has been through `nvcc`. No kernel has run. No job has been
+submitted. The code was written on a Mac without CUDA, on an evening when JARVIS did not resolve
+(no VPN). The only checks possible there are a clang syntax pass in CUDA mode against stub headers
+and real execution of the host-only pieces; that pass was still running when this section was
+written, so treat every box in section 11 as unchecked until `make` and `--validate` have passed
+on real hardware. Expect compile errors on the first build.
+
+**Decisions taken while writing, all of which the author can overrule:**
+
+- `MARCH` is a Makefile variable beside `ARCH`, default `sapphirerapids`. The flag set is still one
+  variable for every translation unit. Reason: a binary built with `-march=sapphirerapids` stops
+  with an illegal instruction on any other CPU, and a second machine is now in play.
+- Default `--eps` is Task 004's committed value, 0.0006991303342533862. Window widths for
+  `two_stage` are 12, 38 and 101 (default 101), from the 10^6 offline run; the C1 order files add
+  1,000, 10,000 and 100,000 at N = 10^6 for H6's break-even report. Source:
+  [predictions file, section 8](../prep/midterm_predictions.md).
+- `--golden <path>` checks the C++ encoder against Task 004's reference codes without a GPU.
+
+**To continue on a machine with CUDA.** The build commands are in the comment at the top of the
+`Makefile`. In short:
+
+```bash
+# JARVIS login node (compile only; never run the binary there)
+module load cuda12.8/toolkit && make
+
+# any other Linux machine or WSL with an NVIDIA GPU
+make probe MARCH=native                 # prints arch=sm_XY
+make ARCH=sm_XY MARCH=native && make validate
+compute-sanitizer ./bin/vecsim --validate --n 1000
+```
+
+Requirements on that machine: a CUDA toolkit of version 11 or later (`nvcc` accepts `-std=c++17`
+only from 11.0), which in turn needs a GPU that toolkit still targets, and GCC with OpenMP. A card
+of the GTX 600 or 700 generation cannot build this: the last toolkit that targets it is 10.2.
+
+**Then, in order:** fix what the first build reports; `--validate` at N ∈ {100, 1,000, 4,097};
+`compute-sanitizer` on the validate path (Task 5.3, through `jobs/validate.sbatch` on JARVIS, which
+Claude may submit under the section 2 deviation); the static review of Task 5.2; Task 4.1; then
+the author's three jobs.

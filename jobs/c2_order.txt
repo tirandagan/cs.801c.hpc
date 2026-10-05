@@ -1,0 +1,23 @@
+# c2_order.txt - job C2, the shard sweep (spec v2 section 24, H7).
+#
+# One configuration per line. --n is the TOTAL over all devices; gpu_shard
+# splits it into --gpus equal shards and fills each on its device.
+# Not shuffled: if the job is cut short, the strong-scaling points, which H7's
+# refutation rule needs, are already on disk.
+#
+# Strong scaling: 4 x 10^6 vectors in total, on 1, 2 and 4 devices.
+--impl gpu_shard --format fp32 --n 4000000 --gpus 1
+--impl gpu_shard --format fp32 --n 4000000 --gpus 2
+--impl gpu_shard --format fp32 --n 4000000 --gpus 4
+--impl gpu_shard --format int8 --n 4000000 --gpus 1
+--impl gpu_shard --format int8 --n 4000000 --gpus 2
+--impl gpu_shard --format int8 --n 4000000 --gpus 4
+# Weak scaling: 10^6 per device. The four-device point is the 4 x 10^6 line above.
+--impl gpu_shard --format fp32 --n 1000000 --gpus 1
+--impl gpu_shard --format fp32 --n 2000000 --gpus 2
+--impl gpu_shard --format int8 --n 1000000 --gpus 1
+--impl gpu_shard --format int8 --n 2000000 --gpus 2
+# int8 at 10^7 per device (reported, no threshold).
+--impl gpu_shard --format int8 --n 10000000 --gpus 1
+--impl gpu_shard --format int8 --n 20000000 --gpus 2
+--impl gpu_shard --format int8 --n 40000000 --gpus 4
