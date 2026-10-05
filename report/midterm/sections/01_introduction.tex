@@ -4,12 +4,26 @@
 \label{sec:intro}
 
 Semantic retrieval ranks stored text by the cosine similarity between a query embedding
-and the embeddings of the stored items. At scale the first pass is approximate. An index
-returns a set of candidates quickly and misses some of the true neighbors. A second pass
-then scores the candidates exactly. This paper studies that second pass on its own, for
-one query against $N$ candidates of 1{,}536 dimensions. We treat two regimes
-separately and call them \emph{re-rank depth} ($N \le 10^4$) and \emph{exact search
-over a shard} ($N \ge 10^5$).
+and the embeddings of the stored items. Systems that hold many items answer a query in
+two passes. The first pass uses an index, such as a graph over the vectors or a set of
+inverted lists that hold compressed codes~\cite{johnson2021billion}. It visits a small
+part of the corpus, often compares the query with the compressed codes in place of the
+stored vectors, and returns a set of candidates. This pass is fast and approximate,
+which means that some of the true nearest neighbors can be missing from the candidates.
+The second pass fetches the full-precision vector of each candidate, computes the
+similarity again from it and reorders the candidates~\cite{gao2024rabitq}. It is
+usually called re-ranking or rescoring.
+
+Three terms recur in this paper. An \emph{exact score} is the cosine computed from the
+stored 32-bit vectors, so its only error is floating-point rounding. A \emph{coarse
+score} is computed from a shortened copy of a vector and differs from the exact score by
+a bounded amount. The \emph{exact top $K$} is the set of $K$ candidates with the largest
+exact scores, which is what scoring every candidate at full precision returns. We study
+the second pass on its own, as exact scoring of one query against $N$ candidates of
+1{,}536 dimensions. How the candidates were chosen is outside our scope. We treat two
+regimes separately. At \emph{re-rank depth} ($N \le 10^4$) the candidates come from an
+index. In \emph{exact search over a shard} ($N \ge 10^5$) every vector in one partition
+of the corpus is scored and no index is involved.
 
 That a GPU outruns a CPU on brute-force similarity is an old result, and the standard
 formulation is a matrix product followed by a selection
@@ -27,11 +41,16 @@ bound requires on text embeddings of this size.
 In this paper we treat the reduced copy as a data-reduction step with a stated error
 bound.
 We take the quantizer of the SZ compressor~\cite{tao2017sz} and hold its rate at eight
-bits so that the codes can be scored without decompression. We then rescore at full
-precision every candidate that the bound cannot exclude (Fig.~\ref{fig:pipeline}).
-Because the window is rescored exactly, the returned top $K$ is exact. A loose bound
-makes the window wider and the query slower, but it cannot change the answer. We judge
-the reduced scan against a plain full-precision scan on one and on four GPUs.
+bits so that the codes can be scored without decompression. The second pass then has
+three steps of its own (Fig.~\ref{fig:pipeline}). A \emph{reduced scan} reads the 8-bit
+codes of all $N$ candidates and gives each one a coarse score. The host then keeps a
+\emph{window}, which holds every candidate whose coarse score is close enough to the
+$K$-th best that the bound cannot exclude it. An \emph{exact rescore} computes the exact
+scores of the window from the 32-bit vectors. The reduced scan works on shortened data,
+as an index's first pass often does. Unlike an index, it reads every candidate and it
+carries a bound, so no member of the exact top $K$ can fall outside the window. A loose
+bound makes the window wider and the query slower, but it cannot change the answer. We
+judge the reduced scan against a plain full-precision scan on one and on four GPUs.
 
 None of this is a new algorithm. Our contributions are measurements, and each one is
 tied to a prediction that we committed to version control before the data existed.
@@ -54,10 +73,11 @@ tied to a prediction that we committed to version control before the data existe
 \begin{figure*}[t]
   \centering
   \paperfig{concept-1-pipeline}{\textwidth}{2.71in}
-  \caption{Exact scoring after an approximate first pass, and where the bytes move. The
-  8-bit codes cross PCIe to the device (1), and the device scans them (2) and returns
-  $N$ coarse scores (3). The host selects a window and gathers its FP32 rows (4) and
-  sends them to the device (5), which rescores them (6) and returns the scores (7). The
-  bars at the bottom show which phases each timing scope includes.}
+  \caption{The second pass with a reduced scan, and where the bytes move. The 8-bit
+  codes cross PCIe to the device (1), and the device scans them (2) and returns $N$
+  coarse scores (3). The host selects a window and gathers its FP32 rows (4) and sends
+  them to the device (5), which rescores them (6) and returns their exact scores (7).
+  The index that would supply the candidates at re-rank depth is not shown. The bars at
+  the bottom show which phases each timing scope includes.}
   \label{fig:pipeline}
 \end{figure*}

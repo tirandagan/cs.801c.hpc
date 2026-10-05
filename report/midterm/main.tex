@@ -41,25 +41,25 @@ Hoboken, NJ}}
 
 \begin{abstract}
 % One paragraph of 150 to 250 words; no math, symbols, citations or footnotes.
-Retrieval systems score a query embedding exactly against a set of candidate vectors
-after an approximate first pass. With a single query every candidate is read once, so
-on a GPU we expect the cost to come from the bytes that move over each link (device
-memory and the host connection) and from a fixed launch cost, with arithmetic playing a
-minor part. We test this model on NVIDIA H100 GPUs for vectors of 1,536 dimensions, with
-constants calibrated inside the benchmark and predictions committed before the timed
-runs. We then apply an error-bounded 8-bit code, the quantizer of the SZ compressor
-held at a fixed rate. The codes are scored in the compressed domain, and the candidates
-that the error bound cannot exclude are rescored at full precision, which returns the
-exact top ten. On one million real text embeddings the bound was never violated, the
-guaranteed window had a median of \result{h4.wcert.k10.n1e6} candidates, and prediction
-with entropy coding would add a factor of \result{h5.gain.n1e6} over the fixed-rate
-code. On the GPU the 8-bit scan ran \result{h1.ratio.n1e6} times faster than the
-full-precision scan at one million candidates, and four GPUs scanned four shards at a
-parallel efficiency of \result{h7.eff.int8}. Our prediction that a GPU fed over the
-host link does not beat a vectorized 16-thread CPU at one query
-\result{h2.verdict.s}. Filtering by a bound and refining exactly is decades old. What
-we contribute is a set of pre-registered measurements of its cost on current hardware
-and real embeddings.
+Retrieval systems match a query to stored text in two passes. An index returns
+candidates quickly and may miss true neighbors. A second pass then scores each candidate
+from its full-precision vector, which we call exact scoring. We study its cost on a
+GPU. With one query every candidate is read once, so we expect the cost to follow the
+bytes moved over each link plus a fixed launch cost. We test this model on NVIDIA H100
+GPUs for vectors of 1,536 dimensions, with predictions committed before the timed runs.
+We then cut the bytes the second pass reads with an error-bounded 8-bit code, the SZ
+quantizer held at a fixed rate. A scan of the codes gives every candidate a coarse
+score with a known error bound. Only candidates the bound cannot exclude are rescored
+at full precision, and the resulting top ten matches a full-precision scan. On one
+million real text embeddings the bound was never violated, the guaranteed window had a
+median of \result{h4.wcert.k10.n1e6} candidates, and prediction with entropy coding
+would add a factor of \result{h5.gain.n1e6}. On the GPU the 8-bit scan ran
+\result{h1.ratio.n1e6} times faster than the full-precision scan at one million
+candidates, and four GPUs scanned four shards at a parallel efficiency of
+\result{h7.eff.int8}. Our prediction that a GPU fed over the host link does not beat a
+vectorized 16-thread CPU at one query \result{h2.verdict.s}. This filter-and-rescore
+idea is decades old. We contribute pre-registered measurements of its cost on current
+hardware and real embeddings.
 \end{abstract}
 
 \begin{IEEEkeywords}

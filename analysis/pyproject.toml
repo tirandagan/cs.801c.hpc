@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Offline fidelity study and results analysis for the CUDA vector similarity benchmark"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "faiss-cpu==1.15.1",  # exact pin: the HNSW build and the counters are release-specific
     "huggingface-hub>=2.1.1",
     "matplotlib>=3.11.2",
     "numpy>=2.5.3",

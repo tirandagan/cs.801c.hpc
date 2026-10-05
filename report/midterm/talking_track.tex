@@ -147,9 +147,20 @@ mean similar things get similar lists. To answer a question, the system turns th
 question into its own list and looks for the stored lists that are closest to it.
 Closeness is measured with cosine similarity.
 
-Real systems do this in two passes. A fast index makes a rough first pass and hands
-back candidates. A second pass scores those candidates exactly. My project is only
-about that second pass: one question against $N$ candidates.
+Real systems do this in two passes. A fast index makes a rough first pass. It looks at
+a small part of the stored lists, often at compressed copies of them, and hands back
+candidates. It is quick, and it can miss some of the true best matches. A second pass
+then takes the full-precision list of each candidate and computes the similarity from
+it. That is what I mean by exact scoring: the score comes from the full numbers, with
+nothing rounded away. My project is only about that second pass: one question against
+$N$ candidates.
+
+My method is a shortcut inside the second pass, and it has two steps of its own. First
+I scan a one-byte copy of every candidate. That gives each one a rough score with a
+known error limit. Then I rescore at full precision only the candidates that the limit
+cannot rule out. My rough scan is not the index. The index skips most of the data and
+can miss a match. My scan reads every candidate, and the error limit tells me which
+ones to keep, so none of the true top ten can be lost.
 
 I look at two sizes. Up to ten thousand candidates I call re-rank depth. From a hundred
 thousand to three million I call exact search over a shard. The claims about bytes are

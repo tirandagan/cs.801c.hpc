@@ -1,7 +1,7 @@
 # Midterm predictions and refutation rules
 
 **Status:** first version, written 2026-10-04 before any benchmark code or job exists.
-**Belongs to:** spec v2 §16, §17 (`../docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md`).
+**Belongs to:** spec v2 §16, §17 (`../docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md`); H8 belongs to spec v3 §16, §25 (`../docs/tiran_project/cuda_vector_similarity_benchmark_spec_v3.md`).
 **Task:** `../tasks/003_create_spec_v2_midterm_scope.md`, Phase 2.
 
 This file is the pre-registration. It is committed twice, and the order of those commits in
@@ -11,6 +11,7 @@ This file is the pre-registration. It is committed twice, and the order of those
 |---|---|---|
 | First | before job C0 and before the offline study computes any statistic (Task 004, Phase 2). Setting up the project, downloading the data and computing the exact reference ranking may precede it | everything below except section 8 |
 | Second | after C0 and after the offline study at 10^4 and 10^5; before job C1 and before the offline run at 10^6 | section 8: calibrated constants, predicted times, predicted window widths, the chosen ε |
+| Third | 2026-10-05 or later, before any index is built on any slice of the corpus | H8 in section 4 and its entry in section 9 |
 
 No number in this file comes from the smoke test or from the 4,000-row pilot. Both exist; neither
 is an input.
@@ -145,6 +146,48 @@ Deviation of a measurement from the model: D = (T_measured − T_model) / T_mode
 - **Secondary, registered:** weak scaling at 10^6 per device: T₄(4×10^6) / T₁(10^6) ≤ 1.25.
 - **Reported, no threshold:** the 8-bit scan at 10^7 per device (4×10^7 on the node), and the
   number of vectors that fit per device in each format.
+
+### H8: an index at widely used default settings misses neighbours that the certified scan returns
+
+- **Data:** offline study, the 10^6 corpus (999,000 rows), the 1,000 held-out queries, K = 10. An
+  HNSW index built with one pinned release of FAISS (`IndexHNSWFlat`, inner product), M = 16,
+  efConstruction = 64: the values pgvector documents as its defaults, in another library's
+  implementation. efSearch ∈ {10, 20, 40, 80, 160, 320, 640}; 40 is pgvector's default and is the
+  headline cell. Build A adds the corpus in stored order; build B adds it in a permutation drawn
+  with seed 810. Each query is searched alone.
+- **Scoring:** a returned row is a hit if its FP64 score is at least s10 − τ, where s10 is the
+  oracle's tenth score and τ = 1e-6 + 1,536 · 2⁻²⁴ = 9.26e-5, the lossless tolerance of section 7
+  at its largest for unit-norm vectors. A query *misses* if it has fewer than ten hits. Recall by
+  row identity is reported beside it and decides nothing.
+- **Gate (no index number is read before it passes):** an exhaustive search of the vectors the
+  index itself stores has ten hits for every query, and its FP32 scores agree with the oracle's
+  within the section 7 tolerance. For the count of vectors read: an IVF search of every list
+  counts exactly the corpus size.
+- **Prediction (a), default effort:** at efSearch = 40, at least 10% of the queries miss.
+- **Refuted if** the upper end of the 95% Wilson interval of that share is below 10%. A share
+  below 10% whose interval still reaches 10% is reported as unresolved.
+- **Prediction (b), no effort on the grid is exact:** at every efSearch, 640 included, at least
+  one query misses.
+- **Refuted if** some efSearch on the grid has no miss.
+- **Both builds must give the same verdict** (rule 4, applied to builds). Otherwise the clause is
+  unresolved and both sets of numbers are printed. If only build A is run, the verdicts are
+  reported as coming from one build.
+- **Too bad is an instrument failure, not support** (rule 5, applied to recall). If mean recall at
+  efSearch = 40 is below 0.90 in either build, the build is re-examined (metric, parameters, row
+  mapping) and (a) is reported as invalid.
+- **Reported, no threshold:** full-precision vectors read per query (median, 99th percentile,
+  largest) at each effort, as a count and as a share of the corpus; the smallest efSearch whose
+  mean recall reaches 0.999, or "not reached"; the score shortfall at rank 10 for the queries that
+  miss; an IVF-Flat index with 1,000 lists (pgvector's guidance of rows/1,000; its default is 100)
+  at nprobe ∈ {1, 2, 4, 8, 16, 32, 64, 128}, 1 being pgvector's default. That an index reads fewer
+  vectors than a scan is true by design, so no threshold is set on it.
+- **Not tested:** pgvector itself, any other product, any query from outside the corpus, any time.
+- **If the gate fails, or (a) is refuted or invalid:** the paper carries one sentence in its
+  threats and no result paragraph.
+- **Wording:** "an HNSW index built with FAISS at pgvector's default parameter values". The index
+  is not a baseline that the scan beats: the comparator for exactness is the plain `fp32` scan.
+  The held-out queries are corpus rows, usually the easy case for an index, so the share is not
+  generalised to other queries in either direction.
 
 ---
 
@@ -333,3 +376,20 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     implementations job C1 times work on the node. They are seen before section 8 is filled,
     every threshold they bear on is in the first commit, they are in a file named `c0pilot`, and
     no number in the paper is taken from them.
+- **2026-10-05. H8 added, before any index was built on any slice of this corpus.** Spec v3,
+  change C13 (`../docs/spec_changelog.md`). The literature check behind it is section 8 of
+  `../docs/literature/related_work.md`: returning the exact top K is not new, and H8 does not say
+  it is. H8 is context for H4. No earlier threshold changed. Written knowing:
+  - the recorded exact scores: the tenth and the eleventh are within τ for 31 of the 1,000
+    queries, within 1e-6 for one (4.8e-7 apart), and never equal; the smallest gap between the
+    tenth and the hundredth is 0.043, so the saved top 100 always holds every row the tie rule
+    accepts;
+  - the recorded 8-bit result: the scan alone misses, by row identity, on 49 of the 1,000 queries
+    (recall 0.995), and the certified window on none;
+  - one published figure for pgvector's own HNSW: recall 0.968 at ef_search 40 with m = 16 and
+    ef_construction = 256 on the ANN-Benchmarks set `dbpedia-openai-1000k-angular` (a blog post of
+    2024-03-18; another build parameter, another implementation, another dataset).
+  - No index library was installed in `analysis/` when this was written. The pilot on the 10^5
+    corpus (build time, build determinism, the counters, the gate) runs after this entry is
+    committed, and its recall changes nothing above.
+  - The author may change the two thresholds until this entry is committed, not after.

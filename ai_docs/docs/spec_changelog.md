@@ -5,7 +5,8 @@ Versions are stored side by side in `tiran_project/` and never overwritten.
 | Version | File | Adopted | Status |
 |---|---|---|---|
 | v1 | `tiran_project/cuda_vector_similarity_benchmark_spec_final.md` | commit `26ede37`, moved in `c38324a` | superseded for the midterm; kept as the record of the original design |
-| v2 | `tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` | 2026-10-04 | current |
+| v2 | `tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` | 2026-10-04 | current, and the base that v3 amends |
+| v3 | `tiran_project/cuda_vector_similarity_benchmark_spec_v3.md` | approved 2026-10-05 | current, as a delta over v2: §1, §16, §20 and §25 change, the rest is read from v2 |
 
 ## v1 → v2 (2026-10-04)
 
@@ -30,3 +31,27 @@ Categories: 🟢 parameter-only, 🟡 additive, 🔴 breaking.
 | C10 | 🟡 | §17 | §17 | Results and calibration CSV schemas defined | No results exist yet, so the schema can be set once | Task 003 §4 |
 | C11 | 🟢 | – | §26 | Report in LaTeX IEEEtran, PDF figures, AI-use disclosure | Course format; author's decision | `40_verdict.md` M9 |
 | C12 | 🟢 | – | – | Course is CS 810-C; syllabus facts folded into the course knowledge base | Syllabus | `course_slides/course_knowledge_base.md` |
+
+## v2 → v3 (2026-10-05)
+
+Asked for by the author on 2026-10-05: can "exact rankings" be claimed as a contribution against
+approximate indexes? The investigation's answer is no (section 8 of `literature/related_work.md`).
+What it leaves is one context measurement, registered as H8 in `../prep/midterm_predictions.md`.
+The task that builds it is `../tasks/008_add_index_recall_comparator.md`. IDs continue from
+C12 so that no ID is used twice.
+
+| ID | Cat. | v2 | v3 | Change | Reason | Evidence |
+|---|---|---|---|---|---|---|
+| C13 | 🟡 | §1, §16, §20, §25 | §1, §16, §20, §25 | One library-built index (FAISS: HNSW at the parameter values pgvector documents as defaults, and IVF-Flat) becomes an offline recall comparator on the 10^6 corpus and the same queries; hypothesis H8 added. Implementing or tuning an index, running pgvector or any database, timing the index and comparing products stay out | The paper says an index "misses some of the true neighbors" with no number and no citation. The measurement puts the certificate of §22 beside what an index returns on the same queries. It is context for H4 and no new claim | `literature/related_work.md` §8; `../prep/midterm_predictions.md` H8 and its section 9 entry |
+
+**Gate for C13.** The workflow asks for `make clean && make` and `--validate` after every change.
+C13 changes no file under `src/`, `include/`, `Makefile` or `jobs/`, so the binary that validated on
+2026-10-05 is unchanged. The gate is recorded as not applicable to this change, approved by the
+author on 2026-10-05. `ruff` and `mypy` on `analysis/` are the gates that apply, inside Task 008.
+
+**Baselines.** No timing-relevant requirement changes, so no experiment baseline goes stale. No
+column of the results CSV changes.
+
+**Status.** Approved by the author on 2026-10-05, with the thresholds of H8 kept as written. The
+pointers in `CLAUDE.md` are updated. The commit `spec-v3 C13` is the author's to make. The branch
+`spec-update/2026-10-05` was not created, because another session was working in the same tree.

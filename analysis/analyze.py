@@ -17,8 +17,9 @@ its shards resident, its phase columns are the slowest device's, and its wall
 time around the parallel region is what H7 reads; two_stage is a pipeline, not
 a scan, so it has a composed and an executed (wall) time.
 
-The module also holds the two statistics the paper pipeline shares: the
-order-statistic interval and the percentile bootstrap of a ratio of medians.
+The module also holds the statistics the paper pipeline shares: the
+order-statistic interval, the percentile bootstrap of a ratio of medians, and
+the Wilson interval of a share of queries (H8).
 
 Usage, from the repository root:
     uv run --project analysis python -m analysis.analyze results/<file>.csv
@@ -30,6 +31,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import NormalDist
 from typing import Final
 
 import numpy as np
@@ -124,6 +126,26 @@ def percentile_interval(samples: npt.NDArray[np.float64]) -> tuple[float, float]
     tail = 100.0 * (1.0 - config.INTERVAL_COVERAGE) / 2.0
     lower, upper = np.percentile(samples, [tail, 100.0 - tail])
     return float(lower), float(upper)
+
+
+def wilson_interval(successes: int, count: int) -> tuple[float, float]:
+    """The 95% Wilson score interval of a share: successes out of count.
+
+    For a share of queries (predictions file, H8). The order-statistic
+    interval above is for a median and does not apply to a count out of n.
+    """
+    if count <= 0 or not 0 <= successes <= count:
+        raise ValueError(f"{successes} successes out of {count} is not a share")
+    z = NormalDist().inv_cdf(0.5 + config.INTERVAL_COVERAGE / 2.0)
+    share = successes / count
+    scale = 1.0 + z * z / count
+    centre = (share + z * z / (2.0 * count)) / scale
+    half = (
+        z
+        * math.sqrt(share * (1.0 - share) / count + z * z / (4.0 * count * count))
+        / scale
+    )
+    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 def ratio_of_medians(

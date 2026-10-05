@@ -2,6 +2,7 @@
 
 Verification pass of 2026-10-04 over the citation pool in `ai_docs/research/2026-10-04_midterm_debate/` (files 02,
 03, 21 to 24, 32, 40, 50). BibTeX for the shortlist and bench is in `verified_refs.bib`, beside this file.
+Section 8, the index recall check behind hypothesis H8, was added on 2026-10-05 from a separate pass.
 
 ## 1. How to use this file
 
@@ -57,6 +58,9 @@ covers weighted sums (a dot-product score is one) but not rankings.
 - Data location, transfer cost, offload threshold: `gregg2011where`, `wilkinson2024offload`. A tuned CPU baseline:
   `lee2010debunking`. The 2ε-interval quantizer with an exception path: `tao2017sz`. Tree and warp-shuffle
   reductions: `harrisNDreduction`, `luitjens2014reductions`.
+- That an approximate index returns fewer than all of the true neighbours: the definition of recall in
+  `malkov2020hnsw`, and pgvector's own documentation (section 8). A plain full-precision scan returns the exact
+  top K as well, so the exactness of the answer is not a contribution of this project.
 
 ## 3. Closest prior work
 
@@ -338,9 +342,10 @@ decoded size is 12,869,267,000 bytes in the datasets-server record and 12,679,72
 - **Open fact, versions of record.** RaBitQ, Extended RaBitQ, Quinn, Tao, Johnson and Hofmann were read as arXiv
   preprints; FEXIPRO, Xiang et al. and Hoefler-Belli as author-hosted PDFs. Check a quotation against the
   publisher's version before printing it.
-- **Not checked at all.** McCalpin's Sapphire Rapids slides, the OpenAI embeddings guide, the Qdrant, Elasticsearch,
-  Weaviate and pgvector documentation, the Hugging Face quantization blog post, Harris's 2012 transfer blog post,
-  and the remaining entries of files 02 and 03. None may be cited from this file.
+- **Not checked at all.** McCalpin's Sapphire Rapids slides, the OpenAI embeddings guide, the Qdrant, Elasticsearch
+  and Weaviate documentation, the Hugging Face quantization blog post, Harris's 2012 transfer blog post, and the
+  remaining entries of files 02 and 03. None may be cited from this file. (The pgvector README was opened on
+  2026-10-05; see section 8.)
 
 ### 7.3 Other records checked (not on the shortlist or bench)
 
@@ -362,6 +367,80 @@ Kuffo et al., SIGIR 2026; Abdelfattah et al., KBLAS, ACM TOMS 42(3), 2016 (10.11
 SC24 (10.1109/SC41406.2024.00095, arXiv:2407.04272: the venue the scout marked unverified is confirmed).
 
 VERIFIED [M], each by the DOI given in files 02 and 03: Garcia 2008 and 2010; Karpukhin 2020; Malkov and Yashunin
-2020; Jégou 2011 (ICASSP); cuSZ 2020; Di 2025 (survey); Milvus 2021; van Werkhoven 2014; Yu 2015 (SC); Reimers and
+2020 (raised to [F] for its introduction on 2026-10-05, section 8); Jégou 2011 (ICASSP); cuSZ 2020; Di 2025 (survey); Milvus 2021; van Werkhoven 2014; Yu 2015 (SC); Reimers and
 Gurevych 2019; Yang 2020; CAGRA 2024; Steck 2024. VERIFIED pages [F]: the NVIDIA cuVS "Refine" API reference;
 Whitehead and Fit-Florea, "Precision & Performance: Floating Point and IEEE 754 Compliance for NVIDIA GPUs."
+
+## 8. Index recall check (2026-10-05)
+
+A separate pass, made because the author asked whether "the pipeline returns the exact top 10 with a guarantee,
+while approximate indexes miss true neighbours" can be claimed as a novel contribution. Hypothesis H8
+(`../../prep/midterm_predictions.md`) and spec v3 §25 rest on this section. Method as in section 1; raw files were
+fetched on 2026-10-05.
+
+**Verdict: not novel, and not to be claimed.**
+
+1. Recall below 1 is the definition of approximate search (`malkov2020hnsw`), and pgvector's documentation says it
+   of its own indexes.
+2. An exact top k from a quantized scan with a deterministic bound is `weber1998vafile` and `li2017fexipro`
+   (section 6). Verdict M2 had already dropped the certified window as a method claim.
+3. Recall against search effort on one million 1,536-dimension OpenAI embeddings is public in benchmark posts (Katz,
+   below), and recall against bits on this project's own dataset is `gao2025extrabitq`.
+
+**Not found** (a bounded web search, not a novelty search): index recall at library-default parameters on
+`text-embedding-3-large` at 1,536 dimensions; index recall set beside a deterministic certificate on one corpus and
+one query set. Either would be a measurement on one dataset. It is context for claimed item 2 of section 2 and
+supports no new claim.
+
+**Opened at source in this pass**
+
+- **`malkov2020hnsw`** Yu. A. Malkov, D. A. Yashunin, "Efficient and Robust Approximate Nearest Neighbor Search Using
+  Hierarchical Navigable Small World Graphs," IEEE Trans. Pattern Anal. Mach. Intell. 42(4):824-836, 2020,
+  doi:10.1109/TPAMI.2018.2889473. VERIFIED [F] for its introduction only (record from Crossref; page 1 of the
+  arXiv:1603.09320 PDF, the version of 14 Aug 2018; the rest of the body was not read). Approximate search "relaxes
+  the condition of the exact search by allowing a small number of errors. The quality of an inexact search (the
+  recall) is defined as the ratio between the number of found true nearest neighbors and K." *Relation:* that an
+  index misses some true neighbours is its stated trade-off. Cite for the definition, never for a recall number.
+- **pgvector README** (no BibTeX entry; a footnote if it is used). pgvector project, `README.md` at tag v0.8.7,
+  https://github.com/pgvector/pgvector/blob/v0.8.7/README.md. VERIFIED [F] (raw file, 42,305 bytes, sha256
+  beginning `19cebadeeb8d3181`). "By default, pgvector performs exact nearest neighbor search, which provides
+  perfect recall." "You can add an index to use approximate nearest neighbor search, which trades some recall for
+  speed. Unlike typical indexes, you will see different results for queries after adding an approximate index."
+  HNSW: "`m` - the max number of connections per layer (16 by default)"; "`ef_construction` - the size of the
+  dynamic candidate list for constructing the graph (64 by default)"; "Specify the size of the dynamic candidate
+  list for search (40 by default)". IVFFlat: "a good place to start is `rows / 1000` for up to 1M rows and
+  `sqrt(rows)` for over 1M rows"; probes: "a good place to start is `sqrt(lists)`"; "Specify the number of probes
+  (1 by default)". The constants in the source at the same tag agree: `HNSW_DEFAULT_M 16`,
+  `HNSW_DEFAULT_EF_CONSTRUCTION 64`, `HNSW_DEFAULT_EF_SEARCH 40` (`src/hnsw.h`); `IVFFLAT_DEFAULT_LISTS 100`,
+  `IVFFLAT_DEFAULT_PROBES 1` (`src/ivfflat.h`). *Relation:* the source of H8's parameter values, and the vendor's
+  own statement that the scan is exact and the index is the approximation. It reports no measured recall.
+- **Katz, benchmark post** (grey literature; no BibTeX entry). J. Katz, "Distributed queries for pgvector," blog
+  post dated 2024-03-18, https://jkatz05.com/post/postgres/distributed-pgvector/. VERIFIED [F] (page HTML). Build
+  parameters "m: 16 ef_construction: 256"; dataset "dbpedia-openai-1000k-angular (1MM, 1536-dim)" from ANN
+  Benchmarks; one node, recall 0.852, 0.927, 0.968, 0.987, 0.992, 0.996, 0.998, 0.999 at ef_search 10, 20, 40, 80,
+  120, 200, 400, 800. The page states neither the embedding model nor K. *Relation:* the public figure nearest to
+  H8's headline cell, at a build parameter that is not pgvector's default, in pgvector's implementation, on another
+  dataset. Context for the prediction; not a comparison for the paper.
+- **Dimitropoulos and Mamoulis.** D. Dimitropoulos, N. Mamoulis, "ANN Search: Recall What Matters,"
+  arXiv:2606.04522, 3 Jun 2026. VERIFIED [A]. "what really matters in ANN search is the quality of the retrieved
+  results and not their overlap with the true kNN set." *Relation:* the counter-argument to any sentence saying an
+  exact answer is a better one; with Kuffo et al. (7.3). Cite for the position, not for a number.
+- **Douze et al., "The Faiss Library"** (7.3). Crossref record resolved again: IEEE Trans. Big Data 12(2):346-361,
+  2026, doi:10.1109/TBDATA.2025.3618474. Still VERIFIED [A]. BibTeX added as `douze2026faiss`.
+
+**Reported by the search agent and not re-opened here, so not citable:** Supabase's pgvector HNSW post (2023);
+Qdrant's benchmark page; the VectorDBBench README; the ANN-Benchmarks repository (said to define
+`dbpedia-openai-1000k-angular` and to publish no curves for it); the dataset card said to name ada-002 as that
+dataset's model; VIBE (arXiv:2505.17810); Elliott and Clark (arXiv:2405.17813); the FAISS wiki's index guidelines;
+Pinecone's learning-centre article; two GitHub issues. Open each at source before any use.
+
+**Not opened:** Jégou, Douze and Schmid on product quantization (TPAMI 2011); the open copy sat behind a bot wall.
+
+**Wording rules that follow**
+
+- "An index misses some of the true neighbours" may cite `malkov2020hnsw` for the definition.
+- pgvector is named only as the source of parameter values and of the two quoted sentences. The measured index is
+  FAISS's implementation and is labelled so. No sentence says what pgvector or Pinecone returns.
+- The comparator for exactness is the plain full-precision scan. The index is context, not a baseline.
+- FAISS as software: `douze2026faiss` (abstract depth) or `johnson2021billion`. Which one enters the paper's
+  reference list is decided with the reference trim.

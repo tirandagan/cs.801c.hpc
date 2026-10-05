@@ -15,6 +15,13 @@ compute the candidate norm, as the definition requires. At re-rank depth the can
 come from an index and there are at most ten thousand of them. Exact search over a
 shard scores every vector in one partition of the corpus, starting at $10^5$.
 
+The word exact describes the scores and the set they are computed over. At re-rank
+depth the exact top $K$ is exact among the candidates the index returned, and a neighbor
+that the index left out cannot be recovered by the second pass. Over a shard it is the
+exact top $K$ of the whole partition. Some GPU systems skip the index at this size and
+scan a reduced-precision copy of every vector before they re-rank a
+window~\cite{das2026gpuretrieval}, which is the structure we measure.
+
 \subsection{Links and Bytes}
 \label{sec:bg-links}
 

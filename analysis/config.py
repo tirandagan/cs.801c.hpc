@@ -68,6 +68,21 @@ BOOTSTRAP_SEED: Final = 810
 # eps = c * sigma / 254. The grid ends with one further, data-dependent point
 # (the range-fitted eps with zero exceptions), which is not a constant.
 CLIP_MULTIPLES: Final[tuple[float, ...]] = (3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+# H8 (section 4; spec v3, section 25). The HNSW values are the ones pgvector
+# documents as its defaults; the index measured is FAISS's implementation.
+ANN_HNSW_M: Final = 16
+ANN_HNSW_EF_CONSTRUCTION: Final = 64
+ANN_HNSW_EF_SEARCH: Final[tuple[int, ...]] = (10, 20, 40, 80, 160, 320, 640)
+ANN_HNSW_DEFAULT_EF_SEARCH: Final = 40
+ANN_IVF_NLIST: Final = 1_000
+ANN_IVF_NPROBE: Final[tuple[int, ...]] = (1, 2, 4, 8, 16, 32, 64, 128)
+ANN_IVF_TRAIN_ROWS: Final = 256_000  # 256 per list: the library does not thin it
+ANN_SEED: Final = 810  # build B's insertion order and the IVF training sample
+# Tie rule: the lossless tolerance of section 7 at its largest for unit-norm
+# vectors, 1e-6 + DIMS * 2^-24.
+ANN_TIE_TOLERANCE: Final = 1e-6 + DIMS * 2.0**-24
+ANN_MISS_SHARE_THRESHOLD: Final = 0.10  # H8 (a): share of queries with a miss
+ANN_INSTRUMENT_RECALL_FLOOR: Final = 0.90  # below it the build is re-examined
 
 # --- GPU measurements: files (jobs/*.sbatch) ---------------------------------
 # Every job writes results/<stamp>_<kind>_h100.csv with one stamp for all of its

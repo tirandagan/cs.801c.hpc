@@ -20,16 +20,19 @@
 | [001](001_batched_query_impact_analysis.md) Batched-query impact analysis | Never implemented; **now incorrect** (A100 figures, Q sweep, tiled arm, three-arm premise) | **Do not implement.** Marked superseded. Still worth reading: §5 (analysis of deck v2) and §6 (course vocabulary, Week 2 only) | – |
 | [002](002_create_jarvis_hello_gpu_smoke_test.md) JARVIS smoke test | Implemented and committed; still correct | Nothing. Task 005 lifts three pieces of its code | – |
 | [003](003_create_spec_v2_midterm_scope.md) Spec v2, contracts, predictions | **Done** (`636869a`) | Nothing | 1 |
-| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | **Phases 1 to 5 done.** H3, H4 and H5 hold; verdicts in `results/offline/VERDICT.md`, findings in its [section 12](004_build_offline_fidelity_study.md#12-progress-and-findings-2026-10-04) | Code review on your go-ahead, then your review of the verdict | 2 |
-| [005](005_build_midterm_benchmark.md) Midterm benchmark build | **In progress.** Source for every arm, the Makefile and the job scripts are written (2026-10-04) but have **never been compiled with nvcc or run on a GPU** | Continue from its [section 19](005_build_midterm_benchmark.md#19-handover-state-on-2026-10-04-and-how-to-continue): build and validate on a machine with CUDA, then the three jobs you submit | 2 |
-| **006** (this file) Paper draft, figures, results pipeline | **In progress.** Phase 1 done (skeleton builds); first drafts of the four concept figures on the canvas, not reviewed | Phases 2 and 3 next; phases 4 and 5 need 004 and 005's outputs | 2, then 3 |
+| [004](004_build_offline_fidelity_study.md) Offline fidelity and compression study | **Phases 1 to 5 done.** H3, H4 and H5 hold; verdicts in `results/offline/VERDICT.md`, findings in its [section 12](004_build_offline_fidelity_study.md#12-progress-and-findings-2026-10-04) | Your review of the verdict (the code review was done on 2026-10-05) | 2 |
+| [005](005_build_midterm_benchmark.md) Midterm benchmark build | **In progress.** State on 2026-10-05: the source builds on JARVIS with zero warnings and validates on an H100 (job 1193398). No measurement job has run | Continue from its [section 19](005_build_midterm_benchmark.md#19-handover-state-on-2026-10-04-and-how-to-continue): what is still open, then the three jobs you submit | 2 |
+| **006** (this file) Paper draft, figures, results pipeline | **In progress.** State on 2026-10-05: a full draft of every section builds, with the offline results in and the GPU keys pending; the status line above has the detail | Phases 4 and 5 once 005's jobs have run | 2, then 3 |
 | [007](007_create_proposal_deck_v3.md) Proposal deck v3 | Approved, **not started** | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
+| [008](008_add_index_recall_comparator.md) Index recall comparator (H8) | **In progress.** Approved 2026-10-05; Phase 1 done (library, typed wrapper, registered constants). Spec v3 (change C13) and H8 are written and not yet committed | Commit H8, then say proceed: the pilot and the run are on the laptop. It is context for H4, not a contribution, and first on the cut order | after 004; never ahead of job C0 |
 
 ```
 003 ──┬──► 004 ───────────────┐
       ├──► 005 ──► C0, C1, C2 ─┼──► 006 phases 4–5 ──► you revise ──► submit ~10-17
       ├──► 006 phases 1–3 ─────┘
       └──► 007 (deck v3)
+
+004 ──► 008 (H8, laptop only) ──► one paragraph in 006; the first thing cut if pages run short
 ```
 
 ### 0.2 The plan on one page
@@ -43,6 +46,7 @@ The authoritative statement is the [approved plan](../research/2026-10-04_midter
 | Data reduction design and why it is the SZ quantizer | [verdict M4](../research/2026-10-04_midterm_debate/40_verdict.md); [course position, section C](../research/2026-10-04_midterm_debate/04_position_course.md) |
 | Kernels, memory, jobs, validation | [Task 005](005_build_midterm_benchmark.md) §7 to §10 |
 | Offline study on real embeddings | [Task 004](004_build_offline_fidelity_study.md) |
+| Hypothesis H8 (an index on the same queries), and why exactness is not a contribution | [Task 008](008_add_index_recall_comparator.md); spec v3 §25; [dossier section 8](../docs/literature/related_work.md) |
 | Measurement and statistics protocol | [verdict M7](../research/2026-10-04_midterm_debate/40_verdict.md) |
 | Course techniques, week by week | [verdict M8](../research/2026-10-04_midterm_debate/40_verdict.md); [course position, section B](../research/2026-10-04_midterm_debate/04_position_course.md) |
 | Dates, your hours, cut order, risks | approved plan, "Timeline and your hours" |
@@ -68,6 +72,7 @@ The authoritative statement is the [approved plan](../research/2026-10-04_midter
 | 12 | Implied contribution: CUDA accelerates similarity scoring | whole deck | No new algorithm. Three measurements, worded "to our knowledge" | The speedup, the formulation and the filter-and-refine idea are all published ([verdict M2](../research/2026-10-04_midterm_debate/40_verdict.md)) |
 | 13 | The 2026-09-29 expansion: Q sweep, tiled arm, cuBLAS arm, pgvector, BEIR/nDCG, N = 10^7 | [Task 001](001_batched_query_impact_analysis.md) | Deferred to the final or cut | 25 to 35 hours against a 20-hour budget; its ridge figure was computed for an A100 ([verdict M3](../research/2026-10-04_midterm_debate/40_verdict.md)) |
 | 14 | Report as Markdown | `CLAUDE.md` | LaTeX IEEEtran with the AI use disclosed | Course format; author's decision |
+| 15 | The index is out of scope: the project starts with the candidates in hand | spec v1 and v2, §20 | One library-built index (FAISS, at pgvector's default parameter values) is measured offline as a recall comparator, registered as H8. It is not implemented, tuned or timed, and pgvector itself is still not run | The author asked on 2026-10-05 whether exactness is a contribution. It is not ([dossier section 8](../docs/literature/related_work.md)). The measurement gives the sentence that an index misses neighbours a number on the same queries ([Task 008](008_add_index_recall_comparator.md); change C13) |
 
 **What stays:** 1,536-dimension FP32 embeddings and cosine similarity; exact scoring after an approximate first pass as the motivating stage; JARVIS H100; byte-identical inputs across arms; one flags variable; per-phase event timing; `CUDA_CHECK` on every call; the CSV as the single source of numbers; the two-kernel tree design as the course's shared-memory example.
 
@@ -87,7 +92,7 @@ The cleaned list with verification status is the [related-work dossier](../docs/
 | The offload threshold for an embedding-shaped problem (N × 1,536, N up to millions) on an x86 host with a discrete NVIDIA GPU | The offload-threshold study stops at dimension 4,096 and has no discrete NVIDIA GPU | Consistent with it and extending it; not a replication |
 | A CPU baseline, transfer timing and a break-even for the production coarse-then-exact GPU pipeline | The production paper reports recall and throughput | H2, H6 |
 
-**Already published, so credited and never claimed:** GPU brute-force similarity beating a CPU; exact scoring as a matrix product; transfer dominating small problems and the demand to state where data resides; the offload-threshold concept; fair-baseline methodology; tree and shuffle reductions; bound-based filter-and-refine; bound-driven re-ranking; coarse-then-exact scoring on GPUs; 8-bit and 1-bit quantization preserving recall with rescoring; recall against bits on this exact dataset for a CPU index.
+**Already published, so credited and never claimed:** GPU brute-force similarity beating a CPU; exact scoring as a matrix product; transfer dominating small problems and the demand to state where data resides; the offload-threshold concept; fair-baseline methodology; tree and shuffle reductions; bound-based filter-and-refine; bound-driven re-ranking; coarse-then-exact scoring on GPUs; 8-bit and 1-bit quantization preserving recall with rescoring; recall against bits on this exact dataset for a CPU index; that an approximate index misses true neighbours, which is its definition; an exact answer from a full-precision scan or from a quantized scan with a bound.
 
 **Caveats to carry into any slide or sentence.** The reference check of 2026-10-04 verified 60 of 62 records at source and found that several statements in the plan and the debate files said more than their sources do; the wording in this file, spec v2 and Tasks 004 and 007 has been corrected, the debate record has not (its README lists the corrections). Still open: IEEE Xplore full text was not searched, so no novelty search stands behind "to our knowledge"; one paper (GAIPS, SIGIR 2021) describes bound-based pruning on a GPU and could be read only as an abstract, so every "to our knowledge" is scoped to *deterministic quantization-error bounds on text embeddings*. The dossier's [findings section](../docs/literature/related_work.md) is the current status, and each entry there carries a read depth that limits what it may be cited for.
 

@@ -22,7 +22,10 @@ Code workflow toolchain (`.claude/commands/`, `.claude/agents/`, `.claude/skills
 JARVIS toolchain check, not the benchmark.
 
 `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` is the single source of
-truth (adopted 2026-10-04). Spec v1 (`…_spec_final.md`) sits beside it unchanged as the record of
+truth (adopted 2026-10-04), read together with spec v3 (`…_spec_v3.md`, change C13, approved
+2026-10-05). v3 is a delta: it changes §1, §16, §20 and §25 only, to add one offline index recall
+comparator and hypothesis H8, and it touches nothing in the GPU benchmark. Spec v1
+(`…_spec_final.md`) sits beside them unchanged as the record of
 the original design, and `ai_docs/docs/spec_changelog.md` lists what changed and why. When a
 `.claude/` document disagrees with spec v2, spec v2 wins, and most of them do disagree because they
 were written against v1 (see "Known stale content" at the bottom).
@@ -76,6 +79,8 @@ the benchmark starts with candidates already in hand.
   host-prescaled query. Bound: |coarse − exact| ≤ ε‖q‖₁.
 - **Hypotheses H1 to H7** and their refutation thresholds live in
   `ai_docs/prep/midterm_predictions.md`, which is committed before any timed job runs.
+  **H8** (spec v3) is there too: what a library-built index returns on the offline study's queries.
+  It is context for H4, runs on the laptop only, and is committed before any index is built.
 - **`gpu_tree` only:** 6 blocks per candidate × 256 threads, one dimension per thread; indexing
   `candidateID = blockIdx.x / 6`, `chunkID = blockIdx.x % 6`, `dim = chunkID * 256 + threadIdx.x`;
   kernel 1 does element-wise products plus an 8-level shared-memory tree reduction and writes 6N
@@ -121,7 +126,7 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
 `ai_docs/`:
 
-- `docs/tiran_project/` — the specs, v1 and v2 **side by side, never overwritten**, with the change
+- `docs/tiran_project/` — the specs, v1, v2 and the v3 delta **side by side, never overwritten**, with the change
   log in `docs/spec_changelog.md`; the proposal decks; `proposal_deck_v2_extract/` (the v2 deck's
   text, speaker notes and figures, since the deck itself is a packed file that cannot be read).
 - `docs/course_slides/` — lecture decks (binary, don't read) and `course_knowledge_base.md`, the
@@ -283,7 +288,9 @@ Violating these invalidates the experiment, not just the code.
   returning early past a barrier; shared array length equals the launched `blockDim.x` from one
   shared constant. Both: every `cudaMalloc` freed on every exit path, including the 6N partials
   buffers; index math widened as `(size_t)cand * DIMS`.
-- **Say what the sources say.** No new algorithm is claimed. "To our knowledge" is scoped to
+- **Say what the sources say.** No new algorithm is claimed, and neither is the exactness of the
+  answer: a plain full-precision scan has it, and filter-and-refine with a bound is published
+  (dossier section 8). "To our knowledge" is scoped to
   deterministic quantization-error bounds on text embeddings. The absence of a streamed crossover is
   "consistent with and extending" the offload-threshold literature, never "replicating" it. A missing
   measurement is reported as not tested, never filled from the literature.
@@ -392,10 +399,14 @@ comprehensive commit per work session is preferred over fragmenting; `git add -p
 unrelated changes. The remote is `origin` (GitHub); work is committed to `main` and pushed only
 when the author asks.
 
-**Out of scope** (spec v2 §20): the index algorithms, a vector database, PostgreSQL or pgvector, the
-embedding model, a full RAG app. **Deferred to the final:** multi-node execution with GPU-aware MPI,
+**Out of scope** (spec v3 §20): implementing or tuning an index algorithm, a vector database,
+PostgreSQL or pgvector as software under test, any comparison of products, the embedding model, a
+full RAG app. One library-built index (FAISS) is in scope as an offline recall comparator only
+(Task 008, H8); it is labelled as FAISS's, never as pgvector, and it is never timed.
+**Deferred to the final:** multi-node execution with GPU-aware MPI,
 query batches and the tiled kernel, device-side selection, a library ceiling such as cuBLAS beyond a
-link probe, retrieval-quality evaluation with relevance judgements, N = 10^7 on one device. Other
+link probe, retrieval-quality evaluation with relevance judgements, N = 10^7 on one device, an index
+comparator timed on a JARVIS CPU node, queries from outside the corpus. Other
 ideas (a packed-integer `__dp4a` scan, a 1-bit popcount scan, a `__constant__` query, a block-size
 sweep) belong in `ai_docs/experiments/`, never inline in a task.
 
