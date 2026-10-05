@@ -1,0 +1,2 @@
+nominal_rows,corpus_rows,clip_multiple,eps,pooled_sigma,violations,worst_err_over_bound,rms_err,rms_predicted,rms_ratio,exception_elements,exception_element_rate,exception_rows,exception_row_rate
+1000000,999000,range,0.0006991303342533862,0.02439565005290514,0,0.11260828368010158,0.0004036616975242574,0.0004036430866798256,1.0000461071799467,7,4.561853520186853e-09,7,7.007007007007007e-06

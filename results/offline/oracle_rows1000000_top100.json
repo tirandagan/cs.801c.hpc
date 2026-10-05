@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-10-05T02:45:20+00:00",
+  "arrays_file": "oracle_rows1000000_top100.npz",
+  "arrays": {
+    "query_rows": "int64 (Q,): dataset row of each query",
+    "indices": "int64 (Q, K): corpus row of each candidate, best first",
+    "dataset_rows": "int64 (Q, K): the same candidates as dataset rows",
+    "scores": "float64 (Q, K): exact scores"
+  },
+  "score_definition": "dot product of the FP32 vectors as stored, evaluated in FP64; equal to the cosine similarity only for unit-norm vectors; nothing is normalised",
+  "order": "score descending, then corpus row ascending",
+  "nominal_rows": 1000000,
+  "corpus_rows": 999000,
+  "n_queries": 1000,
+  "k": 100,
+  "dataset": {
+    "repo_id": "Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M",
+    "revision": "4a9731217921bc476a0f03544f11f22ae4903fa5"
+  },
+  "inputs": {
+    "shards": [
+      {
+        "file": "corpus_0000000.npy",
+        "rows_used": 99000,
+        "rows_in_file": 99000,
+        "data_sha256": "bbfab003c0516cecc03a28c338c377153f7c32ecd2496ed3999ee04537f1d31d"
+      },
+      {
+        "file": "corpus_0100000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "576786b884d386121a53c6b1a83ff9ab1d5152721b9ecea83dcc481a6aec9a97"
+      },
+      {
+        "file": "corpus_0200000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "7d4ff95f608e618267a7b6497184b2dad62a3156ebc19816d46386e04c09decf"
+      },
+      {
+        "file": "corpus_0300000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "ae45520adbd6f5b58754dfd6ed5f103761926d6a1f545db7f192baa97a583f04"
+      },
+      {
+        "file": "corpus_0400000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "b714a16842a0c5585cad1e3a1ae30f80b3599c8b31467753ffa76cc8c9566f76"
+      },
+      {
+        "file": "corpus_0500000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "63d8e0700dc39f8ec1d15d07f80d750656fa58db349c9eb4dab131e3946c86b5"
+      },
+      {
+        "file": "corpus_0600000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "19241904b68310af7d1de9b0f28ff3f62fb238cdbc138f71a9449ee2b6c92ad9"
+      },
+      {
+        "file": "corpus_0700000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "ab2174e1efc6751cab8409c9640e706cf03b60b82bddab2453d9c09f03f785b4"
+      },
+      {
+        "file": "corpus_0800000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "3b7aa56c950b530bf2d6b87da8240b697e0d19e5e4c591cc5a453f15a4261944"
+      },
+      {
+        "file": "corpus_0900000.npy",
+        "rows_used": 100000,
+        "rows_in_file": 100000,
+        "data_sha256": "ded664c74b7676f281c0875113097a04d6c5553069ee10a0f9373ee9e02e5e82"
+      }
+    ],
+    "query_vectors_sha256": "2fff1f56a5eeed6bcda62fc44e55479043b6a729be2dd3966974addbdf66dfd9",
+    "query_rows_sha256": "d75b75a3922429c46f1dec297cc5beeaa20d46ffa49e717bbac07027de84cb4d",
+    "query_sample": "results/offline/query_sample.json"
+  },
+  "norms_stored_all_rows": {
+    "count": 1000000,
+    "min": 0.9999998773859299,
+    "max": 1.0000001385767732,
+    "mean": 1.0000000105521598
+  },
+  "unit_norm_tolerance": 1e-06,
+  "unit_norm": true,
+  "self_check": {
+    "queries_checked": 8,
+    "query_indices": [
+      0,
+      143,
+      285,
+      428,
+      571,
+      714,
+      856,
+      999
+    ],
+    "plain_reference": "numpy, per query: (float64(corpus) * float64(query)).sum(axis=1); ranking by a stable argsort of the negated scores",
+    "pairs_vs_plain": 7992000,
+    "max_abs_diff_vs_plain": 2.220446049250313e-16,
+    "top_k_indices_identical": true,
+    "max_abs_top_k_score_diff": 2.1094237467877974e-15,
+    "fsum_reference": "math.fsum of the exact FP64 products: the correctly rounded dot product, for every saved (query, candidate) pair of the checked queries",
+    "pairs_vs_fsum": 800,
+    "max_abs_diff_vs_fsum": 2.1094237467877974e-15,
+    "tolerance": 1e-12,
+    "passed": true
+  },
+  "parameters": {
+    "query_block": 250,
+    "chunk_rows": 8192
+  },
+  "environment": {
+    "python": "3.12.9",
+    "machine": "arm64",
+    "numpy": "2.5.3"
+  },
+  "wall_seconds_context_only": 45.295
+}

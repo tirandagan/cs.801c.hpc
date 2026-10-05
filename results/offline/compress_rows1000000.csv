@@ -1,0 +1,24 @@
+nominal_rows,corpus_rows,label,eps,quantity,value,unit,note
+1000000,999000,range,0.0006991303342533862,entropy_centre_only,6.1700280931810365,bits per element,"pooled histogram, all rows"
+1000000,999000,range,0.0006991303342533862,entropy_previous_dimension,6.669706897231296,bits per element,"pooled histogram, all rows"
+1000000,999000,range,0.0006991303342533862,entropy_previous_row,6.669801671845377,bits per element,"pooled histogram, all rows"
+1000000,999000,range,0.0006991303342533862,entropy_best,6.1700280931810365,bits per element,smallest of the three predictors
+1000000,999000,range,0.0006991303342533862,entropy_gain_over_8bit,1.2965905307370325,ratio,H5 refuted at 1.3 or more
+1000000,999000,range,0.0006991303342533862,entropy_per_dimension_tables,6.123598187723421,bits per element,"one table per dimension, all rows; not a registered predictor"
+1000000,999000,range,0.0006991303342533862,entropy_gain_per_dimension_tables,1.3064214461423,ratio,"reported, no threshold"
+1000000,999000,range,0.0006991303342533862,ratio_vs_fp32_at_entropy,5.18636212294813,ratio,bound for ideal coding
+1000000,999000,range,0.0006991303342533862,ratio_vs_fp32_fixed_rate,4.0,ratio,the 8-bit code as stored
+1000000,999000,range,0.0006991303342533862,exception_element_rate,4.561853520186853e-09,fraction,elements kept in the side list
+1000000,999000,range,0.0006991303342533862,zstd3_codes,1.281927912753455,ratio over 8-bit codes,"first 20,000 rows"
+1000000,999000,range,0.0006991303342533862,bitshuffle_zstd3_codes,0.9999767258021176,ratio over 8-bit codes,"first 20,000 rows; H5 refuted at 1.3 or more"
+1000000,999000,range,0.0006991303342533862,zigzag_bitshuffle_zstd3_codes,1.2687253139072985,ratio over 8-bit codes,"first 20,000 rows; sign folded into the low bit; H5 refuted at 1.3 or more"
+1000000,999000,range,0.0006991303342533862,zstd3_fp32,1.078757989266042,ratio over FP32,"first 20,000 rows; lossless control"
+1000000,999000,range,0.0006991303342533862,byteshuffle_zstd3_fp32,1.166101586313809,ratio over FP32,"first 20,000 rows; lossless control"
+1000000,999000,range,0.0006991303342533862,zstd19_codes,1.2816291642726512,ratio over 8-bit codes,"first 20,000 rows"
+1000000,999000,range,0.0006991303342533862,bitshuffle_zstd19_codes,1.1963940403219842,ratio over 8-bit codes,"first 20,000 rows; H5 refuted at 1.3 or more"
+1000000,999000,range,0.0006991303342533862,zigzag_bitshuffle_zstd19_codes,1.2820241023869854,ratio over 8-bit codes,"first 20,000 rows; sign folded into the low bit; H5 refuted at 1.3 or more"
+1000000,999000,range,0.0006991303342533862,zstd19_fp32,1.1987279670082904,ratio over FP32,"first 20,000 rows; lossless control"
+1000000,999000,range,0.0006991303342533862,byteshuffle_zstd19_fp32,1.1952474789183216,ratio over FP32,"first 20,000 rows; lossless control"
+1000000,999000,range,0.0006991303342533862,lag1_autocorr_dimensions,0.0009022590543353736,correlation,"x - centre, all rows"
+1000000,999000,range,0.0006991303342533862,lag1_autocorr_rows,1.7989995103000113e-05,correlation,"x - centre, all rows"
+1000000,999000,range,0.0006991303342533862,previous_value_residual_variance_ratio,1.9981954818913292,ratio,"var(x_d - x_(d-1)) / var(x), from the dimension autocorrelation"

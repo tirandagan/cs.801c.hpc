@@ -222,11 +222,32 @@ two `window_rows*_tail.json`.
 | Median λ at 10^4, at 10^5, extrapolated to 10^6 | K = 10: 26.29, 26.59, **26.89**. K = 100: 23.55, 26.78, **30.02** |
 | Predicted median W_cert at 10^6 (999,000 rows) | K = 10: **31.9**. K = 100: **365.2**. (δ = ε · median ‖q‖₁ = 0.021574; median ‖q‖₁ = 30.858) |
 | Predicted W_99 at 10^6 | K = 10: **10.4**. K = 100: **104.1** |
-| Window widths passed to `two_stage` | PENDING: set from the 10^6 run, before job C1 |
+| Window widths passed to `two_stage` | Set 2026-10-04 from the 10^6 run, K = 10: **12** (the largest window any of the 1,000 queries needed), **38** (median certified window, exception rows counted), **101** (largest certified window, exception rows counted: the fixed width that certifies every query in the sample; the default). For the break-even report of H6, which has no threshold, also 1,000, 10,000 and 100,000 at N = 10^6 |
 
 For orientation only, not part of the registered test: the same formulas give 31.5 and 317.6 for the
 median W_cert at 99,000 rows, where 31 and 318.5 were observed, and 10.4 and 103.6 for W_99, where
 11 and 105 were observed. A W_99 below K is a formula value; an observed window cannot be below K.
+
+**Observed at 10^6, added 2026-10-04 after the run.** The predictions above were committed first
+(`ba72765`). Corpus of 999,000 rows, 1,000 queries, the 8-bit code at the chosen ε. Sources:
+`results/offline/window_rows1000000_chosen_summary.csv`, `window_rows1000000_tail.json`,
+`error_rows1000000_chosen_summary.csv`.
+
+| Quantity | Predicted | Observed | Observed / predicted |
+|---|---|---|---|
+| Median W_cert, K = 10 | 31.9 | 31 | 0.97 |
+| Median W_cert, K = 100 | 365.2 | 331.5 | 0.91 |
+| W_99, K = 10 | 10.4 | 11 | 1.06 |
+| W_99, K = 100 | 104.1 | 105 | 1.01 |
+| Median λ, K = 10 | 26.89 | 27.00 | 1.00 |
+| Median λ, K = 100 | 30.02 | 27.05 | 0.90 |
+
+Also observed: 7 elements in 7 rows fell outside the code range and took the exception path, as
+section 8 anticipated. With those rows counted as rescored the median certified window is 38
+(K = 10) and 338.5 (K = 100). The largest certified window over the 1,000 queries was 94 (101
+counted) and 765 (772 counted); the largest window any query needed was 12 and 107. The certificate
+held for every query. H3 at this size: zero violations in 999 million pairs, RMS error 1.00005 of
+ε/√3, largest error 11.3% of the bound.
 
 ## 9. Changes after the first commit
 
@@ -237,3 +258,21 @@ median W_cert at 99,000 rows, where 31 and 318.5 were observed, and 10.4 and 103
 - **2026-10-04. First-commit wording tightened before that commit was made:** it must precede any
   offline statistic, not only the 10^6 run (it did: commit `636869a` precedes every file in
   `results/offline/` except the exact reference rankings).
+- **2026-10-04. H5: how it is run, written before any H5 number was computed.** No threshold
+  changed. Each point below makes the hypothesis easier to refute, not harder.
+  - *Corpus.* H5 names "the 8-bit codes at the chosen ε" and no corpus size. It is measured on the
+    10^5 corpus (99,000 rows), where ε was chosen, and again on the 10^6 corpus. The thresholds
+    apply at both, and the clause is refuted if either reaches its threshold.
+  - *Lossless control.* "bitshuffle + zstd" is run on the codes as stored (two's complement) and
+    with the sign folded into the low bit, at zstd levels 3 and 19, on the first 20,000 rows.
+    Refuted if any of the four ratios reaches 1.3.
+  - *One unregistered extra, reported with no threshold:* the entropy with a separate code table
+    for each dimension, which is what a coder conditioned on the dimension index could reach.
+  - *Expectation noted before the run.* At the committed ε the pooled σ spans 17.4 bins. A Gaussian
+    that wide has an entropy of 6.17 bits, and no distribution of the same variance has more, so
+    8/H is expected at about 1.30 or above: at the threshold or just over it. The cause is the
+    wide clip range (7.28σ) that the section 6 rule selected for the smallest certified window; it
+    leaves the outer codes nearly unused. The threshold stays at 1.3, and a refutation is reported
+    as one.
+  - These lines were written before the first run of `analysis/study_compress.py` but not yet
+    committed when it ran; `git log` shows the actual order.

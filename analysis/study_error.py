@@ -16,8 +16,10 @@ study (section 6 of the predictions file), not here.
 import argparse
 import math
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 
 from . import config, quantize
@@ -34,7 +36,9 @@ ROW_COLUMNS = (
 )  # fmt: skip
 
 
-def run(nominal_rows: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+def run(
+    nominal_rows: int, only_eps: float | None, label: str
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     manifest = load_manifest()
     queries = load_queries(manifest).vectors
     corpus = load_corpus(nominal_rows, manifest)
@@ -43,21 +47,30 @@ def run(nominal_rows: int) -> tuple[pd.DataFrame, pd.DataFrame]:
         (f"{c:g}", quantize.eps_for_clip(c, stats)) for c in config.CLIP_MULTIPLES
     ]
     grid.append(("range", quantize.eps_range_fitted(stats)))
+    if only_eps is not None:
+        grid = [(label, only_eps)]
 
     n_pairs = corpus.n_rows
     q_l1 = np.abs(queries.astype(np.float64)).sum(axis=1)
     rows: list[dict[str, float | int | str]] = []
     summary: list[dict[str, float | int | str]] = []
-    exact_blocks = [
-        np.concatenate(
+
+    def exact_block(s: int) -> npt.NDArray[np.float64]:
+        return np.concatenate(
             [
                 exact_scores(queries[s : s + QUERY_BLOCK], shard)
                 for shard in corpus.shards
             ],
             axis=1,
         )
-        for s in range(0, queries.shape[0], QUERY_BLOCK)
-    ]
+
+    # The grid reuses the exact scores across its eps values; one eps on a
+    # large corpus computes them block by block to bound memory.
+    cached = (
+        [exact_block(s) for s in range(0, queries.shape[0], QUERY_BLOCK)]
+        if only_eps is None
+        else None
+    )
     for label, eps in grid:
         code = quantize.encode(corpus.shards, stats.centre, eps)
         total_sq = 0.0
@@ -65,7 +78,8 @@ def run(nominal_rows: int) -> tuple[pd.DataFrame, pd.DataFrame]:
         worst_ratio = 0.0
         for block, s in enumerate(range(0, queries.shape[0], QUERY_BLOCK)):
             coarse = quantize.coarse_scores(code, queries[s : s + QUERY_BLOCK])
-            err = np.abs(coarse - exact_blocks[block])
+            exact = cached[block] if cached is not None else exact_block(s)
+            err = np.abs(coarse - exact)
             for i in range(err.shape[0]):
                 bound = eps * float(q_l1[s + i])
                 max_err = float(err[i].max())
@@ -110,24 +124,33 @@ def run(nominal_rows: int) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "exception_row_rate": code.exception_rows / n_pairs,
             }
         )
-        quantize.write_golden(
-            config.OFFLINE_RESULTS_DIR / f"golden_codes_clip{label}.npz",
-            corpus.shards,
-            code,
-        )
+        golden = config.OFFLINE_RESULTS_DIR / f"golden_codes_clip{label}.npz"
+        if only_eps is None and not golden.exists():
+            quantize.write_golden(golden, corpus.shards, code)
     return pd.DataFrame(rows, columns=list(ROW_COLUMNS)), pd.DataFrame(summary)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--rows", type=int, required=True, help="nominal corpus rows")
+    parser.add_argument("--eps", type=float, help="run one eps instead of the grid")
+    parser.add_argument("--label", default="chosen", help="label of that eps")
     args = parser.parse_args(argv)
     rows: int = args.rows
-    per_query, summary = run(rows)
+    eps: float | None = args.eps
+    label: str = args.label
     config.OFFLINE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stem = config.OFFLINE_RESULTS_DIR / f"error_rows{rows:07d}"
-    per_query.to_csv(f"{stem}.csv", index=False)
-    summary.to_csv(f"{stem}_summary.csv", index=False)
+    suffix = "" if eps is None else "_chosen"
+    stem = config.OFFLINE_RESULTS_DIR / f"error_rows{rows:07d}{suffix}"
+    outputs = (Path(f"{stem}.csv"), Path(f"{stem}_summary.csv"))
+    for path in outputs:
+        if path.exists():
+            raise FileExistsError(
+                f"{path} exists; results are not overwritten. Move it aside to rerun."
+            )
+    per_query, summary = run(rows, eps, label)
+    per_query.to_csv(outputs[0], index=False)
+    summary.to_csv(outputs[1], index=False)
     print(summary.to_string(index=False))
     return 0
 
