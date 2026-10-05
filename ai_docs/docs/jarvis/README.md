@@ -1,7 +1,7 @@
 # JARVIS Knowledge Base (Stevens HPC cluster)
 
 Working notes for using **JARVIS**, the Stevens Institute of Technology HPC/AI cluster, for the
-CS 801C CUDA vector-similarity benchmark. Everything here was transcribed from Stevens IT's
+CS 810-C CUDA vector-similarity benchmark (earlier notes say "801C"; the remote directory is still named `~/cs801c`). Everything here was transcribed from Stevens IT's
 SharePoint documentation, the public Research Computing Services (RCS) site, an IT access email,
 and the job template in this folder on **2026-09-29**. Source URLs and retrieval notes are in
 [sources.md](sources.md). Anything not backed by a source is marked **verify on login node**.

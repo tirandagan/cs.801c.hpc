@@ -1,4 +1,10 @@
-# 07 · Project Playbook — running the CS 801C benchmark on JARVIS
+# 07 · Project Playbook — running the CS 810-C benchmark on JARVIS
+
+> **Read with spec v2 (2026-10-04).** The cluster facts and the edit → rsync → compile → `sbatch` →
+> pull loop below are current. The experiment they were written for is not: the example sweep job,
+> the "all arms, N ≤ 10⁷" row and every mention of a pgvector baseline predate spec v2. The jobs to
+> run are C0, C1 and C2 as defined in `ai_docs/tasks/005_build_midterm_benchmark.md`; the remote
+> directory is still `~/cs801c`.
 
 ← [README](README.md) · This file is *derived* guidance: it combines the JARVIS rules in files
 01–06 with this repository's `CLAUDE.md` invariants. Items marked **verify** have not been confirmed

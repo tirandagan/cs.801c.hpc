@@ -1,0 +1,138 @@
+% macros.tex -- preamble of the midterm paper (Task 006, Phase 1).
+% Input once by main.tex, before \begin{document}.
+%
+% What lives here:
+%   1. packages
+%   2. colours (the tokens of Task 006, section 6, "Visual style")
+%   3. placeholders:  \pending, \todoblock
+%   4. results:       \defresult, \result
+%   5. figures:       \paperfig
+%   6. listings:      style "paper", language "CUDA"
+%   7. small helpers: \code, table column types
+
+% ---- 1. Packages -------------------------------------------------------------
+\usepackage[T1]{fontenc}        % needed by plex-mono; also gives a real underscore in text
+\usepackage{cite}               % IEEE-style compressed numeric citations
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[hyphens]{url}       % lets long URLs in the reference list break at hyphens
+\usepackage{listings}
+% IBM Plex Mono (Type 1, embedded) replaces IEEEtran's Courier as the typewriter face.
+% It is scaled to 0.9 so that inline names such as gpu_warp match the x-height of the
+% Times text. The listings ask for 7.77 pt, which this scale turns into 7 pt.
+\usepackage[scale=0.9]{plex-mono}
+
+% ---- 2. Colours ----------------------------------------------------------------
+\definecolor{ink}{HTML}{1F1F1F}        % text and strokes
+\definecolor{accent}{HTML}{A32638}     % Stevens red
+\definecolor{inkmuted}{HTML}{575757}   % secondary text
+\definecolor{fillgray}{HTML}{F3F3F3}   % neutral fill
+
+% ---- 3. Placeholders -----------------------------------------------------------
+% Two visible markers, so that nothing unfinished can pass for finished work:
+%   \pending{<what>}    inline, bold red:  [PENDING: <what>]
+%                       a result, a table cell or a fact that does not exist yet
+%   \todoblock{<what>}  a framed block labelled TODO
+%                       text that a later phase of Task 006 writes
+% Check before submission:  pdftotext main.pdf - | grep -c -E 'PENDING|TODO'   must print 0.
+\DeclareRobustCommand{\pending}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
+
+\newcommand{\todoblock}[1]{%
+  \par\addvspace{0.6\baselineskip}\noindent
+  \begingroup
+  \setlength{\fboxsep}{3pt}\setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{accent}{fillgray}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+      \raggedright\normalfont\footnotesize\sffamily\color{ink}%
+      \textcolor{accent}{\textbf{TODO}}\quad #1}}%
+  \endgroup
+  \par\addvspace{0.6\baselineskip}}
+
+% ---- 4. Results ------------------------------------------------------------------
+% A number enters the paper only through \result{<key>}. The definitions are written to
+% generated/results.tex by analysis/make_results_tex.py, one \defresult{<key>}{<value>}
+% per line; nothing is typed by hand.
+%
+%   \defresult{<key>}{<value>}  store a value. Defining a key twice is an error.
+%   \result{<key>}              the stored value, or a bold red [PENDING: <key>] when
+%                               the key is undefined.
+%
+% Keys may contain letters, digits, dots, hyphens and underscores
+% (h1.ratio.int8.n1e6, cal.t0.ci). Every undefined key that is used is also written to
+% main.log, so the list of keys still to generate is:
+%   grep 'PENDING result key' main.log | sort -u
+\makeatletter
+\newcommand{\defresult}[2]{%
+  \ifcsname res:#1\endcsname
+    \PackageError{midterm}{Result key '#1' is defined twice}%
+      {Each key may appear once in generated/results.tex. Fix the generator.}%
+  \fi
+  \expandafter\gdef\csname res:#1\endcsname{#2}}
+\DeclareRobustCommand{\result}[1]{%
+  \ifcsname res:#1\endcsname
+    \csname res:#1\endcsname
+  \else
+    \wlog{PENDING result key: #1}%
+    \pending{\detokenize{#1}}%
+  \fi}
+\makeatother
+
+% ---- 5. Figures ------------------------------------------------------------------
+% \paperfig{<name>}{<width>}{<height>}
+%   Includes figures/<name>.pdf at <width> when that file exists. Otherwise it draws an
+%   empty frame of exactly <width> by <height> with "PENDING FIGURE: <name>" inside, so
+%   the page layout can be judged before the figure exists. <height> is used by the
+%   placeholder only; a real figure keeps its own aspect ratio.
+%   Use \columnwidth (252 pt, the 3.5 in column) or \textwidth (516 pt, both columns).
+\newcommand{\paperfig}[3]{%
+  \IfFileExists{figures/#1.pdf}%
+    {\includegraphics[width=#2]{figures/#1.pdf}}%
+    {\begingroup
+     \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}%
+     \fcolorbox{inkmuted}{fillgray}{%
+       \parbox[c][\dimexpr#3-2\fboxrule\relax][c]{\dimexpr#2-2\fboxrule\relax}{%
+         \centering\normalfont\footnotesize\sffamily
+         \textcolor{red}{\textbf{PENDING FIGURE: \detokenize{#1}}}}}%
+     \endgroup}}
+
+% ---- 6. Listings -----------------------------------------------------------------
+% Short C++/CUDA excerpts, at most 12 lines each, in IBM Plex Mono at 7 pt
+% (7.77 pt nominal times the 0.9 scale). Each character is 4.2 pt wide, so a line of up
+% to 60 characters just fits the 252 pt column and 61 do not. A longer line wraps and the
+% wrap is marked with a red arrow, so an excerpt that is too wide cannot go unnoticed.
+% (*@ ... @*) escapes to LaTeX inside a listing; the empty slots use it for their marker.
+% To make a listing float like a figure, give float=tb on the listing itself: listings
+% ignores that key in a style.
+\lstdefinelanguage{CUDA}[11]{C++}{%
+  morekeywords={__global__,__device__,__host__,__shared__,__restrict__,%
+                size_t,int8_t,uint8_t,uint16_t,uint32_t,uint64_t},%
+  morekeywords=[2]{__syncthreads,__shfl_down_sync,blockIdx,threadIdx,blockDim,gridDim}}
+\lstdefinestyle{paper}{%
+  language=CUDA,
+  basicstyle=\ttfamily\fontsize{7.77}{8.6}\selectfont\color{ink},
+  keywordstyle=\bfseries,
+  keywordstyle=[2]\bfseries,
+  commentstyle=\itshape\color{inkmuted},
+  stringstyle=\color{ink},
+  columns=fixed, basewidth=0.6em,
+  keepspaces=true, showstringspaces=false, tabsize=4,
+  breaklines=true, breakatwhitespace=true,
+  postbreak=\mbox{\textcolor{red}{$\hookrightarrow$}\space},
+  frame=tb, framerule=0.5pt, rulecolor=\color{ink},
+  framesep=3pt, xleftmargin=0pt, xrightmargin=0pt,
+  aboveskip=4pt, belowskip=2pt,
+  numbers=none,
+  captionpos=b,
+  escapeinside={(*@}{@*)}}
+\lstset{style=paper}
+
+% ---- 7. Small helpers --------------------------------------------------------------
+% Implementation, format and scope names as they appear in the code and the CSV.
+% Write underscores as \_ :  \code{gpu\_warp}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Ragged-right paragraph column for tables: L{<width>}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}

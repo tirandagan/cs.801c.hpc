@@ -1,0 +1,33 @@
+% II. Background (budget: 1.2 columns).
+\section{Background}
+\label{sec:background}
+
+\subsection{Exact Scoring After Approximate Search}
+\label{sec:bg-exact}
+
+\todoblock{Phase 3: semantic retrieval; an approximate first pass, then exact scoring of
+the candidates in hand; the two labelled regimes, re-rank depth ($N \le 10^4$) and exact
+search over a shard ($N \ge 10^5$).}
+
+\subsection{Links and Bytes}
+\label{sec:bg-links}
+
+\todoblock{Phase 3: the two links (host to device over PCIe, device memory to the cores),
+the launch constant, and why a comparison has to state where the data resides.}
+
+\subsection{SZ Quantization}
+\label{sec:bg-sz}
+
+\todoblock{Phase 3: the error-bounded quantizer taught in Week 5: centre, error bound,
+bins of twice the error bound, codes and exceptions (Fig.~\ref{fig:quantizer}).}
+
+% Placeholder height: first-draft artboard 672 x 452 px at twice print size.
+\begin{figure}[t]
+  \centering
+  \paperfig{concept-2-quantizer}{\columnwidth}{2.35in}
+  \caption{One vector through the error-bounded quantizer~\cite{tao2017sz}. Each element
+  is measured from its dimension's centre, placed in a bin of width $2\varepsilon$ and
+  stored as an 8-bit code; an element outside the code range is kept as an exception.
+  Below, a strip of 4-byte cells becomes a strip of 1-byte cells.}
+  \label{fig:quantizer}
+\end{figure}

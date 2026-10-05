@@ -1,0 +1,23 @@
+% I. Introduction (budget: 1.4 columns together with title, abstract and index terms).
+% Phase 3 writes it. Contributions are worded "we measure" and "to our knowledge"; no new
+% algorithm is claimed; each numbered contribution points at a section.
+\section{Introduction}
+\label{sec:intro}
+
+\todoblock{Phase 3: the problem, the gap, the model, and numbered contributions, each
+pointing at a section. Introduces Fig.~\ref{fig:pipeline}.}
+
+% Fig. 1 spans both columns. A figure* is placed at the top of the page after the one on
+% which it is declared, so it is declared here to land at the top of page 2.
+% Placeholder height: the first-draft artboard on the design canvas is 1376 x 520 px at
+% twice print size, which is 2.71 in at \textwidth.
+\begin{figure*}[t]
+  \centering
+  \paperfig{concept-1-pipeline}{\textwidth}{2.71in}
+  \caption{Exact scoring after an approximate first pass, and where the bytes move.
+  The FP32 originals stay on the host and the 8-bit codes reside on the device, with the
+  PCIe link between them. The device scans the codes and returns coarse scores, the host
+  selects a window, and the window is rescored exactly to give the top $K$. Brackets mark
+  the three timing scopes: \code{kernel}, \code{resident} and \code{streamed}.}
+  \label{fig:pipeline}
+\end{figure*}

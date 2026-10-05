@@ -126,13 +126,14 @@ says so.
 - **No results.** Nothing measured on the benchmark exists. The 4,000-row pilot may be mentioned only as a pilot whose widths do not transfer to a million vectors.
 - **Estimates are labelled.** Sizes and the capacity figures are arithmetic and are fine: 6,144 bytes per FP32 vector, 1,536 bytes per 8-bit vector, so roughly 13 to 14 million against roughly 55 million vectors in the 78.7 GiB the smoke test found free on one H100. Anything derived from the smoke test's timing constants carries the words "estimate from a plumbing check".
 - **Credit, then claim.** Use "we measure" and "to our knowledge". Never present filter-and-refine, the offload threshold, or coarse-then-exact scoring as new.
+- **Say what the sources say.** The absence of a streamed crossover is "consistent with and extending" the offload-threshold paper, never "replicating" it. The published SZ3 ratio on embeddings is a zero-error figure; at a lossy bound the ratio is this project's prediction. "To our knowledge" is scoped to deterministic quantization-error bounds on text embeddings. The dossier's findings section lists every such correction.
 - **Workload wording.** "Re-rank depth" for N ≤ 10^4, "exact search over a shard" for N ≥ 10^5. No relevance or answer-quality claim.
 - **Course vocabulary.** Host and device, warp, resident blocks, coalesced access, shared memory and barriers, reduction, error bound, quantization, compression ratio ([course position E](../research/2026-10-04_midterm_debate/04_position_course.md)). Define roofline, arithmetic intensity and top-K at first use or avoid them.
 - **Honesty about expectations.** Slide 12 says plainly that H2 predicts the GPU loses when data must cross PCIe at Q = 1, and that H4 may fail.
 
 ### Design
 
-Tokens and figure rules are in [Task 006 §6](006_create_midterm_paper_draft.md). The deck's figures
+Tokens and figure rules are in [Task 006 §6](006_create_midterm_paper_draft.md). First drafts of the four shared concept figures are on the design canvas https://claude.ai/artifact/T4RqHUGPj7zTs4WDhbGPgW, built on the author's "Stevens" design system (https://claude.ai/artifact/EiiGCbtc9KFcquYLyFSHvz). The deck's figures
 are the fuller versions; the paper's column-width figures are simplified from the same drawings, so
 build them from one SVG source per concept with a slide export and a column export. v2's SVGs are
 starting material for slides 1, 2 and 10 only; redraw them in the chosen look instead of pasting

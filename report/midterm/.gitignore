@@ -1,0 +1,12 @@
+# LaTeX build products of report/midterm.
+# Tracked on purpose, because the paper is built from them:
+#   figures/*.pdf, generated/results.tex, refs.bib
+/main.pdf
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

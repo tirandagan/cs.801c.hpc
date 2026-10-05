@@ -1,0 +1,16 @@
+% bstctl.bib -- control entry for IEEEtran.bst. It is not a reference and prints nothing.
+% main.tex activates it with \bstctlcite{midterm:BSTcontrol} and lists this file before
+% refs.bib in \bibliography.
+%
+% Why: the course allows the reference list at most one column. With every author printed,
+% the 18 entries cited in Phase 1 overrun one column by 10 lines. Printing "First et al."
+% for any work with more than three authors brings the list to one column with 2 lines to
+% spare. (With the cut-off at more than six authors it overruns by 2 lines.)
+% Measured 2026-10-04 with the list set alone from the top of a column.
+% To print every author again, delete the \bstctlcite line in main.tex.
+
+@IEEEtranBSTCTL{midterm:BSTcontrol,
+  CTLuse_forced_etal       = "yes",
+  CTLmax_names_forced_etal = "3",
+  CTLnames_show_etal       = "1"
+}

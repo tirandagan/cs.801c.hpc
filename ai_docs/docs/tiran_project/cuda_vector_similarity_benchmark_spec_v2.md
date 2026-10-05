@@ -62,7 +62,7 @@ Two workload regimes are distinguished and always labelled:
 
 | Label | N | What governs GPU time |
 |---|---|---|
-| re-rank depth | 10^2 to 10^4 | launch constant and cache; documented re-rank sets are tens to a few thousand |
+| re-rank depth | 10^2 to 10^4 | launch constant and cache; published re-rank depths run from tens to about 20,000 |
 | exact search over a shard | 10^5 and above | bytes over bandwidth; the regime the thesis is about |
 
 ---
@@ -159,13 +159,13 @@ runs (§17). No constant is fitted to the sweep.
 
 | | Prediction | Measured by | Refuted if |
 |---|---|---|---|
-| H1 | The bytes model (§23) predicts `kernel` and `resident` time at N ≥ 10^5 in both formats; the fp32-to-int8 kernel time ratio approaches 4 there and is near 1 at N ≤ 10^3 | single-GPU sweep | measured time differs from the model by more than 20%, or the 95% interval of the ratio at N ≥ 10^5 has its upper end below 3.0 |
-| H2 | In the `streamed` scope the GPU never beats `cpu_simd_omp` at 16 NUMA-local threads, in either format, at any N (replicates the offload-threshold literature on this problem shape) | single-GPU sweep | the GPU is faster at any N with non-overlapping intervals |
+| H1 | The bytes model (§23) predicts `kernel` and `resident` time at N ≥ 10^5 in both formats; the fp32-to-int8 kernel time ratio approaches 4 there and is near 1 at N ≤ 10^3 | single-GPU sweep | measured time exceeds the model by more than 20% (more than 20% *below* it is a calibration failure, not support), or the 95% interval of the ratio at N ≥ 10^5 has its upper end below 3.0 |
+| H2 | In the `streamed` scope the GPU never beats `cpu_simd_omp` at 16 NUMA-local threads, in either format, at any N (consistent with the offload-threshold literature and extending it: that literature has no discrete NVIDIA GPU and no shape near N × 1,536, so this is not a replication) | single-GPU sweep | the GPU is faster at any N with non-overlapping intervals |
 | H3 | The coarse score never differs from the exact score by more than δ = ε‖q‖₁; the error's RMS is within 10% of ε/√3 | offline study | any violation, or RMS outside 10% |
 | H4 | At N = 10^6 the median certified window for the 8-bit code is at most 100·K, and the window that suffices for 99% of queries is at most 8·K | offline study, with the widths predicted from smaller corpora first | either width is larger |
-| H5 | Prediction plus entropy coding gains less than 1.3× over the fixed-rate 8-bit code; SZ3 and SZx at the same ε stay under 6× overall | offline study | a larger gain |
+| H5 | Prediction plus entropy coding gains less than 1.3× over the fixed-rate 8-bit code; SZ3 and SZx at the same ε stay under 6× overall | offline study. If SZ3 and SZx are not run, that clause is reported as not tested: the only published ratio on embeddings is at zero error and cannot stand in | a larger gain |
 | H6 | The executed `two_stage` time equals the sum of its phases | single-GPU sweep | they differ by more than 20% |
-| H7 | A scan split over g devices follows the single-device model: parallel efficiency T₁/(g·T_g) at fixed total N | shard sweep | efficiency below 0.8 at g = 4 |
+| H7 | A scan split over g devices follows the single-device model: parallel efficiency T₁/(g·T_g) at fixed total N | shard sweep | the upper end of the efficiency's 95% interval is below 0.8 at g = 4, in either format |
 
 If H4 fails for the 8-bit code, the "certified" claim moves to a 16-bit code and the 8-bit code is
 reported with a probabilistic window; this switch rule is committed before the offline study runs
@@ -265,7 +265,7 @@ model; a complete RAG application.
 
 ## 22. Data Reduction
 
-The Week 5 SZ quantizer, at a fixed rate so that codes can be read with a fixed stride and scored
+The Week 5 SZ quantizer (the interval-of-twice-the-error-bound quantizer of Tao et al., IPDPS 2017), at a fixed rate so that codes can be read with a fixed stride and scored
 without decompression.
 
 For candidate x, dimension d, centre μ_d (the mean of dimension d over the corpus, accumulated in

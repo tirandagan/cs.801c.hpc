@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 11 of `python_task_template.md`; section 3 skipped, the approach was decided in the approved plan)
 **Created:** 2026-10-04
-**Status:** Approved 2026-10-04; not started (waits for Task 003 Phase 2)
+**Status:** Phase 1 complete 2026-10-04; Phase 2 waits for "proceed" and for the predictions commit. Approved 2026-10-04. **Gate:** `ai_docs/prep/midterm_predictions.md` must be committed before Phase 2 computes anything
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; runs first, before any GPU work
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M4, M6)
@@ -57,8 +57,8 @@ cannot answer this: their score gaps and per-dimension statistics are not the re
 
 - [ ] H3: count of violations of \|coarse − exact\| ≤ ε‖q‖₁, and score-error RMS against ε/√3, on at least 100k rows
 - [ ] H4: W_cert and W_99 for K = 10 and K = 100 at three corpus sizes (10^4, 10^5, 10^6), with W **predicted** from ε and the score-gap density on the smaller sizes and committed before the 10^6 measurement
-- [ ] Recall@10 against the FP64 oracle for 16-, 8-, 4- and 1-bit codes, before and after rescoring a window of r·K for r ∈ {1, 2, 4, 8}
-- [ ] H5: Shannon entropy of the codes, lag-1 autocorrelation along dimensions and along rows, previous-dimension versus per-dimension-centre predictors, bitshuffle + zstd as the lossless control; SZ3 and SZx at matched ε only if each builds within 30 minutes, otherwise the published figure is cited
+- [ ] Recall@10 against the FP64 oracle for 16-, 8-, 4- and 1-bit codes, before and after rescoring a window of r·K for r ∈ {1, 2, 4, 8}. Recall against bits on this same dataset is already published for a CPU index (Extended RaBitQ), so the unrescored numbers are a replication and are labelled so
+- [ ] H5: Shannon entropy of the codes, lag-1 autocorrelation along dimensions and along rows, three predictors (per-dimension centre only, previous dimension, previous row), bitshuffle + zstd as the lossless control; SZ3 and SZx at matched ε only if each builds within 30 minutes; otherwise that clause of H5 is reported as **not tested** (the one published ratio on embeddings is a zero-error figure and cannot stand in for a matched-ε measurement)
 - [ ] Exception rate at every ε, and the single ε the GPU will run, picked by the rule in the predictions file
 - [ ] A one-paragraph certified-format verdict (int8 keeps the certified role, or FP16 takes it)
 - [ ] `uv run ruff check analysis/` and `uv run mypy analysis/` pass (strict)
@@ -70,7 +70,7 @@ cannot answer this: their score gaps and per-dimension statistics are not the re
 ### Functional
 
 - Download once to `data/` (gitignored), cast to FP32, store as memory-mapped shards; record the dataset revision hash
-- Queries are held-out corpus rows, disclosed as such; candidates are the true nearest neighbours from the FP64 oracle, never random rows
+- Queries are held-out corpus rows, disclosed as such: a seeded sample of 1,000 rows drawn from the first 100,000 rows of the dataset and removed from every corpus. The corpus of nominal size N is the first N rows with those query rows removed (so "10^6" is 999,000 rows); actual counts are recorded. Candidates are the true nearest neighbours from the FP64 oracle, never random rows
 - The quantizer is the reference implementation of Task 003's definition; Task 005's C++ encoder must reproduce its codes on a golden sample that this task writes
 - Every study writes a tidy CSV under `results/offline/` with one row per (query, configuration); figures and tables are derived from those files only
 - Fixed seeds; the query sample is written to disk so reruns score the same queries
@@ -120,7 +120,7 @@ New files under `analysis/`:
 
 | File | Purpose |
 |---|---|
-| `pyproject.toml` | uv project: numpy, pandas, pyarrow, zstandard, matplotlib; ruff and mypy (strict) as dev tools |
+| `pyproject.toml` | uv project: numpy, pandas, pyarrow, zstandard, matplotlib, huggingface-hub (download only); ruff and mypy (strict) as dev tools |
 | `config.py` | paths, `DIMS`, `TOP_K`, seeds, ε grid, figure constants, expected CSV columns |
 | `data_real.py` | download, FP32 cast, shard, query sample, dataset revision record |
 | `oracle.py` | chunked FP64 exact scores and top-K |
@@ -203,9 +203,9 @@ def lag1_autocorr(x: npt.NDArray[np.float32], axis: int) -> float:
 ## 11. Implementation Plan
 
 ### Phase 1: Project and data
-- [ ] **Task 1.1:** Create the uv project and tooling config — `analysis/pyproject.toml`, `analysis/config.py`
-- [ ] **Task 1.2:** Implement the loader and 100k slice — `analysis/data_real.py`; confirm row count, dtype and unit norms; record the revision
-- [ ] **Task 1.3:** Implement the FP64 oracle — `analysis/oracle.py`
+- [x] ✓ 2026-10-04 (Python 3.12 under uv; ruff and strict mypy pass) **Task 1.1:** Create the uv project and tooling config — `analysis/pyproject.toml`, `analysis/config.py`
+- [x] ✓ 2026-10-04 (dataset revision `4a97312`; 3 of 26 parquet files, 1.6 GB on disk; 100,000 rows, norms 1 ± 1.3e-7, no NaN, no duplicates; 1,000 queries, seed 810; corpora of 9,897 and 99,000 rows; `data/shards/manifest.json`) **Task 1.2:** Implement the loader and 100k slice — `analysis/data_real.py`; confirm row count, dtype and unit norms; record the revision
+- [x] ✓ 2026-10-04 (exact top-100 for 1,000 queries at both sizes in `results/offline/`; independently re-checked on 11 queries: same sets, largest score difference 1.7e-15) **Task 1.3:** Implement the FP64 oracle — `analysis/oracle.py`
 
 ### Phase 2: Quantizer and H3
 - [ ] **Task 2.1:** Implement the reference quantizer and golden sample — `analysis/quantize.py`
@@ -218,7 +218,7 @@ def lag1_autocorr(x: npt.NDArray[np.float32], axis: int) -> float:
 
 ### Phase 4: Compression comparators (H5)
 - [ ] **Task 4.1:** Implement entropy, autocorrelation, predictor and lossless-control measurements — `analysis/study_compress.py`
-- [ ] **Task 4.2:** Attempt SZ3 and SZx builds, 30 minutes each; record ratios at matched ε or record the failure and the citation used instead
+- [ ] **Task 4.2:** Attempt SZ3 and SZx builds, 30 minutes each; record ratios at matched ε, or record the failure and mark the SZ3/SZx clause of H5 not tested
 
 ### Phase 5: Verdict and gates (AI-only)
 - [ ] **Task 5.1:** `uv run ruff check analysis/ --fix` and `uv run mypy analysis/`

@@ -4,94 +4,132 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-A graduate HPC course project (Stevens CS 801C) benchmarking exact cosine-similarity scoring of
-embedding vectors three ways — CPU serial, GPU serial, GPU parallel — to answer two questions: how
-much of the speedup comes from parallel decomposition rather than from GPU hardware alone, and at
-what candidate count N the GPU's fixed overhead stops dominating.
+A graduate HPC course project (Stevens **CS 810-C**; the repo directory's "801c" is a transposition)
+that measures what exact top-K cosine scoring of embedding vectors costs on NVIDIA H100 GPUs, and
+how an error-bounded 8-bit code changes that cost. The thesis under test: at one query, time is set
+by the bytes moved across each link (PCIe, device memory) plus a launch constant.
 
-**There is no source code yet.** The repo holds the specification and a Claude Code workflow
-toolchain (`.claude/commands/`, `.claude/agents/`, `.claude/skills/`). An unscaffolded tree is the
-expected state, not an error. Scaffolding is Phase 0 of the roadmap that
-`.claude/commands/09_generate_build_order.md` produces at `ai_docs/prep/roadmap.md`.
+**There is no benchmark source yet.** The repo holds the specification, the research record behind
+it, task documents and a Claude Code workflow toolchain (`.claude/commands/`, `.claude/agents/`,
+`.claude/skills/`). `smoke/` is a JARVIS toolchain check, not the benchmark. An unscaffolded tree is
+the expected state, not an error.
 
-`ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` is the single source of
-truth. Every command and agent file cites it by section number. When a `.claude/` document disagrees
-with the spec, the spec wins — and several of them do disagree (see "Known stale content" at the
-bottom). Some `.claude/` files still cite the old path `ai_docs/docs/cuda_vector_similarity_…`.
+`ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` is the single source of
+truth (adopted 2026-10-04). Spec v1 (`…_spec_final.md`) sits beside it unchanged as the record of
+the original design, and `ai_docs/docs/spec_changelog.md` lists what changed and why. When a
+`.claude/` document disagrees with spec v2, spec v2 wins, and most of them do disagree because they
+were written against v1 (see "Known stale content" at the bottom).
+
+**Start here:** section 0 of `ai_docs/tasks/006_create_midterm_paper_draft.md` is the task map. It
+says which task files to implement and in what order, lists every deviation from the original
+proposal, and indexes the research files. Midterm report is due about 2026-10-17; the talk is
+2026-10-20.
 
 ## Course requirements and taught principles
 
 **Read `ai_docs/docs/course_slides/course_knowledge_base.md` before implementing any arm, designing
-an experiment, or writing the report.** It condenses every CS 801C lecture (HPC intro, GPU
-architecture + CUDA, GPU performance, OpenMP, compression) plus the course's grading requirements,
-and maps each taught principle onto this benchmark. Never open the `.pptx`/`.pdf` files in that
-folder; the Markdown replaces them. When a new deck is added, fold it into that file.
-
-The course's deliverables go beyond the current spec, and the gap is **unresolved**:
+an experiment, or writing the report.** It condenses every CS 810-C lecture (HPC intro, GPU
+architecture + CUDA, GPU performance, OpenMP, compression) plus the syllabus and the course's
+grading requirements, and maps each taught principle onto this benchmark. Never open the
+`.pptx`/`.pdf` files in that folder; the Markdown replaces them. When a new deck is added, fold it
+into that file.
 
 - **Midterm**: CUDA on JARVIS **plus an applied data-reduction (compression) technique**. IEEE paper
-  of 5 or more double-column pages; 15 + 5 min code-and-results talk.
+  of 5 or more double-column pages (references at most one column); 15 + 5 min code-and-results talk.
+  Spec v2 covers it: the data-reduction arm is the SZ quantizer of §22.
 - **Final**: extend to **multi-node GPU-aware MPI** and add a **multi-core OpenMP CPU arm**. Paper of
-  8 or more pages; 30 + 5 min talk.
-- Spec §20 lists multi-GPU as out of scope, and the spec has no OpenMP or compression arm. Close the
-  gap via `update_spec_workflow.md`, never by ad-hoc code. Any new arm is *added*; CPU serial stays
-  the trust anchor.
+  8 or more pages; 30 + 5 min talk. Spec v2 stages it without covering it: `gpu_shard` (four GPUs on
+  one node) is the shape MPI will distribute, and `cpu_simd_omp` is the OpenMP arm. Multi-node
+  execution needs a further spec revision through `update_spec_workflow.md`, never ad-hoc code.
+- **Syllabus rules** (deadlines, five grace days, generative-AI policy) are in the knowledge base
+  §1. AI use is disclosed in the paper's Acknowledgment and the AI system is cited.
 
 ## The benchmark design (fixed by spec, not open for redesign)
 
-Models the **exact re-ranking stage** after an approximate vector-index lookup. The index (HNSW /
-IVF-PQ) is out of scope; the benchmark starts with a candidate set already in hand.
+Models **exact scoring after an approximate first pass**. The index (HNSW / IVF-PQ) is out of scope;
+the benchmark starts with candidates already in hand.
 
-- 1 query vector, N candidates, **1,536 FP32 dimensions** (OpenAI `text-embedding-3-small` size).
-- N is a **runtime parameter**, swept across {100, 1,000, 10,000, 100,000}. Never hard-code 100.
-- **6 blocks per candidate × 256 threads, one dimension per thread** (1,536 = 6 × 256 exactly, no
-  remainder). Grid is 6N first-stage blocks. Indexing: `candidateID = blockIdx.x / 6`,
-  `chunkID = blockIdx.x % 6`, `dim = chunkID * 256 + threadIdx.x`.
-- **Two kernels, by spec requirement.** Kernel 1: element-wise products plus an 8-level shared-memory
-  tree reduction over 256 values, writing 6N partial dots and 6N partial norms to global memory.
-  Kernel 2: cross-block reduction of the 6 partials per candidate, then the final cosine division.
-  Two kernels exist because separate blocks cannot `__syncthreads()` with one another.
-- Shared memory is 2 × 256 FP32 = 2 KiB per block.
-- Query norm computed **once** and reused across all candidates (spec §11).
-- Named constants only: `DIMS = 1536`, `THREADS_PER_BLOCK = 256`, `BLOCKS_PER_CANDIDATE = 6`.
+- **One query** (Q = 1), N candidates, **1,536 dimensions**, unit norm (OpenAI
+  `text-embedding-3-large` shortened to 1,536, as in the dataset used offline).
+- **Two candidate formats:** `fp32` (6,144 bytes per vector) and `int8` (1,536 bytes per vector).
+- N is a **runtime parameter**. Sweep: {10^2, 10^3, 10^4}, always labelled *re-rank depth*, and
+  {10^5, 3×10^5, 10^6, 3×10^6}, always labelled *exact search over a shard*. Bandwidth claims apply
+  to the second regime only. Never hard-code N. `TOP_K = 10`.
+- **Six implementations**; the names are the `--impl` values:
+  - `cpu_oracle`: one thread, FP64 accumulation. Correctness reference only.
+  - `cpu_simd_omp`: `parallel for` over candidates, `simd reduction` over dimensions, 1 and 16
+    threads on the GPU's NUMA node. The only speedup denominator.
+  - `gpu_warp`: one warp per candidate, eight candidates per 256-thread block, strided register
+    accumulation, five `__shfl_down_sync` steps, one launch. The kernel the hypotheses are tested on.
+  - `two_stage`: `int8` scan, host selects a window, FP32 rescore of the window with `gpu_warp`.
+  - `gpu_shard`: `gpu_warp` over equal shards on 1, 2 or 4 devices, one OpenMP thread per device.
+  - `gpu_tree`: spec v1's design, kept unchanged as one ablation row and the talk's code walk.
+- **Data reduction** (spec §22): per-dimension centre, bin width Δ = 2ε, 8-bit codes saturated at
+  ±127, saturated elements kept exactly in a host side list, scored in the compressed domain with a
+  host-prescaled query. Bound: |coarse − exact| ≤ ε‖q‖₁.
+- **Hypotheses H1 to H7** and their refutation thresholds live in
+  `ai_docs/prep/midterm_predictions.md`, which is committed before any timed job runs.
+- **`gpu_tree` only:** 6 blocks per candidate × 256 threads, one dimension per thread; indexing
+  `candidateID = blockIdx.x / 6`, `chunkID = blockIdx.x % 6`, `dim = chunkID * 256 + threadIdx.x`;
+  kernel 1 does element-wise products plus an 8-level shared-memory tree reduction and writes 6N
+  partial dots and 6N partial norms; kernel 2 combines the six partials and divides. Two kernels
+  exist because separate blocks cannot `__syncthreads()` with one another. Query norm computed once.
+- Named constants only: `DIMS = 1536`, `WARP = 32`, `WARPS_PER_BLOCK = 8`, `TOP_K = 10`; and for
+  `gpu_tree` alone `THREADS_PER_BLOCK = 256`, `BLOCKS_PER_CANDIDATE = 6`.
 
-A strided loop (`i = threadIdx.x + k * blockDim.x`) is **not** this project's design — it is the
-pre-revision design and survives in some stale docs.
+A strided loop (`for (i = lane; i < DIMS; i += WARP)`) **is** the design of `gpu_warp`. It is still
+wrong in `gpu_tree`, which is one dimension per thread. GPU serial (`<<<1,1>>>`) is no longer an
+arm: it measured one scalar lane, not "the hardware alone", and its hypothesis could not be refuted.
 
 ## Layout
 
 ```
-src/        main.cpp            CLI parse, data gen, dispatch, validation, console + CSV (thin)
-            cpu_serial.cpp      ground-truth reference, one CPU thread
-            gpu_serial.cu       <<<1,1>>>, intentionally naive control — off-limits to optimization
-            gpu_parallel.cu     run_gpu_parallel() + both kernels
+src/        main.cpp            CLI parse, data gen, encoding, dispatch, validation, console + CSV (thin)
+            cpu_oracle.cpp      FP64 reference, one CPU thread: the trust anchor
+            cpu_simd_omp.cpp    SIMD + OpenMP baseline in fp32 and int8: the only speedup denominator
+            gpu_warp.cu         one warp per candidate, fp32 and int8: the measured kernel
+            gpu_tree.cu         spec v1's 6×256 two-kernel design: ablation row, off-limits to optimization
+            gpu_shard.cu        gpu_warp over shards on up to 4 devices
+            two_stage.cpp       int8 scan → host select → FP32 rescore of a window
+            calibrate.cu        launch constant, copy rates, read bandwidth
 include/    cuda_utils.h        CUDA_CHECK macro, DeviceBuffer
-            timing.h            shared event/chrono harness (one copy, not per-implementation)
+            timing.h            shared event/chrono harness, one struct per timed repetition (one copy)
             data_gen.h          seeded generation + one-time query-norm precompute
-            validation.h        scores_match, kRelTolerance, kAbsTolerance
+            quantize.h          8-bit encoder, exception side list
+            validation.h        lossless and error-bound predicates
             kernels.h           launch-wrapper declarations
-analysis/   uv project: pyproject.toml, benchmark.mplstyle, analyze.py, plot_results.py, config.py
-results/    CSV timing outputs — lab records, immutable
-report/     report.md + figures/
+jobs/       validate.sbatch, c0_calibrate.sbatch, c1_sweep.sbatch, c2_multigpu.sbatch
+analysis/   uv project: pyproject.toml, benchmark.mplstyle, config.py, offline study, readers, paper pipeline
+data/       real embeddings for the offline study (gitignored)
+results/    CSV timing outputs: lab records, immutable; results/offline/ for the laptop study
+report/     midterm/: LaTeX IEEEtran paper, figures/ (PDF), generated/results.tex
 bin/        built binaries (gitignored); default binary bin/vecsim
 Makefile    nvcc; one flags definition shared by all targets
+smoke/      JARVIS toolchain check (Task 002); not the benchmark
 ```
 
 `main.cpp` never sees CUDA syntax — each implementation exposes a host-safe `run_*()` launcher
 through `include/`. Device code (`__global__`, `<<< >>>`, `__shared__`) never appears in a `.cpp`.
 Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
-`ai_docs/` (the only part that exists today):
+`ai_docs/` (with `smoke/`, the only part that exists today):
 
-- `docs/tiran_project/` — the spec (plus the proposal deck). Revisions are stored **side by side,
-  never overwritten** (`..._spec_v2.md`), with an applied-change log in `docs/spec_changelog.md`.
+- `docs/tiran_project/` — the specs, v1 and v2 **side by side, never overwritten**, with the change
+  log in `docs/spec_changelog.md`; the proposal decks; `proposal_deck_v2_extract/` (the v2 deck's
+  text, speaker notes and figures, since the deck itself is a packed file that cannot be read).
 - `docs/course_slides/` — lecture decks (binary, don't read) and `course_knowledge_base.md`, the
-  token-cheap summary of course principles and deliverables to read instead.
+  token-cheap summary of course principles, the syllabus and deliverables to read instead.
+- `docs/literature/` — `related_work.md` (every reference checked at source, with a read depth) and
+  `verified_refs.bib`. **Cite only entries marked VERIFIED, and only for what their read depth
+  supports.**
 - `docs/jarvis/` — the JARVIS cluster knowledge base.
-- `prep/` — output of the 01–08 pipeline: `project_charter.md`, `project_name.md`,
-  `visualization_theme.md`, `presentation_visuals.md`, `cli_and_functionality.md`,
-  `output_design.md`, `data_design.md`, `system_architecture.md`, `roadmap.md`, `environment.md`.
-- `tasks/` — numbered task docs, `NNN_snake_case.md`, starting at `001`.
+- `research/2026-10-04_midterm_debate/` — the record behind spec v2: five position papers, four
+  debate rounds, the verdict, the approved plan, and a list of corrections found afterwards. A
+  record, not instructions; where it disagrees with spec v2 or the dossier, they win.
+- `prep/` — `midterm_predictions.md`, the pre-registered predictions. The 01–08 pipeline's outputs
+  (`project_charter.md`, `cli_and_functionality.md`, `roadmap.md`, …) do not exist; for the midterm
+  spec v2 and the task documents stand in for them.
+- `tasks/` — numbered task docs, `NNN_snake_case.md`. Task 006 §0 is the task map.
 - `experiments/` — one dir per experiment, `NNN_short_name/` with a mandatory `rollback.md`,
   `baseline.csv`, optional `notes.md`.
 - `diagrams/`.
@@ -100,10 +138,10 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
 Development is on macOS with **no local CUDA**; all builds and runs happen on **JARVIS, Stevens'
 SLURM cluster** (not the Jarvis Labs cloud), over SSH. Code that only compiled locally does not
-exist yet. Python work in `analysis/` is safe locally. `setup_environment.md` owns the
-rsync-push / remote-`make` / rsync-pull-`results/` loop; do not duplicate it. The cluster knowledge
-base is `ai_docs/docs/jarvis/README.md` (partitions, job scripts, verified module names); read it
-before touching anything remote.
+exist yet. Python work in `analysis/` is safe locally, including the whole offline study.
+`setup_environment.md` owns the rsync-push / remote-`make` / rsync-pull-`results/` loop; do not
+duplicate it. The cluster knowledge base is `ai_docs/docs/jarvis/README.md` (partitions, job
+scripts, verified module names); read it before touching anything remote.
 
 JARVIS essentials (verified 2026-09-29): `ssh tdagan@jarvis.stevens.edu` works with the user's SSH
 key, no password or MFA prompt (VPN needed off campus). Compile on the login node; **never run the
@@ -111,7 +149,10 @@ benchmark there**, only via `sbatch`/`srun`. `nvcc` is absent until `module load
 (module names are `cudaXX.Y/toolkit`, 12.0–13.0; the page's `cuda12.2` and the template's
 `cuda/12.1` spellings are wrong). GPU partitions the user may use: `gpu-h100sxm` (4× H100 SXM per
 node, 72 h cap; use for results) and `gpu-h100` (2× H100 NVL per node, 24 h cap). Every GPU job
-needs `#SBATCH --gres=gpu:1`. Login nodes have no `nvidia-smi`; discover `-arch` inside a job.
+needs `#SBATCH --gres=gpu:1` (`gpu:4` for the shard job) and explicit `--cpus-per-task` and `--mem`.
+`--gres-flags=enforce-binding` does nothing on JARVIS: jobs bind themselves to the GPU's NUMA node
+with `numactl` and fail loudly if the allocation has no cores there. Login nodes have no
+`nvidia-smi`; discover `-arch` inside a job.
 
 ```bash
 make ARCH=sm_XY                 # the build. Never hand-compose nvcc lines for the project build —
@@ -121,29 +162,30 @@ make validate                   # ./bin/vecsim --validate
 make clean                      # rm -rf build bin
 make NVCC=/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc   # non-interactive ssh lacks nvcc unless the module is loaded
 
-nvcc -O3 -std=c++17 -Iinclude -c src/gpu_parallel.cu -o /dev/null   # single-file syntax check
-compute-sanitizer ./bin/vecsim --validate                            # also --tool racecheck/synccheck
+nvcc -O3 -std=c++17 -Iinclude -c src/gpu_warp.cu -o /dev/null   # single-file syntax check
+compute-sanitizer ./bin/vecsim --validate                        # also --tool racecheck/synccheck
 ```
 
 Target architecture is **discovered, not assumed**: `nvidia-smi --query-gpu=compute_cap --format=csv`
 (9.0 → `sm_90`, expected for both H100 partitions), cross-checked against `bin/device_probe`. Every
 GPU model, hostname, and CUDA version appearing in `.claude/` (`gpubox`, `sm_75`, `RTX 3080`,
 `cuda/12.4`) is a placeholder; the real target is JARVIS as described above and in
-`ai_docs/docs/jarvis/`. `ai_docs/prep/environment.md` does not exist yet and should be generated
-from that knowledge base.
+`ai_docs/docs/jarvis/`.
 
-Flags: `-O3`, `-std=c++17`, `-arch=$(ARCH)`, `-lineinfo`, `-Xcompiler -Wall,-Wextra`. `-G` is banned
-from any timed build. `--use_fast_math` is off by default; enabling it is a documented experiment,
-never a silent flag change.
+Flags, one variable for every translation unit, CPU arms included: `-O3`, `-std=c++17`,
+`-arch=$(ARCH)`, `-lineinfo`, `-Xcompiler -Wall,-Wextra,-march=sapphirerapids,-fopenmp`; link with
+`-lgomp`. The binary therefore never runs on the login node. `-G` is banned from any timed build.
+`--use_fast_math` is off by default; enabling it is a documented experiment, never a silent flag
+change.
 
-Python (`analysis/`, uv-managed — never `pip install`, never bare `python`/`ruff`/`mypy`):
+Python (`analysis/`, uv-managed — never `pip install`, never bare `python`/`ruff`/`mypy`). The uv
+project lives in `analysis/` and its modules run as a package from the repository root:
 
 ```bash
-uv sync
-uv run ruff check analysis/ --fix
-uv run mypy analysis/                 # strict = true
-uv run python analysis/analyze.py results/<file>.csv
-uv run python analysis/plot_results.py results/<file>.csv
+uv sync --project analysis
+uv run --project analysis ruff check analysis/ --fix
+uv run --project analysis mypy analysis/                 # strict = true
+uv run --project analysis python -m analysis.analyze results/<file>.csv
 ```
 
 ## Who runs what
@@ -152,85 +194,115 @@ This boundary is repeated in every agent and command file, and it is the most co
 
 **Claude may run:** `make` / `nvcc -c` compile checks, `./bin/vecsim --validate`,
 `compute-sanitizer` on the validate path, one short single-run timing sanity check, `ruff`/`mypy`,
-and any analysis of already-recorded CSVs (no constraint there — run it freely).
+the offline study on the laptop, and any analysis of already-recorded CSVs (no constraint there —
+run it freely).
 
 **User only (👤):** full sweeps, anything whose timings will be quoted in `results/` or the report,
 `nsys profile`, `ncu`, `sbatch`, `srun`, and long jobs on shared login nodes. The reason is
 machine-state consistency (thermals, contention, clock behavior) and cluster etiquette — an
 AI-launched run produces numbers nobody can honestly compare. On clusters: login nodes compile,
-compute nodes run; Claude writes the job script, the user submits it.
+compute nodes run; Claude writes the job script, the user submits it. The three measurement jobs
+(C0 calibration, C1 single-GPU sweep, C2 four-GPU) are the user's.
+
+**One authorized exception, Task 005 only (2026-10-04):** Claude may submit `jobs/validate.sbatch`,
+a job of at most five minutes on one GPU that runs `--validate` and `compute-sanitizer` and nothing
+else. Its timings are discarded and never reach `results/` or the paper. The exception does not
+extend to any other job or task.
 
 ## Measurement invariants
 
 Violating these invalidates the experiment, not just the code.
 
-- **Identical inputs.** At each sweep point all three implementations consume byte-identical data,
-  generated **once in `main.cpp`** from a single `std::mt19937` and passed down. Per-implementation
-  regeneration, even with the same seed, is a review finding.
-- **Identical compile flags.** Same `-O3`, same `-arch`, same C++ standard, from one flags variable.
-  `cpu_serial.cpp` goes through the same `$(NVCC)` front-end as everything else. A CPU baseline built
-  at `-O0` is not a measurement error, it is a fabricated conclusion.
-- **Instrument matches the claim.** Kernel time and transfer time via `cudaEvent_t` pairs recorded in
-  the same stream as the work, with `cudaEventSynchronize(stop)` before `cudaEventElapsedTime`.
-  End-to-end via `std::chrono::steady_clock` with `cudaDeviceSynchronize()` before the stop
-  timestamp. `system_clock` and `high_resolution_clock` are banned.
-- **Kernel 1 and kernel 2 each get their own event pair.** Recorded separately, never merged.
-- **Warmup then median.** Run the complete measured path untimed at least once before any timed
-  repetition, for every implementation including CPU serial. Report the **median** of the timed reps
-  plus min and stddev. Never report the mean alone. Warmup reps never reach the CSV.
-- **Correctness gates interpretation.** All three must agree with the CPU reference within FP32
-  tolerance before any performance number is read. Tolerance lives in `include/validation.h`:
-  `kRelTolerance = 1e-5f`, `kAbsTolerance = 1e-6f`, compared as
-  `|ref - got| <= kAbs + kRel * max(|ref|, |got|)`. The absolute floor exists because near-orthogonal
-  scores sit near zero, where a pure relative test explodes over harmless last-bit noise. Bit-for-bit
-  comparison is explicitly wrong — parallel reductions sum in a different order. Parity must hold at
-  **every** sweep point tested, not just N = 100.
-- **CPU serial is the trust anchor.** Once it passes, leave it alone. Never adjust the reference to
+- **Identical inputs.** At each sweep point every implementation consumes byte-identical data,
+  generated **once in `main.cpp`** from a single `std::mt19937`, encoded once outside any timed
+  region, and passed down. Per-implementation regeneration, even with the same seed, is a review
+  finding. (`gpu_shard` at 10^7 per device fills shards on the device; that path is validated at
+  small N against the host-data path and the run header says so.)
+- **Identical compile flags.** Same `-O3`, same `-arch`, same C++ standard, same `-march` and
+  OpenMP flags, from one flags variable. The CPU sources go through the same `$(NVCC)` front-end as
+  everything else. A CPU baseline built at `-O0`, or without the vector and OpenMP flags, is not a
+  measurement error, it is a fabricated conclusion.
+- **Instrument matches the claim.** Phase times via `cudaEvent_t` pairs recorded in the same stream
+  as the work, with `cudaEventSynchronize(stop)` before `cudaEventElapsedTime`. Wall time via
+  `std::chrono::steady_clock` with `cudaDeviceSynchronize()` before the stop timestamp.
+  `system_clock` and `high_resolution_clock` are banned.
+- **Every phase gets its own event pair**, recorded separately, never merged: host-to-device copy,
+  each kernel (`gpu_tree`'s two included), device-to-host copy, and each of `two_stage`'s phases.
+- **Warmup, then at least 30 timed repetitions** where one is cheap; fewer where it is not, with the
+  count in the run header. Run the complete measured path untimed first, for every implementation.
+  Report the **median** with an order-statistic 95% interval and the minimum. Never the mean alone,
+  never an average of ratios. Warmup reps never reach the CSV. At N ≤ 10^4, batch M launches inside
+  one event pair and record M.
+- **Calibrate in the binary.** Every job measures the launch constant, the pinned copy rates and the
+  read bandwidth itself. Nothing is fitted to the sweep. The smoke test's constants are plumbing
+  checks and never appear in the report.
+- **Predictions first.** `ai_docs/prep/midterm_predictions.md` is committed before job C0 and again,
+  with numbers computed from calibration, before job C1. A threshold is never changed after the data
+  it judges has been seen; any change is logged in that file.
+- **Correctness gates interpretation.** No timing is read before every arm validates. Predicates live
+  in `include/validation.h`. Lossless arms, against `cpu_oracle`:
+  `|ref − got| ≤ kAbs + DIMS · u · Σ|q_d c_d|` with `u = 2⁻²⁴`, `kAbs = 1e-6`. The `int8` arm: zero
+  violations of `|coarse − exact| ≤ ε‖q‖₁ +` the same term. `two_stage` returns the oracle's top-K,
+  and anything called *certified* has recall 1.000. The C++ encoder reproduces the Python reference
+  encoder's codes bit for bit. Bit-for-bit comparison of *scores* is explicitly wrong — parallel
+  reductions sum in a different order. Validate at N ∈ {100, 1,000, 4,097} and at every sweep point
+  tested.
+- **`cpu_oracle` is the trust anchor.** Once it passes, leave it alone. Never adjust the reference to
   make a GPU result pass. Its results must be consumed (checksum or output) or `-O3` will delete the
   loop entirely.
-- **GPU serial is the experimental control.** `<<<1,1>>>` looping over N × 1,536. Do not optimize it
-  — it isolates "changed the hardware" from "changed the algorithm." If capped at large N because it
-  is impractically slow, the cap must be documented in the results and echoed in the run header.
-- **Two crossovers, reported separately** (spec §15.2). *Kernel-only* (kernel 1 + kernel 2, no
-  transfers) models vectors already resident on the device. *End-to-end* (H2D + kernels + D2H) models
-  candidates arriving from a CPU-side index. The gap between them is the PCIe penalty and is a
-  headline result.
+- **`cpu_simd_omp` is the only speedup denominator**, and it reads the same format as the GPU arm it
+  is compared with. It is bound to the GPU's NUMA node; the allowed core list is logged, and a
+  split-socket placement is flagged and excluded from the H2 verdict.
+- **`gpu_tree` is the ablation rung.** It is spec v1's design as written. Do not optimize it.
+- **Three scopes, derived in analysis and never stored:** `kernel` (kernel time), `resident`
+  (kernel + copy of the scores back; the headline), `streamed` (host-to-device copy + kernel + copy
+  back). H2 predicts the GPU never wins in the streamed scope at one query; that is a confirmed
+  prediction if it holds, not a failure.
 - **Every CUDA call wrapped in `CUDA_CHECK`**, defined once in `include/cuda_utils.h`. Every launch
   gets `cudaGetLastError()` + `cudaDeviceSynchronize()`. An unchecked error in a benchmark does not
   just crash — it fabricates results. A kernel that never ran because of an invalid launch config
   produces a beautiful 0.00 ms measurement.
 - **No silent fallback.** Never fall back to CPU when GPU init fails; a GPU benchmark that quietly
   ran on the CPU reports lies.
-- `__syncthreads()` never inside a divergent branch; a barrier between each of the 8 halving stages;
-  out-of-range threads contribute `0.0f` rather than returning early past a barrier. Shared array
-  length equals the launched `blockDim.x` from one shared constant. Every `cudaMalloc` freed on every
-  exit path including the 6N partials buffers. Widen index math: `(size_t)candidateID * dims`.
+- **Kernel hygiene.** `gpu_warp`: the out-of-range test is per warp, so it is uniform within a warp;
+  no shared memory and no barrier. `gpu_tree`: `__syncthreads()` never inside a divergent branch; a
+  barrier after each of the 8 halving stages; out-of-range threads contribute `0.0f` rather than
+  returning early past a barrier; shared array length equals the launched `blockDim.x` from one
+  shared constant. Both: every `cudaMalloc` freed on every exit path, including the 6N partials
+  buffers; index math widened as `(size_t)cand * DIMS`.
+- **Say what the sources say.** No new algorithm is claimed. "To our knowledge" is scoped to
+  deterministic quantization-error bounds on text embeddings. The absence of a streamed crossover is
+  "consistent with and extending" the offload-threshold literature, never "replicating" it. A missing
+  measurement is reported as not tested, never filled from the literature.
 
 ## Results, CSV, and figures
 
-Flow is `bin/vecsim` → `results/*.csv` → `analysis/` → `report/figures/` → `report/report.md`. The
-CSV is the single source of truth; the report and every plot derive from it, never from copy-pasted
-console numbers. Results sections are scaffolded as TODO placeholders when `results/` is empty —
-never fabricated numbers.
+Flow is `bin/vecsim` → `results/*.csv` → `analysis/` → `report/midterm/generated/results.tex` and
+`report/midterm/figures/*.pdf` → `report/midterm/main.tex`. The CSV is the single source of truth;
+the paper and every plot derive from it, never from copy-pasted console numbers. A number enters the
+paper only through a `\result{key}` macro generated from a CSV; an undefined key prints a visible
+PENDING marker. Results sections are placeholders while `results/` is empty — never fabricated
+numbers, and no synthetic curve is ever drawn.
 
-One row per **timed** repetition, never pre-aggregated. Derived quantities (transfer fraction
-`(h2d + d2h) / total`, speedups, crossovers) are computed downstream, never stored as raw columns.
-Treat the schema as a public interface: never rename or reorder existing columns once any results
-file exists, append new ones at the end only, write known-missing values as `0.0` with a documented
-meaning rather than blank, and update the writer and all `analysis/` readers in the same change.
+One row per **timed** repetition, never pre-aggregated. Derived quantities (scopes, ratios,
+intervals, model deviations) are computed downstream, never stored as raw columns. The schema is
+defined in spec v2 §17 and is a public interface: it freezes when the first results file exists;
+after that, never rename or reorder a column, append new ones at the end only, write known-missing
+values as `0.0` with a documented meaning rather than blank, and update the writer and all
+`analysis/` readers in the same change. Calibration constants go to a separate file.
 
-Results files are immutable lab records. Every session writes a **new**, chronologically sortable
-file (`results/2026-09-15_143210_rtx3080.csv`); blessed baselines are copied to
+Results files are immutable lab records. Every job writes a **new**, chronologically sortable file
+(`results/2026-10-11_143210_c1_h100.csv`); blessed baselines are copied to
 `results/baseline_<gpu>.csv` and are write-once. Never delete or rewrite a results file to "clean
-up" — superseded files stay.
+up" — superseded files stay. The offline study writes to `results/offline/`.
 
-Figures go to `report/figures/` named `[section]-[number]-[slug].png` (`results-1-time-vs-n.png`,
-`results-2-speedup-vs-n.png`, `results-3-transfer-fraction.png`, `validation-1-score-error.png`).
-All styling comes from a single `plt.style.use(config.STYLE_PATH)` against `analysis/benchmark.mplstyle`
+Data figures go to `report/midterm/figures/` as PDF, named `[section]-[number]-[slug].pdf`. All
+styling comes from a single `plt.style.use(config.STYLE_PATH)` against `analysis/benchmark.mplstyle`
 — per-figure `plt.rcParams` edits are banned, style gaps get fixed in the style file so every figure
-inherits the fix. `plt.show()` is banned (analysis runs headless over SSH); save via
-`fig.savefig(path, dpi=config.FIGURE_DPI, bbox_inches="tight")` at DPI 300. AI-generated imagery is
-for report covers and section dividers only, never for data figures.
+inherits the fix. `plt.show()` is banned (analysis runs headless); save via `fig.savefig(path,
+bbox_inches="tight")`. The four concept figures are drawn on a design canvas in the author's Stevens
+deck style (link in Task 006, Phase 2) and exported as PDF. AI-generated raster imagery is for covers
+and section dividers only, never for data figures.
 
 Python rules: no `Any` types, no `# type: ignore` (fix with stub packages or a scoped
 `[[tool.mypy.overrides]]`), relative imports within the package, and fail fast on missing CSV columns
@@ -238,18 +310,14 @@ with a `KeyError` listing expected vs found — no legacy-format fallbacks, no g
 
 ## Workflow
 
-**Planning pipeline.** `.claude/commands/01_…` through `09_…` run in order, each consuming prep
-documents written by earlier steps and writing its own into `ai_docs/prep/`. They are interactive
-coaching prompts ("HPC Mentor") that draft and then wait for the learner, not batch generators. Do
-not skip ahead — 03 needs the charter from 01, 07 needs the CLI blueprint from 05. Step 09 produces
-the roadmap that gates all implementation work.
-
-The roadmap's phase chain is fixed: 0 Setup (scaffold, Makefile, `cuda_utils.h`, hello-kernel smoke
-build **on the remote GPU machine**) → 1 Data + CPU reference → 2 GPU serial → 3 GPU parallel →
-4 Harness + CSV → 5 Analysis + plots → 6 Report. Phases are runnable capabilities, never technical
-layers; "Write All Headers", "Kernel Development", and a final "Validation" phase are named
-anti-patterns. Task titles use implementation verbs (Create, Implement, Build, Add, Configure), never
-QA verbs (Test, Verify, Ensure, Validate).
+**Task order for the midterm.** Task 003 (spec v2, shared names, predictions) → Tasks 004 (offline
+study), 005 (benchmark) and 006 phases 1–3 (paper skeleton, figures, text) in parallel → the three
+jobs → 006 phases 4–5 (results into the paper). Task 007 (proposal deck v3) needs only Task 003.
+Task 001 is superseded and must not be implemented. The 01–09 planning pipeline in
+`.claude/commands/` was not run for the midterm; spec v2 and the task documents stand in for the
+charter and roadmap, and the pipeline's kernel design and numbers are stale (see the last section).
+Task titles use implementation verbs (Create, Implement, Build, Add, Configure), never QA verbs
+(Test, Verify, Ensure, Validate).
 
 **Tasks.** Say "create task" and the `task-creator` skill numbers the next file in `ai_docs/tasks/`
 and picks the template: `task_template.md` for C++/CUDA (including the CSV writer),
@@ -261,6 +329,12 @@ Never present an implementation plan in chat without a task document. Mark subta
 real time with file paths, never batched at the end, and get the real date from the `time` tool.
 `task_review.md` is the post-hoc checklist.
 
+**Task documents link, they do not repeat.** Point at the research record, the dossier, the spec or
+the deck extract instead of restating them. When a new task makes an older, unimplemented task
+incorrect, update the older task's status line and say what is stale and what is still useful, and
+update the task map in Task 006 §0.1. Write each task so that an agent with no memory of the
+session can carry it out from the file and the files it links.
+
 **Performance changes require a rollback plan.** Before *any* change to kernel logic, launch
 geometry, memory layout, compile flags, or the timing harness: classify the change, snapshot baseline
 timings to `ai_docs/experiments/NNN_name/baseline.csv` (a 👤 user-run full sweep — "no baseline, no
@@ -271,7 +345,9 @@ revert coupled values atomically (block size ↔ shared-mem size ↔ blocks per 
 `cudaMallocHost` ↔ `cudaFreeHost`). `git stash push`, `git restore --source=<hash> -- <file>`, and
 `git revert --no-edit` are safe; `git checkout .`, `git reset --hard`, and `rm -rf results/` are
 forbidden. Re-validation must state its "within noise" criterion numerically and per sweep point.
-Validate after *each individual* optimization, never batch and validate at the end.
+Validate after *each individual* optimization, never batch and validate at the end. Until job C1
+has run there is no baseline to protect; the ablation arms are arms compared inside one job, not
+experiments on a baseline. After C0, no kernel is changed except to fix a correctness bug.
 
 **Refactor vs optimize.** `refactor_cuda.md` is performance-neutral by definition: the binary must
 produce the same scores, the same validation result, and within-noise identical timings before and
@@ -282,53 +358,62 @@ protocol. Adding a `.cu` to the Makefile with divergent flags quietly biases eve
 **Spec revisions** go through `update_spec_workflow.md`, not ad-hoc edits: store the new version
 side by side, build a numbered change inventory (C1, C2, …) categorized 🟢 parameter-only /
 🟡 additive / 🔴 breaking, work on a `spec-update/<date>` branch, one commit per change prefixed
-`spec-v2 C<n>:`, with `make clean && make` + `--validate` passing after every single one. 🔴 changes
-route through `task_template.md`. After merge, sync `project_charter.md` and `roadmap.md`. A
-timing-relevant spec change makes every experiment baseline stale — re-baseline before continuing.
+`spec-v<n> C<k>:`, with `make clean && make` + `--validate` passing after every single one once
+source exists. 🔴 changes route through `task_template.md`. A timing-relevant spec change makes
+every experiment baseline stale — re-baseline before continuing. (The v1 → v2 revision predates any
+source and was committed as one commit, `a5bb1db`.)
 
 **Subagents.** `cuda-cpp-agent` (kernels, memory, error checking, build), `performance-agent`
 (timing methodology, profiling, results analysis), `python-agent` (`analysis/`). Prefer them over
-generic exploration in their domains.
+generic exploration in their domains, and give them spec v2 explicitly: their own definitions still
+describe v1.
 
 **Commits** use Conventional Commits (`feat|fix|refactor|style|docs|chore|perf|test`), subject under
 50 chars, imperative, lowercase, no trailing period, body wrapped at 72 explaining what and why. One
 comprehensive commit per work session is preferred over fragmenting; `git add -p` only for genuinely
 unrelated changes. There is no git remote configured.
 
-**Out of scope** (spec §20): the index algorithms, a vector database, pgvector, the embedding model,
-a full RAG app, multi-GPU. Post-v1 ideas (warp shuffle, `__constant__` query, block-size sweep, the
-§19 pre-normalized variant) belong in `ai_docs/experiments/`, never inline in the roadmap.
+**Out of scope** (spec v2 §20): the index algorithms, a vector database, PostgreSQL or pgvector, the
+embedding model, a full RAG app. **Deferred to the final:** multi-node execution with GPU-aware MPI,
+query batches and the tiled kernel, device-side selection, a library ceiling such as cuBLAS beyond a
+link probe, retrieval-quality evaluation with relevance judgements, N = 10^7 on one device. Other
+ideas (a packed-integer `__dp4a` scan, a 1-bit popcount scan, a `__constant__` query, a block-size
+sweep) belong in `ai_docs/experiments/`, never inline in a task.
 
 ## Known stale content in `.claude/`
 
 `.claude/` was inherited from an unrelated Next.js/Drizzle web project (see `614f579`, the pristine
-snapshot kept for diffability) and repurposed commit by commit. Commit `26ede37` revised the spec to
-1,536 dims / N sweep / two kernels but did not reach every file. Verify against the spec before
-trusting any of these:
+snapshot kept for diffability) and repurposed commit by commit against **spec v1**. Nothing in it
+has been updated for spec v2. Verify against spec v2 before trusting any of it:
 
+- **Every agent, command and skill still describes v1's experiment:** three arms (CPU serial, GPU
+  serial, GPU parallel), the 6×256 two-kernel design as *the* GPU implementation, N up to 100,000,
+  a relative tolerance against a CPU-serial reference, two crossovers, `report/report.md`. Under
+  v2 those are, respectively: six arms, `gpu_tree` as an ablation row, N up to 3×10^6, an FP64 oracle
+  with a derived tolerance plus an error-bound check, three scopes, and a LaTeX paper.
+- The `task-creator` skill and both task templates cite the v1 spec path and v1's constants and
+  tolerance in their "Documentation conventions"; follow the workflow they define, not those values.
 - **`09_generate_build_order.md` is stale throughout.** It still describes 1,036 dims, 100 blocks
   (one per candidate), a strided loop with "5 passes", a single kernel, hard-coded N = 100,
-  mean/min/max instead of median, and pre-revision spec section numbers. Its *phase structure* is
-  still valid; its *numbers and kernel design* are not.
+  mean/min/max instead of median, and pre-revision spec section numbers.
 - **`dims = 1036`** also survives in `performance-agent.md` (constant, CSV examples, schema table)
   and `python-agent.md`. The correct value is 1,536.
 - **Two Makefiles are specified.** `setup_environment.md` mandates a literal scaffold file with
   `ARCH ?= sm_75` and no `-std=c++17` / `-lineinfo`; `cuda-cpp-agent.md` shows a richer flag set with
-  both. Use the richer flags; the scaffold's `sm_75` is self-described as a placeholder.
-- **Two CSV schemas.** `05_generate_cli_and_functionality.md` has the two-kernel split
-  (`impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`);
-  `performance-agent.md` calls a different one canonical but predates the two-kernel revision and has
-  a single `kernel_ms` plus useful provenance columns (`timestamp, dims, runs, seed, gpu`). The
-  merged superset is the sensible resolution — decide it once, then treat it as frozen.
+  both. Neither has the v2 flags; the flag set in "Build and run" above is the one to use.
+- **CSV schemas.** `05_generate_cli_and_functionality.md` and `performance-agent.md` each give a
+  different v1 schema. Both are superseded by the schema in spec v2 §17.
 - **Three CLI flag vocabularies** exist across `task_template.md` (`--n`, `--reps`),
   `05_generate_cli_and_functionality.md` (`--impl`, `--sweep`, `--runs`, `--warmup`), and
-  `09_generate_build_order.md` (`--mode`, `--runs`). `ai_docs/prep/cli_and_functionality.md` is the
-  authority once written; until then prefer the `05_…` spelling. Unknown flags must fail fast.
-- **Default seed** is 42 in the CLI docs, 801 in `cuda-cpp-agent.md`. **Default reps** is 5 in the
-  CLI docs, 10 in `performance-agent.md`.
+  `09_generate_build_order.md` (`--mode`, `--runs`). Task 005 §9 is the authority until
+  `ai_docs/prep/cli_and_functionality.md` exists. Unknown flags must fail fast.
+- **Default seed** is 42 in the CLI docs, 801 in `cuda-cpp-agent.md`; Task 005 uses 42. **Default
+  reps** is 5 in the CLI docs, 10 in `performance-agent.md`; spec v2 requires at least 30 where a
+  repetition is cheap.
 - **Is `results/*.csv` tracked?** `09_generate_build_order.md` says gitignore it;
   `performance-agent.md` and `update_spec_workflow.md` require it committed so the report can cite
-  it. Tracked is the better reading, but this is undecided.
+  it. Tracked is the better reading, and the pre-registration depends on commit order, but this is
+  undecided.
 - `python-agent.md` carries unadapted boilerplate: `black`, B904 exception chaining, and
   `pytest --cov` / `uv run --group lint|test` invocations referencing dependency groups its own setup
   recipe never creates. There is no test suite. The real gates are `uv run ruff check` and

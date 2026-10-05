@@ -12,3 +12,8 @@ build/
 __pycache__/
 .venv/
 *.pyc
+
+# Offline study
+data/
+.mypy_cache/
+.ruff_cache/

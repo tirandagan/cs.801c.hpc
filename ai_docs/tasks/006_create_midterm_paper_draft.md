@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents plus a Python phase (sections 1, 2, 4, 6, 9, 11 of `task_template.md`; kernel and memory sections do not apply)
 **Created:** 2026-10-04
-**Status:** Approved 2026-10-04; Phase 2 Task 2.2 done ahead of schedule, rest not started
+**Status:** In progress (Phase 1). Approved 2026-10-04. Phase 2 Task 2.2 done, and first drafts of the four concept figures exist on the design canvas
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); the paper describes spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 5 and 6
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M2, M9), `01_position_ieee.md` (skeleton)
@@ -57,7 +57,7 @@ The authoritative statement is the [approved plan](../research/2026-10-04_midter
 | 1 | Hypothesis: moving to a GPU will not by itself make it faster; the gain comes from restructuring. Question: how much is hardware, how much is parallelization | slide 8; spec §16, §21 | Thesis: time is bytes moved per link plus a launch constant. Seven hypotheses, each with a numeric refutation rule | The v1 claim cannot be refuted, and one GPU thread does not isolate "hardware" ([verdict M1](../research/2026-10-04_midterm_debate/40_verdict.md); [feasibility B(2)](../research/2026-10-04_midterm_debate/05_position_feasibility.md)) |
 | 2 | Three arms: CPU serial, GPU serial, GPU parallel | slide 8; spec §14 | FP64 oracle; SIMD + OpenMP CPU; warp-per-candidate GPU scan in FP32 and int8; two-stage rescoring; four-GPU shard scan; the v1 kernel as an ablation rung | A scalar CPU and a one-thread GPU are strawman comparators ([verdict M5](../research/2026-10-04_midterm_debate/40_verdict.md); [IEEE position B](../research/2026-10-04_midterm_debate/01_position_ieee.md)) |
 | 3 | The CUDA design: 6 blocks × 256 threads, one dimension per thread, shared-memory tree, second kernel to combine | slide 6; spec §5–§12 | Kept, unchanged, as `gpu_tree`: one ablation row and the talk's code walk. The measured kernel is one warp per candidate with register accumulation and a shuffle reduction | The tree design is predicted to reach a fraction of the bandwidth bound, which would confound the bytes prediction ([feasibility B(4)](../research/2026-10-04_midterm_debate/05_position_feasibility.md); [course, Round 2, M3](../research/2026-10-04_midterm_debate/13_round2_course.md)) |
-| 4 | Workload: the index returns "20–100" candidates and CUDA scores those | slide 5 and its notes | Two labelled regimes: N ≤ 10^4 "re-rank depth", N ≥ 10^5 "exact search over a shard". Bandwidth claims apply to the second only | At tens to thousands of candidates the work is smaller than the launch constant ([feasibility B(1)](../research/2026-10-04_midterm_debate/05_position_feasibility.md)); documented re-rank sets are 10 to about 8,000 ([retrieval literature, bucket 2](../research/2026-10-04_midterm_debate/03_position_literature_retrieval.md)) |
+| 4 | Workload: the index returns "20–100" candidates and CUDA scores those | slide 5 and its notes | Two labelled regimes: N ≤ 10^4 "re-rank depth", N ≥ 10^5 "exact search over a shard". Bandwidth claims apply to the second only | At tens to thousands of candidates the work is smaller than the launch constant ([feasibility B(1)](../research/2026-10-04_midterm_debate/05_position_feasibility.md)); published re-rank depths run from tens to 20,000, with 8,000 the largest deployed ([retrieval literature, bucket 2](../research/2026-10-04_midterm_debate/03_position_literature_retrieval.md)) |
 | 5 | No data reduction | whole deck; spec | Central: the Week 5 SZ quantizer at 8 bits, scored in the compressed domain, then exact FP32 rescoring of a window | It is a mandatory midterm clause and the instructor's research area ([verdict M4](../research/2026-10-04_midterm_debate/40_verdict.md)) |
 | 6 | Scale: "the grid grows with the index"; N up to 100,000; one GPU; multi-GPU out of scope | slide 7; spec §15, §20 | N up to 3×10^6 on one GPU; a four-GPU shard scan as a core result; a capacity table by format | The instructor's feedback named scale and multiple GPUs ([debate README](../research/2026-10-04_midterm_debate/README.md)); author's decision after the verdict |
 | 7 | Expected result: GPU serial slower, GPU parallel much faster, a crossover in N | slide 8; spec §15.3 | Predicted: at Q = 1 a GPU fed over PCIe never beats a fair CPU (H2); it wins when data is resident; the 8-bit scan gains about the byte ratio | A CPU reading the same format is memory-bound too, so the format cancels ([verdict M1, decisive evidence](../research/2026-10-04_midterm_debate/40_verdict.md)) |
@@ -82,14 +82,14 @@ The cleaned list with verification status is the [related-work dossier](../docs/
 | Gap | Closest published work | This project's measurement |
 |---|---|---|
 | How bytes per vector move the cost and the offload boundary of exact scoring, reported together with ranking fidelity | Libraries offer FP16 exact search; GPU ANN systems compress to avoid PCIe; neither measures the shift | H1, H2 on FP32 and int8 |
-| How wide the rescoring window must be under a deterministic error bound on text embeddings of 768 dimensions or more, and the score-gap distribution that sets it | VA-file and FEXIPRO give the method on other data; production pipelines use fixed oversampling factors | H4: certified against empirical width at three corpus sizes |
-| Why SZ-family compressors gain little on retrieval embeddings | One preprint reports a low ratio without the mechanism | H5: autocorrelation, entropy, predictor comparison |
-| The offload threshold for an embedding-shaped problem (N × 1,536, N up to millions) on an x86 host with a discrete NVIDIA GPU | The offload-threshold study covers smaller dimensions and other systems | Labelled replication and extension |
+| How wide the rescoring window must be under a deterministic error bound on text embeddings of 768 dimensions or more, and the score-gap distribution that sets it | VA-file and FEXIPRO give the method on other data; one production paper reports recall and latency against over-fetch depth for a single format pair, with no bound | H4: certified against empirical width at three corpus sizes |
+| Why SZ-family compressors gain little on retrieval embeddings | One preprint reports a ratio near 1 for SZ3 on embeddings, at zero error; nothing is published at a lossy bound | H5: autocorrelation, entropy, predictor comparison |
+| The offload threshold for an embedding-shaped problem (N × 1,536, N up to millions) on an x86 host with a discrete NVIDIA GPU | The offload-threshold study stops at dimension 4,096 and has no discrete NVIDIA GPU | Consistent with it and extending it; not a replication |
 | A CPU baseline, transfer timing and a break-even for the production coarse-then-exact GPU pipeline | The production paper reports recall and throughput | H2, H6 |
 
-**Already published, so credited and never claimed:** GPU brute-force similarity beating a CPU; exact scoring as a matrix product; transfer dominating small problems and the demand to state where data resides; the offload-threshold concept; fair-baseline methodology; tree and shuffle reductions; bound-based filter-and-refine; bound-driven re-ranking; coarse-then-exact scoring on GPUs; 8-bit and 1-bit quantization preserving recall with rescoring.
+**Already published, so credited and never claimed:** GPU brute-force similarity beating a CPU; exact scoring as a matrix product; transfer dominating small problems and the demand to state where data resides; the offload-threshold concept; fair-baseline methodology; tree and shuffle reductions; bound-based filter-and-refine; bound-driven re-ranking; coarse-then-exact scoring on GPUs; 8-bit and 1-bit quantization preserving recall with rescoring; recall against bits on this exact dataset for a CPU index.
 
-**Caveats to carry into any slide or sentence:** IEEE Xplore full text was not searched; one possibly overlapping paper (GAIPS, SIGIR 2021) could not be opened; several details of the production paper were read through a summary. The dossier's "Findings from the verification pass" section is the current status.
+**Caveats to carry into any slide or sentence.** The reference check of 2026-10-04 verified 60 of 62 records at source and found that several statements in the plan and the debate files said more than their sources do; the wording in this file, spec v2 and Tasks 004 and 007 has been corrected, the debate record has not (its README lists the corrections). Still open: IEEE Xplore full text was not searched, so no novelty search stands behind "to our knowledge"; one paper (GAIPS, SIGIR 2021) describes bound-based pruning on a GPU and could be read only as an abstract, so every "to our knowledge" is scoped to *deterministic quantization-error bounds on text embeddings*. The dossier's [findings section](../docs/literature/related_work.md) is the current status, and each entry there carries a read depth that limits what it may be cited for.
 
 ### 0.5 Research file index
 
@@ -135,12 +135,16 @@ the record of those choices so the draft cannot drift from them.
 - **No new algorithm is claimed.** Contributions are worded "we measure" and "to our knowledge":
   (1) a per-link bytes model calibrated in the binary, on embedding-shaped scoring including a
   reduced format; (2) certified versus empirical rescoring-window width on real 1,536-d embeddings
-  as a function of the error bound; (3) why SZ-family compressors gain little on embeddings, with
-  the mechanism.
+  as a function of the error bound; (3) whether SZ-family compressors gain little on embeddings at a
+  lossy bound, and why. In print this is known only at zero error, so it is a prediction (H5), not
+  an established fact.
 - **Credited, never claimed:** bound-based filter-and-refine (VA-file, FEXIPRO), bound-driven
   re-ranking (RaBitQ), coarse-then-exact scoring on GPUs in production (Das et al.), the offload
   threshold and data-location argument (Wilkinson et al.; Gregg and Hazelwood).
-- **Labelled replication:** FP32 timing and the absence of a streamed crossover at Q = 1.
+- **Consistent with prior work and extending it, not a replication:** FP32 timing and the absence
+  of a streamed crossover at Q = 1. The offload-threshold paper has no discrete NVIDIA GPU and no
+  shape near N × 1,536, and itself warns that finding no threshold does not mean the CPU wins at
+  every size.
 - **Workload wording:** N ≤ 10^4 is "re-rank depth", N ≥ 10^5 is "exact search over a shard";
   unqualified "re-ranking" does not appear in the title; no relevance claim is made.
 - **Venue:** a course paper now, written so the final's multi-node results extend it.
@@ -193,7 +197,7 @@ cannot be filled by hand.
 | 3 | 3.5 in | Score axis with coarse scores, the K-th best, the band of width 2δ, the W candidates inside it | new |
 | 4 | 3.5 in | One warp per candidate with shuffle reduction, beside the 6×256 tree with its second kernel | adapted from pitch v2, slide 6 |
 | 5 | 3.5 in | Time against N per format and scope, dashed model lines, medians with intervals | `results/*.csv` |
-| 6 | 3.5 in | W_cert and W_99 against bits at three corpus sizes; production oversampling factors marked | `results/offline/*.csv` |
+| 6 | 3.5 in | W_cert and W_99 against bits at three corpus sizes; the one verified production over-fetch factor (r = 8) marked, others only once verified | `results/offline/*.csv` |
 | 7 | 3.5 in | Scan time against number of GPUs with the model line | `results/*.csv` |
 
 ### Visual style (one source for figures and plots)
@@ -313,9 +317,9 @@ if (lane == 0) scores[cand] = dot / (qnorm * sqrtf(nn));
 ### Phase 1: Skeleton that builds
 **Goal:** a PDF with the right structure and visible PENDING markers
 
-- [ ] **Task 1.1:** Create `report/midterm/main.tex`, `sections/*.tex`, `macros.tex`, `latexmkrc`, `Makefile` (`make figures`, `make pdf`)
-- [ ] **Task 1.2:** Create `report/midterm/refs.bib` from `ai_docs/docs/literature/verified_refs.bib`
-- [ ] **Task 1.3:** Add the `\result` mechanism and an empty `generated/results.tex`
+- [x] ✓ 2026-10-04 (builds clean from scratch: 5 pages of scaffold, 13 fonts embedded, no warnings; `report/midterm/`) **Task 1.1:** Create `report/midterm/main.tex`, `sections/*.tex`, `macros.tex`, `latexmkrc`, `Makefile` (`make figures`, `make pdf`)
+- [x] ✓ 2026-10-04 (18 entries; fits one column only with author lists shortened to "et al." above three authors, via `bstctl.bib`) **Task 1.2:** Create `report/midterm/refs.bib` from `ai_docs/docs/literature/verified_refs.bib`
+- [x] ✓ 2026-10-04 (`macros.tex`; undefined keys print red PENDING and are logged) **Task 1.3:** Add the `\result` mechanism and an empty `generated/results.tex`
 
 ### Phase 2: Figure system and conceptual figures
 **Goal:** Figures 1 to 4 exist as vector PDFs in the house style
@@ -323,7 +327,8 @@ if (lane == 0) scores[cand] = dot / (qnorm * sqrtf(nn));
 - [ ] **Task 2.1:** Write `report/midterm/figures/STYLE.md` and the shared SVG style block; confirm Saira and IBM Plex are installed for `rsvg-convert` (ask before installing anything)
 - [x] **Task 2.2:** Extract pitch v2's inline SVGs as reference material ✓ 2026-10-04
   - Files: `ai_docs/docs/tiran_project/proposal_deck_v2_extract/` (`slides.md`, `slide-N-fig-M.svg`, `styles.css`, `template_decoded.html`); shared with Task 007
-- [ ] **Task 2.3:** Author `design-1-pipeline.svg`, `background-1-quantizer.svg`, `design-2-window.svg`, `design-3-kernels.svg`; convert to PDF
+- [ ] **Task 2.3:** Author the four concept figures and export them as PDF into `report/midterm/figures/`
+  - First drafts exist (2026-10-04) on the design canvas https://claude.ai/artifact/T4RqHUGPj7zTs4WDhbGPgW, built on the author's "Stevens" design system (https://claude.ai/artifact/EiiGCbtc9KFcquYLyFSHvz) and drawn at twice print size (672 px = one 3.5 in column, 1,376 px = both columns). The canvas is now the source for these four figures, replacing hand-written SVG files; each artboard is exported as PDF and included at `\columnwidth` or `\textwidth`. Not yet reviewed by the author
 - [ ] **Task 2.4:** Legibility pass: render each figure and each page to PNG at 300 dpi, inspect at final size, fix, repeat
 
 ### Phase 3: Draft text

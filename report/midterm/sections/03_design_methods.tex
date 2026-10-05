@@ -1,0 +1,187 @@
+% III. Design and Methods (budget: 4.2 columns).
+% A model and hypotheses; B data reduction and the certified window; C kernels;
+% D shard scan; E measurement protocol.
+\section{Design and Methods}
+\label{sec:design}
+
+% ---------------------------------------------------------------------------- III-A
+\subsection{Model and Hypotheses}
+\label{sec:model}
+
+% Table IV (hypotheses) is first cited here, but its float is declared in
+% sections/04_results.tex so that the tables keep the numbers the task gives them
+% (I platform, II factors, III constants, IV hypotheses, V reduction).
+\todoblock{Phase 3: the bytes model for the three scopes (\code{kernel}, \code{resident},
+\code{streamed}) and hypotheses H1 to H7, each with its prediction and refutation rule
+(Table~\ref{tab:hypotheses}).}
+
+% ---------------------------------------------------------------------------- III-B
+\subsection{Data Reduction and the Certified Window}
+\label{sec:reduction}
+
+\todoblock{Phase 3: the 8-bit code, scoring in the compressed domain, the bound
+$\delta = \varepsilon\lVert q\rVert_1$ on the score error, and the certified window
+(Fig.~\ref{fig:window}).}
+
+% Placeholder height: first-draft artboard 672 x 364 px at twice print size.
+\begin{figure}[t]
+  \centering
+  \paperfig{concept-3-window}{\columnwidth}{1.90in}
+  \caption{The certified window on the axis of coarse scores for one query: the $K$-th
+  best coarse score, the band of width $2\delta$ below it, and the $W$ candidates at or
+  above the band's lower edge, which are rescored at full precision.}
+  \label{fig:window}
+\end{figure}
+
+% ---------------------------------------------------------------------------- III-C
+\subsection{Kernels}
+\label{sec:kernels}
+
+\todoblock{Phase 3: \code{gpu\_warp}, the kernel the hypotheses are tested on, in both
+formats, and \code{gpu\_tree}, kept as an ablation row (Fig.~\ref{fig:kernels},
+Listings~\ref{lst:shuffle} and~\ref{lst:int8}).}
+
+% Placeholder height: first-draft artboard 672 x 480 px at twice print size.
+\begin{figure}[t]
+  \centering
+  \paperfig{concept-4-kernels}{\columnwidth}{2.50in}
+  \caption{The two GPU mappings. Left: one warp per candidate with register accumulation
+  and a warp-shuffle reduction (\code{gpu\_warp}). Right: six blocks of 256 threads per
+  candidate with a shared-memory tree reduction and a second kernel that combines the
+  partial sums (\code{gpu\_tree}).}
+  \label{fig:kernels}
+\end{figure}
+
+% Listings 1 to 3 are EMPTY SLOTS. Phase 3 (Task 3.2) fills each with an excerpt of the
+% shipped source, by line range: at most 12 lines of at most 60 characters. Each slot
+% reserves 12 lines so that the layout shows the largest listing allowed.
+% Listings float like figures (float=tb has to be given on each listing; listings
+% ignores it in a style). showlines=true keeps the blank lines of a slot and can be
+% dropped once the slot holds code.
+\begin{lstlisting}[float=tb, showlines=true,
+  caption={Warp-shuffle reduction, the core of \code{gpu\_warp}: lane 0 ends up holding the warp's sum.},
+  label={lst:shuffle}]
+(*@\pending{listing: excerpt of src/gpu\_warp.cu}@*)
+
+
+
+
+
+
+
+
+
+
+
+\end{lstlisting}
+
+\begin{lstlisting}[float=tb, showlines=true,
+  caption={Compressed-domain scoring of packed 8-bit codes: each 4-byte word is unpacked to four codes, which are multiplied by four prescaled query values.},
+  label={lst:int8}]
+(*@\pending{listing: excerpt of src/gpu\_warp.cu, int8 path}@*)
+
+
+
+
+
+
+
+
+
+
+
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------- III-D
+\subsection{Shard Scan}
+\label{sec:shard}
+
+\todoblock{Phase 3: equal shards on one, two or four GPUs of one node, one OpenMP thread
+per device (Listing~\ref{lst:shard}); the shape the final project distributes across MPI
+ranks.}
+
+\begin{lstlisting}[float=tb, showlines=true,
+  caption={One OpenMP thread per GPU for the shard scan.},
+  label={lst:shard}]
+(*@\pending{listing: excerpt of src/gpu\_shard.cu}@*)
+
+
+
+
+
+
+
+
+
+
+
+\end{lstlisting}
+
+% ---------------------------------------------------------------------------- III-E
+\subsection{Measurement Protocol}
+\label{sec:protocol}
+
+\todoblock{Phase 3: the platform (Table~\ref{tab:platform}), the factors and levels
+(Table~\ref{tab:factors}), per-phase timing, repetitions and summary statistics,
+calibration inside the binary, predictions committed before the sweep, and the
+validation gates.}
+
+% Table I. The values are facts about the machine the jobs ran on. They come from the
+% job logs and the provenance columns of the results CSV, so they stay pending until a
+% job has run. Keys are proposals for analysis/make_results_tex.py (Phase 4).
+\begin{table}[t]
+  \caption{Platform and Software}
+  \label{tab:platform}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}L{0.38\columnwidth}L{0.56\columnwidth}@{}}
+    \toprule
+    Component & Value \\
+    \midrule
+    GPU                   & \result{platform.gpu} \\
+    Host CPU              & \result{platform.cpu} \\
+    Cores and NUMA binding & \result{platform.cores} \\
+    Host memory           & \result{platform.mem} \\
+    Host-to-device link   & \result{platform.link} \\
+    Operating system      & \result{platform.os} \\
+    GPU driver            & \result{platform.driver} \\
+    CUDA toolkit          & \result{platform.cuda} \\
+    Host compiler         & \result{platform.cxx} \\
+    Compile flags         & \result{platform.flags} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Table II. Design facts from spec v2, sections 2, 14 and 15. Not results.
+\begin{table}[t]
+  \caption{Factors and Levels}
+  \label{tab:factors}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}L{0.33\columnwidth}L{0.61\columnwidth}@{}}
+    \toprule
+    Factor & Levels \\
+    \midrule
+    Implementation
+      & \code{cpu\_oracle} (correctness reference only), \code{cpu\_simd\_omp},
+        \code{gpu\_warp}, \code{two\_stage}, \code{gpu\_shard}, \code{gpu\_tree} \\
+    Candidate format
+      & \code{fp32}, 6{,}144 bytes per vector; \code{int8}, 1{,}536 bytes per vector \\
+    $N$, re-rank depth
+      & $10^2$, $10^3$, $10^4$ \\
+    $N$, exact search over a shard
+      & $10^5$, $3\times10^5$, $10^6$, $3\times10^6$ \\
+    CPU threads, \code{cpu\_simd\_omp}
+      & 1 and 16, bound to the GPU's NUMA node \\
+    Devices $g$, \code{gpu\_shard}
+      & 1, 2, 4 \\
+    Scope, derived in analysis
+      & \code{kernel}, \code{resident}, \code{streamed} \\
+    Restricted arms
+      & \code{gpu\_tree} at $N = 10^5$ only; \code{two\_stage} at
+        $N \in \{10^6, 3\times10^6\}$ \\
+    Held fixed
+      & one query; 1{,}536 dimensions; $K = 10$; synthetic unit-norm vectors for timing \\
+    \bottomrule
+  \end{tabular}
+\end{table}

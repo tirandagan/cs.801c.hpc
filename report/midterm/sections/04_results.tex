@@ -1,0 +1,192 @@
+% IV. Experiment Results (budget: 3.4 columns).
+%
+% RULE: no number is typed in this section. Every measured value is \result{key}, defined
+% in generated/results.tex by analysis/make_results_tex.py. An undefined key prints
+% [PENDING: key]. Model lines in the figures are drawn only from the constants of a C0
+% calibration file; no synthetic curve is ever drawn.
+% Phase 3 writes the prose around the keys; Phase 5 fills the keys.
+\section{Experiment Results}
+\label{sec:results}
+
+% ----------------------------------------------------------------------------- IV-A
+\subsection{Calibration}
+\label{sec:res-calibration}
+
+\todoblock{Phase 3, numbers in Phase 5: the constants each job measures inside the binary
+(Table~\ref{tab:calibration}). Nothing is fitted to the sweep.}
+
+% Table III. Rows are the constants of spec v2, section 17. Values come from the C0
+% calibration file.
+\begin{table}[t]
+  \caption{Calibrated Constants}
+  \label{tab:calibration}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lL{0.29\columnwidth}L{0.22\columnwidth}L{0.25\columnwidth}@{}}
+    \toprule
+    Constant & Meaning & Median & 95\% interval \\
+    \midrule
+    $t_0$               & launch constant
+                        & \result{cal.t0}    & \result{cal.t0.ci} \\
+    $B_{\mathrm{h2d}}$  & pinned copy rate, host to device
+                        & \result{cal.bh2d}  & \result{cal.bh2d.ci} \\
+    $B_{\mathrm{d2h}}$  & pinned copy rate, device to host
+                        & \result{cal.bd2h}  & \result{cal.bd2h.ci} \\
+    $B_{\mathrm{read}}$ & read bandwidth from device memory
+                        & \result{cal.bread} & \result{cal.bread.ci} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% Table IV. Predictions and refutation rules are spec v2, section 16; thresholds are
+% design facts committed in ai_docs/prep/midterm_predictions.md before any timed job.
+% Verdicts are results and stay pending. Declared here, after Table III and before
+% Table V, to keep the task's table numbers; it is first cited in Section III-A.
+\begin{table*}[t]
+  \caption{Hypotheses, Refutation Rules and Verdicts}
+  \label{tab:hypotheses}
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}lL{3.10in}L{2.30in}L{1.05in}@{}}
+    \toprule
+    & Prediction & Refuted if & Verdict \\
+    \midrule
+    H1 & The bytes model (Section~\ref{sec:model}) predicts \code{kernel} and
+         \code{resident} time at $N \ge 10^5$ in both formats; the
+         \code{fp32}-to-\code{int8} kernel time ratio approaches 4 there and is near 1 at
+         $N \le 10^3$.
+       & Measured time exceeds the model by more than 20\%, or the 95\% interval of
+         the ratio at $N \ge 10^5$ has its upper end below 3.0.
+       & \result{h1.verdict} \\
+    \addlinespace
+    H2 & In the \code{streamed} scope the GPU never beats \code{cpu\_simd\_omp} at 16
+         NUMA-local threads, in either format, at any $N$ (consistent with the
+         offload-threshold literature~\cite{wilkinson2024offload} and extending it: that
+         literature has no discrete NVIDIA GPU and no shape near $N \times 1{,}536$, so
+         this is not a replication).
+       & The GPU is faster at any $N$ with non-overlapping intervals.
+       & \result{h2.verdict} \\
+    \addlinespace
+    H3 & The coarse score never differs from the exact score by more than
+         $\delta = \varepsilon\lVert q\rVert_1$; the error's RMS is within 10\% of
+         $\varepsilon/\sqrt{3}$.
+       & Any violation, or RMS outside 10\%.
+       & \result{h3.verdict} \\
+    \addlinespace
+    H4 & At $N = 10^6$ the median certified window for the 8-bit code is at most $100K$,
+         and the window that suffices for 99\% of queries is at most $8K$.
+       & Either width is larger.
+       & \result{h4.verdict} \\
+    \addlinespace
+    H5 & Prediction plus entropy coding gains less than $1.3\times$ over the fixed-rate
+         8-bit code; SZ3 and SZx at the same $\varepsilon$ stay under $6\times$ overall.
+         If SZ3 and SZx are not run, that clause is reported as not tested.
+       & A larger gain.
+       & \result{h5.verdict} \\
+    \addlinespace
+    H6 & The executed \code{two\_stage} time equals the sum of its phases.
+       & They differ by more than 20\%.
+       & \result{h6.verdict} \\
+    \addlinespace
+    H7 & A scan split over $g$ devices follows the single-device model: parallel
+         efficiency $T_1/(g\,T_g)$ at fixed total $N$.
+       & Upper end of the efficiency's 95\% interval below 0.8 at $g = 4$.
+       & \result{h7.verdict} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+% ----------------------------------------------------------------------------- IV-B
+\subsection{Scan Time Against the Bytes Model (H1, H2)}
+\label{sec:res-time}
+
+\todoblock{Phase 3, numbers in Phase 5: measured time against the model for each format
+and scope (Fig.~\ref{fig:time}); the \code{fp32}-to-\code{int8} ratio (H1); the
+\code{streamed} scope against \code{cpu\_simd\_omp} (H2).}
+
+% Data figure, written by analysis/plot_paper.py (Phase 4) from results/*.csv.
+% Placeholder height: figure.figsize 3.5 x 2.3 in, from the shared mplstyle.
+\begin{figure}[t]
+  \centering
+  \paperfig{results-1-time-vs-n}{\columnwidth}{2.30in}
+  \caption{Time against the number of candidates $N$ for each format and scope. Markers
+  are medians with 95\% intervals; dashed lines are the bytes model drawn from the
+  calibrated constants. $N \le 10^4$ is re-rank depth; $N \ge 10^5$ is exact search over
+  a shard.}
+  \label{fig:time}
+\end{figure}
+
+% ----------------------------------------------------------------------------- IV-C
+\subsection{Error Bound, Window Width and Compression (H3 to H5)}
+\label{sec:res-fidelity}
+
+\todoblock{Phase 3, numbers in Phase 5: bound violations and the error's RMS (H3); the
+certified window and the window sufficient for 99\% of queries (H4,
+Fig.~\ref{fig:windowwidth}); the 8-bit code against the comparators (H5,
+Table~\ref{tab:reduction}).}
+
+% Data figure, written by analysis/plot_paper.py (Phase 4) from results/offline/*.csv.
+% Only the over-fetch factor of Das et al. (r = 8) is verified in the dossier; no other
+% production mark may be drawn until its source is verified.
+\begin{figure}[t]
+  \centering
+  \paperfig{results-2-window-vs-bits}{\columnwidth}{2.30in}
+  \caption{Width of the certified window, $W_{\mathrm{cert}}$, and of the window that
+  sufficed for 99\% of queries, $W_{99}$, against bits per element at three corpus sizes.
+  The mark is the over-fetch factor of one production system,
+  $r = 8$~\cite{das2026gpuretrieval}.}
+  \label{fig:windowwidth}
+\end{figure}
+
+% Table V. Header only: the rows are generated from results/offline/*.csv in Phase 4.
+\begin{table}[t]
+  \caption{Data Reduction and Comparators}
+  \label{tab:reduction}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}L{0.27\columnwidth}L{0.15\columnwidth}L{0.10\columnwidth}L{0.19\columnwidth}L{0.15\columnwidth}@{}}
+    \toprule
+    Code or compressor & Bytes per vector & Ratio & Max.\ score error & Recall at $K$ \\
+    \midrule
+    \multicolumn{5}{@{}c@{}}{\pending{rows, from results/offline}} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------- IV-D
+\subsection{Two-Stage Composition (H6)}
+\label{sec:res-twostage}
+
+\todoblock{Phase 3, numbers in Phase 5: the executed \code{two\_stage} time against the
+sum of its phases.}
+
+% ----------------------------------------------------------------------------- IV-E
+\subsection{Shard Scan on Several GPUs (H7)}
+\label{sec:res-shard}
+
+\todoblock{Phase 3, numbers in Phase 5: parallel efficiency at fixed total $N$
+(Fig.~\ref{fig:shard}); the vectors that fit per device in each format.}
+
+% Data figure, written by analysis/plot_paper.py (Phase 4) from results/*.csv.
+\begin{figure}[t]
+  \centering
+  \paperfig{results-3-shard-scaling}{\columnwidth}{2.30in}
+  \caption{Scan time against the number of GPUs $g$, with the line that the single-device
+  model gives.}
+  \label{fig:shard}
+\end{figure}
+
+% ----------------------------------------------------------------------------- IV-F
+\subsection{Verdicts}
+\label{sec:res-verdicts}
+
+\todoblock{Phase 5: one verdict per hypothesis (Table~\ref{tab:hypotheses}); a missing
+measurement is reported as not tested.}
+
+% ----------------------------------------------------------------------------- IV-G
+\subsection{Threats to Validity}
+\label{sec:res-threats}
+
+\todoblock{Phase 3: threats to validity.}

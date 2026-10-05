@@ -59,3 +59,32 @@ M8 course-technique coverage · M9 paper form · M10 feasibility.
 Nine closed by consensus; M3 by a three-to-one majority (the dissent was over whether the two-stage
 pipeline is executed or only composed from its parts, and the dissenting member did not claim the
 majority position was wrong).
+
+## Corrections after the reference check
+
+A source-level check of every citation ran after the plan was approved
+(`../../docs/literature/related_work.md`, section 7, "Findings from the verification pass"). It
+found statements in this folder that say more than their sources do. The files here are left as
+they were written; the corrected wording lives in spec v2 and Tasks 004, 006 and 007.
+
+- **"Replicates Wilkinson et al."** (approved plan, H2). That paper's grid stops at dimension 4,096,
+  has no discrete NVIDIA GPU, and warns that finding no offload threshold does not mean the CPU wins
+  at every size. Read as "consistent with, and extending".
+- **"Else cite Xiao"** (approved plan, offline study and cut order). Xiao's SZ3 ratio of 1.08x is at
+  zero error. It cannot stand in for a measurement at a lossy bound; if SZ3 and SZx are not run,
+  that clause of H5 is not tested.
+- **"Why SZ-family compressors gain little on embeddings"** as a known fact. Published only at zero
+  error; at a lossy bound it is H5's prediction.
+- **The quantizer's citation.** The interval of twice the error bound is Tao et al., IPDPS 2017,
+  not Di and Cappello 2016.
+- **Das et al.** The disputed details are in the paper's body (H200, K = 1,000, r = 8, M = 8,000,
+  host-side gather). It does sweep over-fetch depth, up to 20,000, so "reports no r sweep" and
+  "largest 8,000" are wrong. Recall and latency against re-rank depth are therefore published for
+  one format pair; what remains distinct here is the deterministic bound and bytes per vector as
+  the variable.
+- **Extended RaBitQ** reports recall against bits on this project's exact dataset (CPU, IVF index).
+- **GAIPS** (SIGIR 2021) describes bound-based pruning on a GPU; only its abstract could be read.
+- **Jiao et al.** treat four families of quantities of interest, none of them a ranking; "top-K as
+  a preserved quantity of interest" is this project's extension, "in the sense of" that paper.
+- **KBLAS "50 to 60%"** applies to symmetric and Hermitian matrices, not general ones.
+- **Production oversampling factors.** Only r = 8 is verified.

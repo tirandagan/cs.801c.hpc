@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX in consequence, documents only (sections 1, 2, 4, 11 of `task_template.md`; code-only sections 3, 5–10, 13–15 skipped because no source exists)
 **Created:** 2026-10-04
-**Status:** In progress (Phase 1 complete 2026-10-04; Phase 2 next). Approved 2026-10-04
+**Status:** Done 2026-10-04 (author confirmed Phase 5). Two follow-ups live elsewhere: the predictions file's first commit, which must precede Task 004 Phase 2 and job C0, and its second commit after C0 (Task 005, Task 7.2)
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`)
 **Roadmap phase:** roadmap not yet generated; for the midterm this task and the approved plan stand in for the charter and roadmap
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md` (approved 2026-10-04), `40_verdict.md`
@@ -130,8 +130,10 @@ computed from the constants C0 calibrated). `git log` order is the evidence of p
 
 ## 11. Implementation Plan
 
-Commits happen only when you ask for them; the workflow's one-commit-per-change rule is honoured
-at that point, on a `spec-update/2026-10-04` branch, with messages prefixed `spec-v2 C<n>:`.
+Commits happen only when you ask for them. The author committed Phase 1 together with the task
+files, the research record and the dossier as a single commit on `main` (`a5bb1db`, 2026-10-04), so
+the workflow's branch and one-commit-per-change convention was not used for this revision. What
+matters from here is one ordering: the predictions file must be committed before job C0 runs.
 The workflow's `make clean && make` gate is vacuous while no source exists; the gate used here is
 a grep audit that no document still asserts a superseded value as current.
 
@@ -146,15 +148,15 @@ a grep audit that no document still asserts a superseded value as current.
 ### Phase 2: Write the predictions file (first commit)
 **Goal:** Refutation rules exist before anything is measured
 
-- [ ] **Task 2.1:** Create `ai_docs/prep/midterm_predictions.md`
+- [x] **Task 2.1:** Create `ai_docs/prep/midterm_predictions.md` ✓ 2026-10-04 (first version; not yet committed, so not yet a pre-registration; section 8 is PENDING until C0 and the offline study at 10^4 and 10^5)
   - Details: H1 to H7, each with formula, the constants it needs, the threshold, and the result that would refute it; the procedure by which W is predicted from ε and the score-gap density before it is measured; the certified-format switch rule (int8 keeps the certified role if median W_cert ≤ 100·K at N = 10^6, otherwise FP16 takes it)
 
 ### Phase 3: Synchronize project documents
 **Goal:** No document contradicts v2
 
-- [ ] **Task 3.1:** Update `CLAUDE.md`
+- [x] **Task 3.1:** Update `CLAUDE.md` ✓ 2026-10-04 (every section rewritten against spec v2 except the JARVIS essentials, rollback, refactor and commit rules, which are unchanged)
   - Details: course number; spec v2 as the source of truth; the benchmark-design section rewritten for the v2 arms (the strided loop is now correct for `gpu_warp`, the 6×256 design belongs to `gpu_tree`); shared flags; multi-GPU in scope; report under `report/midterm/` in LaTeX with PDF figures; layout additions (`jobs/`, `data/`, `report/midterm/`); the "Known stale content" list gains a line that `.claude/` agents and commands still describe v1's three arms
-- [ ] **Task 3.2:** Update `ai_docs/docs/course_slides/course_knowledge_base.md`
+- [x] **Task 3.2:** Update `ai_docs/docs/course_slides/course_knowledge_base.md` ✓ 2026-10-04 (course number; syllabus folded into §1; §2 rewritten against v2; a status block added to §8)
   - Details: fold in the syllabus (dates, grading weights, grace days, generative-AI policy, learning outcomes); correct the course number; rewrite §2's gap table against v2
 - [x] **Task 3.3:** Mark Task 001 superseded ✓ 2026-10-04
   - Files: `ai_docs/tasks/001_batched_query_impact_analysis.md` (status line and a banner saying what is stale and what is still useful); done ahead of approval at the author's request so the task map in Task 006 §0.1 is accurate
@@ -162,11 +164,12 @@ a grep audit that no document still asserts a superseded value as current.
 ### Phase 4: Consistency audit (AI-only)
 **Goal:** Catch a superseded value still stated as current
 
-- [ ] **Task 4.1:** Grep audit
+- [x] **Task 4.1:** Grep audit ✓ 2026-10-04
+  - Result: results-CSV schema identical in spec v2 and this task (31 columns). Fixed: "CS 801C" in `ai_docs/docs/jarvis/README.md` and `07_project_playbook.md` (the playbook also gained a banner saying its example sweep and pgvector rows predate v2); a reading note in the knowledge base §8 for its v1 terms. Left on purpose: the remote directory name `~/cs801c`; v1 terms inside the deviation tables and the change log, where they describe the old proposal; the research record. Not fixed, out of scope: everything under `.claude/`, listed in `CLAUDE.md` "Known stale content"
   - Details: search `CLAUDE.md`, `ai_docs/docs/`, `ai_docs/prep/`, `ai_docs/tasks/003`–`006` for `801C`, `gpu_serial` as an arm, `N = 100,000` as the sweep ceiling, `report.md`, `sm_75`, and for arm, format and column names that differ from the contracts above. `.claude/` is out of scope and reported, not fixed
 
 ### Phase 5: Review
 **Goal:** You confirm v2 says what you approved
 
-- [ ] **Task 5.1:** Present the change summary and wait
+- [x] **Task 5.1:** Present the change summary and wait ✓ 2026-10-04 (author replied "proceed")
   - Details: no code review applies; this is the document-task equivalent. After your confirmation, the second predictions commit waits for C0's calibrated constants (Task 005)

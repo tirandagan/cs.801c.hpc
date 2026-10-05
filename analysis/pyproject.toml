@@ -1,0 +1,56 @@
+[project]
+name = "analysis"
+version = "0.1.0"
+description = "Offline fidelity study and results analysis for the CUDA vector similarity benchmark"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "huggingface-hub>=2.1.1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "pyarrow>=25.0.1",
+    "zstandard>=0.25.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.0",
+    "pandas-stubs>=3.0.5.260914",
+    "pyarrow-stubs>=20.0.0.20260819",
+    "ruff>=0.16.10",
+]
+
+# analysis/ is itself the Python package and is never built or installed.
+# Modules run from the repository root:
+#   uv run --project analysis python -m analysis.<module> ...
+[tool.uv]
+package = false
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+disallow_any_explicit = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+cache_dir = "$MYPY_CONFIG_FILE_DIR/.mypy_cache"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # import order
+    "UP",     # modern syntax (dict/list generics, X | None)
+    "B",      # bugbear, including B904 exception chaining
+    "SIM",    # simplifications
+    "C4",     # comprehensions
+    "PTH",    # pathlib over os.path
+    "NPY",    # numpy: no legacy global random state
+    "ANN",    # every function annotated; ANN401 bans Any
+    "PGH003", # no blanket type: ignore
+    "RUF",    # ruff-specific checks
+]

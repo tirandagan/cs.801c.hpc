@@ -123,6 +123,22 @@
   archivePrefix = {arXiv},
 }
 
+% Dataset citation preferred by the author (2026-10-04), from the source dataset's card:
+% https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M (DOI 10.57967/hf/6768).
+% Typed as misc because IEEEtran.bst has no dataset entry type. The vectors this project uses are the
+% Qdrant re-embedding of the same 1M entries with text-embedding-3-large at 1,536 dimensions
+% (entry qdrant2024dbpedia); the note says so, so one reference covers both.
+@misc{dbpedia-entities-openai-1M,
+  author       = {{Kumar Shivendu} and {Nirant Kasliwal}},
+  title        = {{dbpedia-entities-openai-1M}},
+  howpublished = {Hugging Face Datasets},
+  publisher    = {Hugging Face},
+  year         = {2023},
+  doi          = {10.57967/hf/6768},
+  url          = {https://huggingface.co/datasets/KShivendu/dbpedia-entities-openai-1M},
+  note         = {Used in Qdrant's re-embedding with text-embedding-3-large at 1,536 dimensions},
+}
+
 @misc{qdrant2024dbpedia,
   author       = {{Qdrant}},
   title        = {{dbpedia-entities-openai3-text-embedding-3-large-1536-1M}},
