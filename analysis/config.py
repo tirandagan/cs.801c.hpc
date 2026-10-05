@@ -76,6 +76,7 @@ ANN_HNSW_EF_SEARCH: Final[tuple[int, ...]] = (10, 20, 40, 80, 160, 320, 640)
 ANN_HNSW_DEFAULT_EF_SEARCH: Final = 40
 ANN_IVF_NLIST: Final = 1_000
 ANN_IVF_NPROBE: Final[tuple[int, ...]] = (1, 2, 4, 8, 16, 32, 64, 128)
+ANN_IVF_DEFAULT_NPROBE: Final = 1  # pgvector's default number of probes
 ANN_IVF_TRAIN_ROWS: Final = 256_000  # 256 per list: the library does not thin it
 ANN_SEED: Final = 810  # build B's insertion order and the IVF training sample
 # Tie rule: the lossless tolerance of section 7 at its largest for unit-norm

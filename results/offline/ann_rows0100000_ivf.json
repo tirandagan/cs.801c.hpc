@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-10-05T15:54:52+00:00",
+  "per_query_file": "ann_rows0100000_ivf.csv",
+  "part": "ivf",
+  "hypothesis": "H8, ai_docs/prep/midterm_predictions.md",
+  "what_is_measured": "FAISS's implementation of the index. Parameter values taken from pgvector's documentation do not make it pgvector's index.",
+  "nominal_rows": 100000,
+  "corpus_rows": 99000,
+  "n_queries": 1000,
+  "k": 10,
+  "library": {
+    "name": "faiss-cpu",
+    "version": "1.15.1",
+    "compile_options": "OPTIMIZE DD ARM_NEON MAC_METAL",
+    "max_threads": 18
+  },
+  "index": {
+    "family": "ivf",
+    "class": "IndexIVFFlat",
+    "metric": "inner_product",
+    "nlist": 1000,
+    "build": "A",
+    "insertion_order": "stored order",
+    "add_batches": [
+      99000
+    ],
+    "training_sample": "numpy default_rng(810).choice(corpus_rows, 99000, replace=False), sorted",
+    "training_rows": 99000,
+    "kmeans": {
+      "iterations": 10,
+      "seed": 1234,
+      "min_points_per_centroid": 39,
+      "max_points_per_centroid": 256,
+      "spherical": true
+    }
+  },
+  "efforts": {
+    "name": "nprobe",
+    "grid": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "default": 1,
+    "search": "one query per call; the counter is reset before each call"
+  },
+  "scoring": {
+    "tie_tolerance": 9.2552734375e-05,
+    "rule": "a returned row is a hit if its FP64 score is at least s10 - tau",
+    "oracle_file": "oracle_rows0100000_top100.npz",
+    "queries_with_more_than_k_accepted_rows": 29
+  },
+  "gate": {
+    "passed": true,
+    "exhaustive_search": "every list probed",
+    "max_abs_score_diff": 1.2455755837859073e-07,
+    "max_diff_over_tolerance": 0.0016919630312495632,
+    "queries_differing_by_row_identity": 0,
+    "counter_equals_corpus_rows": true
+  },
+  "dataset": {
+    "repo_id": "Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M",
+    "revision": "4a9731217921bc476a0f03544f11f22ae4903fa5"
+  },
+  "inputs": {
+    "shards": [
+      {
+        "file": "corpus_0000000.npy",
+        "rows_used": 99000,
+        "rows_in_file": 99000,
+        "data_sha256": "bbfab003c0516cecc03a28c338c377153f7c32ecd2496ed3999ee04537f1d31d"
+      }
+    ],
+    "query_vectors_sha256": "2fff1f56a5eeed6bcda62fc44e55479043b6a729be2dd3966974addbdf66dfd9",
+    "query_rows_sha256": "d75b75a3922429c46f1dec297cc5beeaa20d46ffa49e717bbac07027de84cb4d"
+  },
+  "environment": {
+    "python": "3.12.9",
+    "machine": "arm64",
+    "numpy": "2.5.3"
+  },
+  "build_seconds_context_only": 2.55,
+  "search_seconds_context_only": 12.037,
+  "peak_rss_bytes_context_only": 2864300032
+}

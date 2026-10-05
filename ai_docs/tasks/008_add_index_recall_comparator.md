@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 10, 11 of `python_task_template.md`; section 3 skipped, the approach was decided with the author on 2026-10-05; section 7 does not apply, the GPU results CSV is not touched)
 **Created:** 2026-10-05
-**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phase 1 is complete** (2026-10-05). **Gate still closed:** H8 in `ai_docs/prep/midterm_predictions.md` must be committed by the author before Phase 2 builds any index on corpus data
+**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phases 1 and 2 are complete** (2026-10-05). **Gate opened:** the author committed H8 in `0fff431` (2026-10-05 11:47), before any index was built on corpus data, and the pilot ran after it. Next: Phase 3, the 10^6 run, on the author's "proceed"
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v3.md` (approved 2026-10-05, not yet committed; a delta over v2, commit `636869a`)
 **Roadmap phase:** roadmap not yet generated; an addition to the offline study of Task 004
 **Decision record:** [dossier section 8](../docs/literature/related_work.md) (the literature verdict), [spec change log, C13](../docs/spec_changelog.md), [predictions file, H8 and its section 9 entry](../prep/midterm_predictions.md)
@@ -126,11 +126,11 @@ Each statement came from a reading of the library's sources on 2026-10-05 and wa
 | Statement | How it is confirmed | Result |
 |---|---|---|
 | `faiss-cpu` 1.15.1 has a macOS arm64 wheel and installs beside NumPy 2.5 | `uv add` succeeds and `import faiss` works | ✓ 2026-10-05: faiss 1.15.1 beside NumPy 2.5.3; compile options `OPTIMIZE DD ARM_NEON MAC_METAL` |
-| The 1.15.1 HNSW build is deterministic and independent of the thread count | builds at one thread and at all threads, compared by a hash of the graph | ✓ on 20,000 random vectors: one hash at 1 thread, at 18 threads and on a rerun. The pilot repeats the check on corpus data |
+| The 1.15.1 HNSW build is deterministic and independent of the thread count | builds at one thread and at all threads, compared by a hash of the graph | ✓ on 20,000 random vectors: one hash at 1 thread, at 18 threads and on a rerun. ✓ on the 10^5 corpus in the pilot: the same hash at 1 and at 18 threads |
 | The counters are `faiss.cvar.hnsw_stats` and `faiss.cvar.indexIVF_stats`, each with `ndis` and `reset()` | the counter check of the gate | ✓ both exist. An IVF search of every list counted every row, for every query |
 | FAISS ships type stubs that omit those counters | mypy's output decides between the two typing routes of section 9 | ✓ the stubs omit them. mypy 2.4.0 does not apply a per-module skip to stubs shipped inside a package, so the second route is used |
 | The library does not thin a training sample of 256 rows per list | the library's clustering settings | ✓ `max_points_per_centroid` is 256; also 10 iterations, seed 1234, spherical. `IvfIndex.train` refuses a sample outside 39 to 256 rows per list |
-| A 10^6 build at M = 16, efConstruction = 64 takes minutes, not hours | the pilot's build time on 99,000 rows, scaled | open until the pilot |
+| A 10^6 build at M = 16, efConstruction = 64 takes minutes, not hours | the pilot's build time on 99,000 rows, scaled | ✓ pilot, 2026-10-05: 99,000 rows built in 6 s at 18 threads (context only). A few minutes are expected at 10^6 |
 
 ---
 
@@ -148,7 +148,7 @@ ann_rows1000000_summary.csv ─► analysis.offline_tables ─► analysis.make_
 Commands, from the repository root:
 
 ```bash
-uv run --project analysis python -m analysis.study_ann --rows 100000 --part hnsw_a   # pilot
+uv run --project analysis python -m analysis.study_ann --rows 100000 --part hnsw_a --check-threads   # pilot
 uv run --project analysis python -m analysis.study_ann --rows 1000000 --part hnsw_a
 uv run --project analysis python -m analysis.study_ann --rows 1000000 --part hnsw_b
 uv run --project analysis python -m analysis.study_ann --rows 1000000 --part ivf
@@ -166,16 +166,20 @@ effort_name,effort,is_default,k,query,n_returned,strict_hits,tol_hits,ndis,coars
 ```
 
 `family` is `hnsw`, `ivf` or `flat` (the gate's exhaustive rows). A parameter that does not apply
-to a family is written as `0`, never blank.
+to a family is written as `0`, never blank. The `flat` rows keep the build and the parameters of
+the part they belong to.
 
 **Summary file**, one row per (part, effort): the identity columns above without `query`, then
 
 ```
 queries,tau,recall_strict,recall_tol,miss_queries_strict,miss_queries_tol,worst_recall_tol,
-ndis_median,ndis_p99,ndis_max,shortfall_median_missed,shortfall_max
+vectors_read_median,vectors_read_p99,vectors_read_max,shortfall_median_missed,shortfall_max
 ```
 
-The Wilson interval is computed downstream from `miss_queries_tol` and `queries`; it is not stored.
+Vectors read are the stored vectors the library scored plus, for IVF, the centroids it compared
+(`ndis + coarse_ndis` of the per-query file). The Wilson interval is computed downstream from
+`miss_queries_tol` and `queries`; it is not stored. `--summarise` writes `VERDICT_H8.md` at the
+10^6 size only. A smaller size is a pilot and gets no verdict.
 
 **Result keys** (prefix `ann.`, unused until now):
 `ann.hnsw.default.{recall, missq, missshare, missshare.lo, missshare.hi, worst, ndis, ndisfrac}`,
@@ -253,6 +257,7 @@ ANN_HNSW_EF_SEARCH: Final[tuple[int, ...]] = (10, 20, 40, 80, 160, 320, 640)
 ANN_HNSW_DEFAULT_EF_SEARCH: Final = 40
 ANN_IVF_NLIST: Final = 1_000
 ANN_IVF_NPROBE: Final[tuple[int, ...]] = (1, 2, 4, 8, 16, 32, 64, 128)
+ANN_IVF_DEFAULT_NPROBE: Final = 1
 ANN_IVF_TRAIN_ROWS: Final = 256_000
 ANN_SEED: Final = 810  # build B's insertion order and the IVF training sample
 # Tie rule: the lossless tolerance of section 7 at its largest for unit-norm vectors.
@@ -300,7 +305,7 @@ ANN_COLUMNS: Final[Mapping[str, str]] = {
     "recall_strict": "float64",
     "miss_queries_tol": "int64",
     "worst_recall_tol": "float64",
-    "ndis_median": "float64",
+    "vectors_read_median": "float64",
 }
 
 
@@ -339,9 +344,9 @@ runs on JARVIS. The author commits H8 and approves each gate.
 
 - [x] **0.1** Approve spec change C13 and its gate note in `ai_docs/docs/spec_changelog.md`. ✓ 2026-10-05
   (approved as written; pointers updated in `CLAUDE.md`; the commit `spec-v3 C13` is the author's)
-- [ ] **0.2** Set or keep the two thresholds of H8, then commit `ai_docs/prep/midterm_predictions.md`.
-  No index is built on corpus data before this commit. Thresholds kept as written on 2026-10-05;
-  the commit is still to be made.
+- [x] **0.2** Set or keep the two thresholds of H8, then commit `ai_docs/prep/midterm_predictions.md`.
+  No index is built on corpus data before this commit. ✓ 2026-10-05 (thresholds kept as written;
+  committed by the author in `0fff431`, before the pilot)
 
 ### Phase 1: Library, wrapper, constants (no corpus data)
 
@@ -356,11 +361,22 @@ runs on JARVIS. The author commits H8 and approves each gate.
 
 ### Phase 2: Study module and pilot on the 10^5 corpus (after 0.2)
 
-- [ ] **2.1** `analysis/study_ann.py`: build, gate, sweep, per-query file, sidecar, `--summarise`.
-- [ ] **2.2** Pilot, part `hnsw_a` at `--rows 100000`. Checks: the gate passes; the graph hash at
+- [x] **2.1** `analysis/study_ann.py`: build, gate, sweep, per-query file, sidecar, `--summarise`. ✓ 2026-10-05
+  (also `ANN_IVF_DEFAULT_NPROBE` in `analysis/config.py`; `ruff` and `mypy` clean on 20 source files)
+- [x] **2.2** Pilot, part `hnsw_a` at `--rows 100000`. Checks: the gate passes; the graph hash at
   one thread equals the hash at all threads; the IVF count at nprobe = nlist equals the corpus
   size; the build time scales to under 30 minutes at 10^6. The pilot's recall changes nothing in H8.
-- [ ] **2.3** If a check fails, stop and report. Do not adjust H8.
+  ✓ 2026-10-05. All three parts were run at 10^5, then `--summarise`:
+  `results/offline/ann_rows0100000_{hnsw_a,hnsw_b,ivf}.{csv,json}` and `ann_rows0100000_summary.csv`.
+  - Gate: ten hits for every query in every part; the largest FP32 score difference from the
+    oracle was 1.3e-7, 0.002 of its tolerance; no query differed by row identity.
+  - Build: graph hash `9799497f640c46e1` at 1 thread and at 18 threads; 6 s for 99,000 rows.
+  - Counter: the IVF search of every list counted 99,000 rows for every query.
+  - No search returned fewer than ten rows. Peak memory 1.3 to 2.7 GB.
+  - Seen before the 10^6 run, and recorded here because it was seen: at efSearch 40 on the 10^5
+    corpus, 371 (build A) and 381 (build B) of the 1,000 queries missed a neighbour, mean recall
+    0.929 and 0.930. H8 is stated at 10^6 and nothing in it was changed.
+- [x] **2.3** If a check fails, stop and report. Do not adjust H8. ✓ 2026-10-05 (no check failed)
 
 ### Phase 3: The 10^6 run
 

@@ -40,13 +40,18 @@ Hoboken, NJ}}
 \maketitle
 
 \begin{abstract}
-% One paragraph of 150 to 250 words; no math, symbols, citations or footnotes.
+% One paragraph of 150 to 250 words; no math, symbols or citations. It carries one
+% footnote, on why 1,536 dimensions. IEEE's template advises against footnotes in an
+% abstract, and this one is kept on purpose.
 Retrieval systems match a query to stored text in two passes. An index returns
 candidates quickly and may miss true neighbors. A second pass then scores each candidate
 from its full-precision vector, which we call exact scoring. We study its cost on a
 GPU. With one query every candidate is read once, so we expect the cost to follow the
 bytes moved over each link plus a fixed launch cost. We test this model on NVIDIA H100
-GPUs for vectors of 1,536 dimensions, with predictions committed before the timed runs.
+GPUs for vectors of 1,536 dimensions,\footnote{We chose 1,536 dimensions to match
+OpenAI's embedding API, which was also used to generate the embeddings in our sample
+dataset.}
+with predictions committed before the timed runs.
 We then cut the bytes the second pass reads with an error-bounded 8-bit code, the SZ
 quantizer held at a fixed rate. A scan of the codes gives every candidate a coarse
 score with a known error bound. Only candidates the bound cannot exclude are rescored

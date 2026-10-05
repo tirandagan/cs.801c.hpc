@@ -24,7 +24,7 @@
 | [005](005_build_midterm_benchmark.md) Midterm benchmark build | **In progress.** State on 2026-10-05: the source builds on JARVIS with zero warnings and validates on an H100 (job 1193398). No measurement job has run | Continue from its [section 19](005_build_midterm_benchmark.md#19-handover-state-on-2026-10-04-and-how-to-continue): what is still open, then the three jobs you submit | 2 |
 | **006** (this file) Paper draft, figures, results pipeline | **In progress.** State on 2026-10-05: a full draft of every section builds, with the offline results in and the GPU keys pending; the status line above has the detail | Phases 4 and 5 once 005's jobs have run | 2, then 3 |
 | [007](007_create_proposal_deck_v3.md) Proposal deck v3 | Approved, **not started** | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
-| [008](008_add_index_recall_comparator.md) Index recall comparator (H8) | **In progress.** Approved 2026-10-05; Phase 1 done (library, typed wrapper, registered constants). Spec v3 (change C13) and H8 are written and not yet committed | Commit H8, then say proceed: the pilot and the run are on the laptop. It is context for H4, not a contribution, and first on the cut order | after 004; never ahead of job C0 |
+| [008](008_add_index_recall_comparator.md) Index recall comparator (H8) | **In progress.** Approved 2026-10-05. Spec v3 (change C13) and H8 are committed (`0fff431`). Phases 1 and 2 done: library, typed wrapper, study module, and a pilot on the 10^5 corpus with every instrument check passing | Say proceed for the 10^6 run on the laptop. It is context for H4, not a contribution, and first on the cut order | after 004; never ahead of job C0 |
 
 ```
 003 ──┬──► 004 ───────────────┐
