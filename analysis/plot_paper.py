@@ -155,13 +155,14 @@ class WindowCurve:
 
 def window_curves(k: int) -> list[WindowCurve]:
     curves: list[WindowCurve] = []
-    for table in tables.window_chosen_summaries().values():
+    for nominal_rows, table in tables.window_chosen_summaries().items():
         corpus_rows = round(table.constant("corpus_rows"))
+        per_query = tables.window_chosen_queries(nominal_rows)
         w_99: list[float] = []
         w_cert: list[float | None] = []
         for bits in tables.CODE_BITS:
             row = tables.code_row(table, bits, k)
-            w_99.append(row.number("w_99"))
+            w_99.append(tables.w99_from_queries(per_query, bits, k))
             certified = row.number("w_cert_median")
             w_cert.append(certified if certified < corpus_rows else None)
         curves.append(

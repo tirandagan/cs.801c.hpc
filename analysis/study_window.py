@@ -200,11 +200,17 @@ def summarise(per_query: pd.DataFrame) -> pd.DataFrame:
             "k": int(group["k"].iloc[0]),
             "bound_median": float(group["bound"].median()),
             "w_cert_median": float(group["w_cert"].median()),
-            "w_cert_p99": float(np.percentile(group["w_cert"], 99, method="higher")),
+            "w_cert_p99": float(
+                np.percentile(group["w_cert"], 99, method="inverted_cdf")
+            ),
             "w_cert_max": int(group["w_cert"].max()),
             "w_cert_counted_median": float(group["w_cert_counted"].median()),
             "w_needed_median": float(group["w_needed"].median()),
-            "w_99": float(np.percentile(group["w_needed"], 99, method="higher")),
+            # The smallest width that was enough for at least 99% of the queries
+            # (with 1,000 queries, the 990th smallest). Summary files written before
+            # 2026-10-05 hold the next order statistic up, which is conservative;
+            # the paper's pipeline recomputes this from the per-query files.
+            "w_99": float(np.percentile(group["w_needed"], 99, method="inverted_cdf")),
             "w_needed_max": int(group["w_needed"].max()),
             "cert_ok_rate": float(group["cert_ok"].mean()),
             "exception_rows": int(group["exception_rows"].iloc[0]),

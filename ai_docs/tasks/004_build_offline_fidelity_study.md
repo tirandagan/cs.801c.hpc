@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 11 of `python_task_template.md`; section 3 skipped, the approach was decided in the approved plan)
 **Created:** 2026-10-04
-**Status:** Phases 1 to 4 complete 2026-10-04: H3, H4 and H5 are measured on the 10^5 and 10^6 corpora (predictions committed first: `636869a`, and the 10^6 window prediction in `ba72765`). Phase 5, the verdict file, waits for "proceed". Results and findings: [section 12](#12-progress-and-findings-2026-10-04). Approved 2026-10-04. **Gate:** `ai_docs/prep/midterm_predictions.md` must be committed before Phase 2 computes anything
+**Status:** Phases 1 to 5 complete and the code review done (2026-10-05). H3, H4 and H5 are measured on the 10^5 and 10^6 corpora and all three hold; the verdicts are in [`results/offline/VERDICT.md`](../../results/offline/VERDICT.md). The review found no wrong headline number; its findings and fixes are in [section 12.4](#124-code-review-2026-10-05). Left: the author's review of the verdict (Task 6.3), and one open decision, whether to recompute the windows with the floating-point enlargement of δ. Predictions were committed first (`636869a`, and the 10^6 window prediction in `ba72765`). Approved 2026-10-04. **Gate:** `ai_docs/prep/midterm_predictions.md` must be committed before Phase 2 computes anything
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; runs first, before any GPU work
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M4, M6)
@@ -60,7 +60,7 @@ cannot answer this: their score gaps and per-dimension statistics are not the re
 - [x] Recall@10 against the FP64 oracle for 16-, 8-, 4- and 1-bit codes, before and after rescoring a window of r·K for r ∈ {1, 2, 4, 8}. Recall against bits on this same dataset is already published for a CPU index (Extended RaBitQ), so the unrescored numbers are a replication and are labelled so
 - [x] H5: Shannon entropy of the codes, lag-1 autocorrelation along dimensions and along rows, three predictors (per-dimension centre only, previous dimension, previous row), bitshuffle + zstd as the lossless control; SZ3 and SZx at matched ε only if each builds within 30 minutes; otherwise that clause of H5 is reported as **not tested** (the one published ratio on embeddings is a zero-error figure and cannot stand in for a matched-ε measurement)
 - [x] Exception rate at every ε, and the single ε the GPU will run, picked by the rule in the predictions file
-- [ ] A one-paragraph certified-format verdict (int8 keeps the certified role, or FP16 takes it)
+- [x] A one-paragraph certified-format verdict (int8 keeps the certified role, or FP16 takes it)
 - [x] `uv run ruff check analysis/` and `uv run mypy analysis/` pass (strict)
 
 ---
@@ -106,11 +106,21 @@ Commands, from the repository root (`analysis/` is a package, so scripts run as 
 
 ```bash
 uv sync --project analysis
+EPS=0.0006991303342533862                                                   # the committed value
 uv run --project analysis python -m analysis.data_real --rows 100000        # then --rows 1000000
-uv run --project analysis python -m analysis.study_error  --rows 100000 --eps-grid default
-uv run --project analysis python -m analysis.study_window --rows 100000 --k 10 100
-uv run --project analysis python -m analysis.study_compress --rows 100000
+uv run --project analysis python -m analysis.oracle --rows 10000 100000 1000000
+uv run --project analysis python -m analysis.study_error  --rows 100000     # the whole eps grid
+uv run --project analysis python -m analysis.study_window --rows 100000     # the whole eps grid, K = 10 and 100
+uv run --project analysis python -m analysis.study_window --predict --eps $EPS --target-rows 999000
+uv run --project analysis python -m analysis.study_error  --rows 1000000 --eps $EPS --label range
+uv run --project analysis python -m analysis.study_window --rows 1000000 --eps $EPS --label range   # also 10000, 100000
+uv run --project analysis python -m analysis.study_compress --rows 1000000 --eps $EPS --label range
+uv run --project analysis python -m analysis.study_sz --rows 1000000 --eps $EPS    # needs the two binaries, section 12.3
 ```
+
+These are the commands as built (corrected 2026-10-05 in the code review; the block first listed
+planned flags, `--eps-grid` and `--k`, that were never implemented). Without `--eps` the error and
+window studies run the registered grid; with it they run one ε and write `*_chosen*` files.
 
 ---
 
@@ -127,8 +137,9 @@ New files under `analysis/`:
 | `quantize.py` | Task 003's quantizer: centres, codes, exception list, coarse score; bit-width variants; golden sample writer |
 | `study_error.py` | H3 |
 | `study_window.py` | H4, recall tables, the window prediction and its test |
-| `study_compress.py` | H5: entropy, autocorrelation, predictors, lossless control, optional SZ3/SZx |
-| `benchmark.mplstyle` | the single style file (tokens from Task 006) |
+| `study_compress.py` | H5: entropy, autocorrelation, predictors, lossless control |
+| `study_sz.py` | H5, SZ-family clause: SZ3 and SZx at the same ε, run from their command-line tools (added in Phase 4) |
+| `benchmark.mplstyle` | the single style file (tokens from Task 006); written under Task 006, Phase 4, not here |
 
 Also: `data/` and `results/offline/` directories, and `.gitignore` entries for `data/`.
 
@@ -229,12 +240,14 @@ def lag1_autocorr(x: npt.NDArray[np.float32], axis: int) -> float:
   - `analysis/study_sz.py` (new) runs each tool on every shard as raw FP32 at the same absolute ε, decompresses, and records the largest error actually made → `results/offline/compress_sz_rows<N>.csv` and `_summary.csv`
 
 ### Phase 5: Verdict and gates (AI-only)
-- [ ] **Task 5.1:** `uv run ruff check analysis/ --fix` and `uv run mypy analysis/`
-- [ ] **Task 5.2:** Write `results/offline/VERDICT.md`: the three hypothesis verdicts, the chosen ε, the certified-format decision, each with the CSV it came from
+- [x] ✓ 2026-10-05 (13 files, strict; no finding) **Task 5.1:** `uv run ruff check analysis/ --fix` and `uv run mypy analysis/`
+- [x] ✓ 2026-10-05 **Task 5.2:** Write `results/offline/VERDICT.md`: the three hypothesis verdicts, the chosen ε, the certified-format decision, each with the CSV it came from
+  - H3 holds, H4 holds (primary and secondary), H5 holds with a 0.3% margin on its entropy clause. The 8-bit code keeps the certified role. The file also lists what the verdicts do not cover
 
 ### Phase 6: Code review, then your review
-- [ ] **Task 6.1:** Present "Implementation Complete!" and wait
-- [ ] **Task 6.2:** Code review against `task_review.md`'s Python gates
+- [x] ✓ 2026-10-05 **Task 6.1:** Present "Implementation Complete!" and wait
+- [x] ✓ 2026-10-05 **Task 6.2:** Code review against `task_review.md`'s Python gates
+  - Mechanical gates pass on all files (ruff, strict mypy, no `Any`, no leftovers, no tracked artifacts). An independent reviewer recomputed H3, H4 and H5 by a different route: every per-query value matches the recorded files, and no verdict is in doubt. Findings and what was done about each: [section 12.4](#124-code-review-2026-10-05)
 - [ ] **Task 6.3:** 👤 You review the verdict (about 1.5 hours budgeted). No cluster run is needed for this task
 
 ---
@@ -243,7 +256,7 @@ def lag1_autocorr(x: npt.NDArray[np.float32], axis: int) -> float:
 
 Everything here is from the laptop study on real embeddings, 1,000 held-out queries. The numbers
 live in the files named, all under `results/offline/`; this section says what they mean and what to
-carry forward. The verdict file (Task 5.2) has not been written.
+carry forward. The verdicts themselves are in `results/offline/VERDICT.md`.
 
 ### 12.1 What has been measured
 
@@ -260,7 +273,7 @@ carry forward. The verdict file (Task 5.2) has not been written.
 | Exceptions at 10^6 | 7 elements in 7 rows. Counting those rows as rescored, the median window is 38 and 338.5 | `window_rows1000000_chosen_summary.csv` |
 | Certificate | Held for every query at every size and ε | `cert_ok_rate` in the window files |
 | Recall@10 with no rescoring, by code width, 10^6 | 16 bits 1.000, 8 bits 0.995, 4 bits 0.909, 1 bit 0.806. After rescoring 8·K: 1.000, 1.000, 1.000, 0.9996 | `window_rows1000000_chosen_summary.csv` |
-| Windows by code width, K = 10, 10^6 | 16 bits: certified median 10, largest 11. 4 bits: the bound certifies nothing (window is the whole corpus), yet 99% of queries need 21. 1 bit: no bound exists; 99% need 55, the worst 103 | same file |
+| Windows by code width, K = 10, 10^6 | 16 bits: certified median 10, largest 11. 4 bits: the bound certifies nothing (window is the whole corpus), yet 99% of queries need 21. 1 bit: no bound exists; 99% need 54, the worst 103 | same file |
 | H5, entropy of the codes | 6.170 bits per element with the centre as the only predictor, 6.670 with the previous dimension or the previous row, at both sizes. Gain over 8 bits: 1.2966 against a threshold of 1.3 | `compress_rows0100000.csv`, `compress_rows1000000.csv` |
 | H5, lossless control on the codes | bitshuffle + zstd at most 1.196 as stored and 1.282 with the sign folded; plain zstd 1.282 (first 20,000 rows) | same files |
 | One code table per dimension (unregistered, no threshold) | 6.123 bits per element; gain 1.3066 and 1.3064 | same files |
@@ -338,3 +351,29 @@ carry forward. The verdict file (Task 5.2) has not been written.
   is given.
 - A plain-language explainer of the hypothesis, written for the talk's audience:
   https://claude.ai/artifact/KpB3BZfi6Q62wkDtcMcprB
+
+### 12.4 Code review (2026-10-05)
+
+The reviewer worked from the code, the spec and the predictions file, without this document's
+conclusions, and recomputed the headline numbers without importing the study code. Result: H3 at
+10^5 and 10^6, H4 at 10^6 for K = 10 and 100 (all 1,000 per-query rows), the exception counts, the
+tail slopes, the entropies and the ε rule all match the recorded files. Six defects were confirmed.
+
+| Finding | Effect on recorded results | What was done |
+|---|---|---|
+| The bit shuffle transposed the whole 30.7 MB sample, putting the bit planes 3.8 MB apart, beyond zstd level 3's reach | `bitshuffle_zstd3_codes` = 1.000 is an artifact. No verdict changes | Block-wise shuffle added (8,192 elements, as the library does); second run in `compress_rows*_r2.csv`, which the paper pipeline now reads. Logged in the predictions file, section 9 |
+| W_99 was the 991st of 1,000 order statistics, where the smallest window covering 99% is the 990th | 8-bit rows unaffected. 14 of the other 94 rows are high by one or more (1-bit at 10^6: 55 recorded, 54 correct) | Study code corrected for future runs. The paper pipeline computes W_99 from the per-query files. Logged in the predictions file, section 9 |
+| The certificate uses δ = ε‖q‖₁, but the FP32 encoder can exceed ε by a relative 3×10⁻⁵ | None observed: the largest score error is 12% of the bound. An enlarged δ is estimated to add one candidate for about one query in a thousand | Stated in the paper (methods and threats) and in `VERDICT.md`. **Open decision:** recompute the windows with the enlarged δ, which changes a registered quantity and so needs the author's call |
+| `oracle.py --overwrite` could replace a results file | None; it was never used | Flag removed |
+| `study_sz.py` continued when a binary was missing, did not enforce the bound, and labelled the source commit even for a binary built elsewhere | None; the recorded runs used both tools and stayed within the bound | It now stops on a missing binary or a bound violation, and records the commit only for a binary inside its checkout |
+| Golden samples were written only if absent and never re-checked | None; all seven match the current encoder | The grid run on the 10^5 corpus now verifies an existing sample and stops on a mismatch |
+
+Remarks left as they are, on purpose: the label "range" names two different ε values across grid
+and chosen files (compare windows only from `*_chosen*` files, section 12.1); the chosen ε and the
+predictions are printed, not written to a file; CSV writes are not atomic; shards are not
+re-hashed on load (the reviewer re-hashed all ten and they match).
+
+Two observations reach beyond this task and are noted in Task 005, section 19: the benchmark's
+certificate should use the enlarged δ, and an FP32 rescore can legitimately differ from the FP64
+oracle when two exact scores are closer than FP32 rounding (one query at 10^6 has such a pair at
+the tenth position).

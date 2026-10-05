@@ -240,6 +240,26 @@ def sign_code(
     )
 
 
+def check_golden(
+    path: Path, shards: Sequence[npt.NDArray[np.float32]], code: Sz8Code
+) -> None:
+    """Raise if an existing golden sample is not what this encoding produces."""
+    first = np.asarray(shards[0][:GOLDEN_ROWS], dtype=np.float32)
+    with np.load(path) as saved:
+        same = (
+            np.array_equal(saved["vectors"], first)
+            and np.array_equal(saved["codes"], code.codes[:GOLDEN_ROWS])
+            and np.array_equal(saved["centre"], code.centre)
+            and float(saved["eps"]) == code.eps
+        )
+    if not same:
+        raise ValueError(
+            f"{path} does not match the codes this run produces. The file is the "
+            "reference the C++ encoder is checked against; it is not overwritten. "
+            "Find out which of the two is stale before going on."
+        )
+
+
 def write_golden(
     path: Path, shards: Sequence[npt.NDArray[np.float32]], code: Sz8Code
 ) -> None:

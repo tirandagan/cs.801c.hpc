@@ -11,6 +11,7 @@ this module, so that the three ways a table can disappoint fail in one place:
 Nothing is guessed, nothing is filled in, and no file is written here.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +54,7 @@ WINDOW_QUERY_COLUMNS: Final[Mapping[str, str]] = {
     "k": "int64",
     "query": "int64",
     "w_cert_counted": "int64",
+    "w_needed": "int64",
 }
 COMPRESS_COLUMNS: Final[Mapping[str, str]] = {
     "eps": "float64",
@@ -69,6 +71,9 @@ SZ_COLUMNS: Final[Mapping[str, str]] = {
 # The codes of the window study: "the 8-bit code" is the primary code (one
 # global bin width); the other widths are the bit ladder at the same clip range.
 PRIMARY_FAMILY: Final = "global"
+# The compression study's second run. It repeats every row of the first files
+# and adds the block-wise bit shuffle (see analysis/study_compress.py).
+COMPRESS_TAG: Final = "r2"
 LADDER_FAMILY: Final = "ladder"
 PRIMARY_BITS: Final = 8
 CODE_BITS: Final = (1, 4, 8, 16)  # bits per element of every code studied
@@ -197,7 +202,8 @@ def window_chosen_queries(nominal_rows: int) -> Table:
 def compress_quantities(nominal_rows: int) -> Table:
     """H5, entropy and lossless stages: one row per measured quantity."""
     return read_table(
-        _offline(f"compress_rows{nominal_rows:07d}.csv"), COMPRESS_COLUMNS
+        _offline(f"compress_rows{nominal_rows:07d}_{COMPRESS_TAG}.csv"),
+        COMPRESS_COLUMNS,
     )
 
 
@@ -208,7 +214,23 @@ def sz_summary(nominal_rows: int) -> Table:
     )
 
 
+def code_family(bits: int) -> str:
+    return PRIMARY_FAMILY if bits == PRIMARY_BITS else LADDER_FAMILY
+
+
 def code_row(window: Table, bits: int, k: int) -> Table:
     """The row of the code with that many bits per element, at one K."""
-    family = PRIMARY_FAMILY if bits == PRIMARY_BITS else LADDER_FAMILY
-    return window.one(family=family, bits=bits, k=k)
+    return window.one(family=code_family(bits), bits=bits, k=k)
+
+
+def w99_from_queries(per_query: Table, bits: int, k: int) -> float:
+    """Smallest window that was enough for at least 99% of the queries.
+
+    Taken from the per-query records, not from the summary's ``w_99`` column:
+    the summary files written before 2026-10-05 hold the next order statistic
+    up (the 991st of 1,000 where this is the 990th).
+    """
+    needed = sorted(
+        per_query.where(family=code_family(bits), bits=bits, k=k).numbers("w_needed")
+    )
+    return needed[math.ceil(0.99 * len(needed)) - 1]

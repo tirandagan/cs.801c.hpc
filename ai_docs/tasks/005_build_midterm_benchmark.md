@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
 **Created:** 2026-10-04
-**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written. It passes a clang syntax pass and its full `--validate` on a CPU emulation of CUDA, but **has never been compiled with nvcc or run on a GPU**: it was written on a Mac with no CUDA while JARVIS was unreachable. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
+**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written and **builds on JARVIS with zero warnings** (2026-10-05, commit `867e339`). It passes its full `--validate` on a CPU emulation of CUDA, but **no kernel has run on a GPU yet**: the validate job (1193398) is queued. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
@@ -429,8 +429,9 @@ srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file j
 
 ### Phase 5: Basic code validation (AI-only)
 - [ ] **Task 5.1:** `make clean && make ARCH=sm_90` on the login node, zero warnings; `uv run ruff check` and `uv run mypy` on the readers
+  - ✓ 2026-10-05 the build half: clean tree at `867e339`, nvcc 12.8.93 + GCC 13.1.0 on `l002`, zero warnings, zero errors. The readers (Task 4.1) do not exist yet
 - [ ] **Task 5.2:** Static review: index widening, per-warp guard, `CUDA_CHECK` coverage, free on every exit path, no device syntax in any `.cpp`
-- [ ] **Task 5.3:** `--validate` and `compute-sanitizer` through `jobs/validate.sbatch` (submitted by Claude only if you authorize the deviation in section 2; otherwise 👤)
+- [ ] **Task 5.3:** (submitted 2026-10-05 as job 1193398, queued; result not yet known) `--validate` and `compute-sanitizer` through `jobs/validate.sbatch` (submitted by Claude only if you authorize the deviation in section 2; otherwise 👤)
 
 ### Phase 6: Comprehensive code review
 - [ ] **Task 6.1:** Present "Implementation Complete!" and wait
@@ -522,9 +523,29 @@ readers) and phases 5 to 7 are not started.
 
 The emulator and stubs lived in a session scratch directory and are not in the repository.
 
-**What has not happened.** No file has been through `nvcc` or GCC. No kernel has run on a GPU.
-`compute-sanitizer` has not run. No job has been submitted. Every box in section 11 stays unchecked
-until `make` and `--validate` have passed on real hardware.
+**First real build, 2026-10-05.** Commit `867e339` was copied to `~/cs801c/` on JARVIS and built
+on login node `l002` with `module load cuda12.8/toolkit && make`: nvcc 12.8.93 over GCC 13.1.0,
+every translation unit under the one flag set (`-arch=sm_90`, `-march=sapphirerapids`), **zero
+warnings and zero errors**, `bin/vecsim` and `bin/device_probe` linked. None of the failures
+predicted below occurred at compile or link time. The binary was not run on the login node.
+
+**What has not happened.** No kernel has run on a GPU and `compute-sanitizer` has not run.
+`jobs/validate.sbatch` was submitted by Claude under the section 2 deviation as job **1193398**
+(`gpu-h100sxm`, five minutes, one GPU); at submission SLURM estimated its start at 10:22 on
+2026-10-05, about nine hours later, because every H100 node was busy. Its log will be
+`~/cs801c/jobs/logs/validate-1193398.out`. The GPU-side boxes in section 11 stay unchecked until
+that log shows `VALIDATION=PASS` and clean sanitizer runs.
+
+**How the tree gets to JARVIS** (the repository is not cloned there; this mirrors `smoke/README.md`):
+
+```bash
+printf 'git=%s\npushed=%s\n' "$(git rev-parse --short HEAD)" "$(date -Iseconds)" > /tmp/BUILD_INFO
+rsync -az -R Makefile include src jobs results/offline/golden_codes_cliprange.bin tdagan@jarvis.stevens.edu:~/cs801c/
+rsync -az /tmp/BUILD_INFO tdagan@jarvis.stevens.edu:~/cs801c/BUILD_INFO
+ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c && module load cuda12.8/toolkit && make'
+ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c && sbatch jobs/validate.sbatch'     # the one job Claude may submit
+rsync -az tdagan@jarvis.stevens.edu:~/cs801c/jobs/logs/ jobs/logs/
+```
 
 **Where the first real build is most likely to fail, in order:** nvcc's front end on `.cu` files
 with `-Xcompiler -march=sapphirerapids,-fopenmp` (the error would name an intrinsics header); GCC
@@ -577,6 +598,16 @@ paper's scopes depend on these; they are also documented beside the header strin
 `B_read_int8`, plus `t0_host`, `t0_batched` and `event_floor`. The predictions file registers one
 B_read for both formats, so which row the model uses has to be fixed before any calibration data
 exists; see its section 9.
+
+**From the code review of Task 004 (2026-10-05), not yet applied to this code.**
+
+- The certified window in `include/validation.h` should use δ enlarged by 1 + 127.5·2⁻²², because
+  the FP32 encoder can miss ε by that relative amount. With δ = ε‖q‖₁ alone the word "certified"
+  is not strictly earned.
+- The gate "`two_stage` returns the oracle's top K" must treat two candidates as tied when their
+  exact scores differ by less than the lossless tolerance. On the real corpus one query at 10^6 has
+  its tenth and eleventh exact scores 4.8×10⁻⁷ apart, and an FP32 rescore may order them either
+  way. Synthetic data is unlikely to show this, which is why validation would not catch it.
 
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:

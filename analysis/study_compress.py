@@ -8,13 +8,19 @@ entropy coding could still remove, on the codes at the chosen eps:
     none beyond the centre, the previous dimension, the previous row; and, as
     an unregistered extra, with one code table per dimension;
   * bitshuffle + zstd on the codes, the lossless stage FZ-GPU-style pipelines
-    use, on the codes as stored and with the sign folded into the low bit;
+    use, on the codes as stored and with the sign folded into the low bit, both
+    in 8,192-element blocks (what the bitshuffle library does) and as one
+    transposition of the whole sample;
   * zstd on the raw FP32 values, with and without a byte shuffle, as the
     lossless control;
   * lag-1 autocorrelation of the centred values along dimensions and along
     rows, the mechanism that decides whether a previous-value predictor helps.
 
-Output: results/offline/compress_rows<N>.csv, one row per measured quantity.
+Output: results/offline/compress_rows<N>[_<tag>].csv, one row per measured
+quantity. The files without a tag were written before the block-wise shuffle
+existed; their whole-sample rows put the eight bit planes megabytes apart,
+beyond the reach of zstd level 3, so their level-3 ratio near 1.0 says nothing
+about the data. The "_r2" files supersede them and repeat every earlier row.
 Compression timings are not recorded: a laptop's throughput is not a result.
 """
 
@@ -22,6 +28,7 @@ import argparse
 import math
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 import numpy as np
 import numpy.typing as npt
@@ -91,8 +98,24 @@ def zigzag(codes: npt.NDArray[np.int8]) -> npt.NDArray[np.uint8]:
     return ((wide << 1) ^ (wide >> 15)).astype(np.uint8)
 
 
+BITSHUFFLE_BLOCK: Final = 8192  # elements per block, the bitshuffle library's default
+
+
+def bitshuffle_blocks(codes: npt.NDArray[np.int8] | npt.NDArray[np.uint8]) -> bytes:
+    """Bit-transpose each block of BITSHUFFLE_BLOCK elements on its own.
+
+    Within a block, bit b of every element is stored together. A trailing
+    partial block is left as it is, as the library does for leftover bytes.
+    """
+    flat = np.ascontiguousarray(codes).view(np.uint8).ravel()
+    whole = flat.size - flat.size % BITSHUFFLE_BLOCK
+    bits = np.unpackbits(flat[:whole]).reshape(-1, BITSHUFFLE_BLOCK, 8)
+    planes = np.packbits(bits.transpose(0, 2, 1).copy())
+    return planes.tobytes() + flat[whole:].tobytes()
+
+
 def bitshuffle(codes: npt.NDArray[np.int8] | npt.NDArray[np.uint8]) -> bytes:
-    """Group bit b of every element together, as bitshuffle does for 1-byte types."""
+    """Group bit b of every element of the whole sample together."""
     flat = np.ascontiguousarray(codes).view(np.uint8).ravel()
     bits = np.unpackbits(flat).reshape(-1, 8)
     return np.packbits(bits.T.copy()).tobytes()
@@ -204,13 +227,26 @@ def run(nominal_rows: int, eps: float, label: str) -> pd.DataFrame:
             f"bitshuffle_zstd{level}_codes",
             zstd_ratio(bitshuffle(sample_codes), level),
             "ratio over 8-bit codes",
-            note + "; H5 refuted at 1.3 or more",
+            note + "; whole-sample transposition; H5 refuted at 1.3 or more",
         )
         add(
             f"zigzag_bitshuffle_zstd{level}_codes",
             zstd_ratio(bitshuffle(sample_folded), level),
             "ratio over 8-bit codes",
             note + "; sign folded into the low bit; H5 refuted at 1.3 or more",
+        )
+        blocks = f"; {BITSHUFFLE_BLOCK:,}-element blocks; H5 refuted at 1.3 or more"
+        add(
+            f"bitshuffle_block_zstd{level}_codes",
+            zstd_ratio(bitshuffle_blocks(sample_codes), level),
+            "ratio over 8-bit codes",
+            note + blocks,
+        )
+        add(
+            f"zigzag_bitshuffle_block_zstd{level}_codes",
+            zstd_ratio(bitshuffle_blocks(sample_folded), level),
+            "ratio over 8-bit codes",
+            note + "; sign folded into the low bit" + blocks,
         )
         add(
             f"zstd{level}_fp32",
@@ -244,12 +280,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--rows", type=int, required=True, help="nominal corpus rows")
     parser.add_argument("--eps", type=float, required=True, help="the chosen eps")
     parser.add_argument("--label", default="chosen")
+    parser.add_argument("--tag", default="", help="suffix of the output file name")
     args = parser.parse_args(argv)
     rows: int = args.rows
     eps: float = args.eps
     label: str = args.label
+    tag: str = args.tag
+    suffix = f"_{tag}" if tag else ""
     config.OFFLINE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    out = Path(config.OFFLINE_RESULTS_DIR / f"compress_rows{rows:07d}.csv")
+    out = Path(config.OFFLINE_RESULTS_DIR / f"compress_rows{rows:07d}{suffix}.csv")
     if out.exists():
         raise FileExistsError(
             f"{out} exists; results are not overwritten. Move it aside to rerun."

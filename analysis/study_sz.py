@@ -48,7 +48,10 @@ class Run:
     layout: str  # how the matrix is presented: "1d" or "2d"
 
 
-def _git_commit(repo: Path) -> str:
+def _source_commit(binary: Path, repo: Path) -> str:
+    """Commit of the checkout a binary was built in, when it lies inside it."""
+    if repo.resolve() not in binary.resolve().parents:
+        return "unknown (binary outside data/third_party)"
     done = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "HEAD"],
         check=True,
@@ -122,12 +125,12 @@ def run(
     corpus = load_corpus(nominal_rows, load_manifest())
     plans: list[tuple[Run, Path, str]] = []
     if sz3 is not None:
-        commit = _git_commit(THIRD_PARTY_DIR / "SZ3")
+        commit = _source_commit(sz3, THIRD_PARTY_DIR / "SZ3")
         for algorithm in SZ3_ALGORITHMS:
             for layout in ("1d", "2d"):
                 plans.append((Run("SZ3", algorithm, layout), sz3, commit))
     if szx is not None:
-        commit = _git_commit(THIRD_PARTY_DIR / "SZx")
+        commit = _source_commit(szx, THIRD_PARTY_DIR / "SZx")
         for mode in SZX_MODES:
             plans.append((Run("SZx", f"mode{mode}", "1d"), szx, commit))
     if not plans:
@@ -147,6 +150,12 @@ def run(
                     binary, plan, raw, block.shape[0], eps, work
                 )
                 error = _max_abs_error(block, restored)
+                if error > eps + BOUND_SLACK:
+                    raise ValueError(
+                        f"{plan.compressor} {plan.configuration} ({plan.layout}) made "
+                        f"an error of {error!r}, above the bound {eps!r}: its ratio "
+                        "is not at the stated error and is not recorded"
+                    )
                 rows.append(
                     {
                         "nominal_rows": nominal_rows,
@@ -192,10 +201,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     eps: float = args.eps
     binaries: list[Path | None] = []
     for path in (args.sz3, args.szx):
-        found = Path(path).is_file()
-        if not found:
-            print(f"{path} not found; that compressor is not run")
-        binaries.append(Path(path) if found else None)
+        if not Path(path).is_file():
+            raise FileNotFoundError(
+                f"{path} not found. Both compressors are part of one results file; "
+                "build them as Task 004, section 12.3 describes, or give the path."
+            )
+        binaries.append(Path(path))
     config.OFFLINE_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     stem = config.OFFLINE_RESULTS_DIR / f"compress_sz_rows{rows:07d}"
     outputs = (Path(f"{stem}.csv"), Path(f"{stem}_summary.csv"))

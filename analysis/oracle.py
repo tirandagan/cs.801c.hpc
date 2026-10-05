@@ -406,7 +406,6 @@ class RunSettings:
     query_block: int
     chunk_rows: int
     check_queries: int
-    overwrite: bool
 
 
 def _unit_norm(manifest: Manifest) -> bool:
@@ -534,13 +533,13 @@ def run_one(
     path = top_k_path(nominal_rows, settings.k)
     sidecar_path = path.with_suffix(".json")
     sidecar = _sidecar(manifest, corpus, saved, check, settings, wall_seconds)
-    if path.exists() and not settings.overwrite:
+    if path.exists():
         same, diff = _same_result(load_top_k(path), saved)
         if not same:
             raise OracleError(
                 f"{path} exists and differs from this run (max score |diff| "
-                f"{diff:.3e}). It is not overwritten; pass --overwrite to "
-                "replace it deliberately."
+                f"{diff:.3e}). Results are never overwritten: move the old file "
+                "aside if this run is meant to replace it."
             )
         if not sidecar_path.exists():
             write_json_atomic(sidecar_path, sidecar)
@@ -590,11 +589,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_CHECK_QUERIES,
         help="queries compared against the plain numpy and math.fsum references",
     )
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace an existing result that this run does not reproduce",
-    )
     return parser
 
 
@@ -606,7 +600,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         query_block=args.query_block,
         chunk_rows=args.chunk_rows,
         check_queries=args.check_queries,
-        overwrite=args.overwrite,
     )
     started = time.perf_counter()
     try:

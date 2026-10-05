@@ -120,6 +120,11 @@ def tex_percent(fraction: float, decimals: int) -> str:
     return rf"{100.0 * _finite(fraction):.{decimals}f}\%"
 
 
+def tex_verdict_sentence(holds: bool) -> str:
+    """The verdict as the end of a sentence: "H3 holds", "H3 is refuted"."""
+    return "holds" if holds else "is refuted"
+
+
 def tex_verdict(holds: bool) -> str:
     return "Holds" if holds else "Refuted"
 
@@ -266,6 +271,7 @@ def add_h3_keys(out: Definitions, inputs: Inputs) -> None:
         abs(ratio - 1.0) <= H3_RMS_TOLERANCE for ratio in rms_ratios
     )
     out.add("h3.verdict", tex_verdict(holds))
+    out.add("h3.verdict.s", tex_verdict_sentence(holds))
 
 
 def add_h4_keys(out: Definitions, inputs: Inputs) -> None:
@@ -287,7 +293,8 @@ def add_h4_keys(out: Definitions, inputs: Inputs) -> None:
         out.add(
             f"h4.wcounted.k{k}.n1e6", tex_median(row.number("w_cert_counted_median"))
         )
-        out.add(f"h4.w99.k{k}.n1e6", tex_median(row.number("w_99")))
+        w_99 = tables.w99_from_queries(inputs.per_query, tables.PRIMARY_BITS, k)
+        out.add(f"h4.w99.k{k}.n1e6", tex_median(w_99))
         out.add(f"h4.wneeded.k{k}.n1e6", tex_count(row.number("w_needed_max")))
         # Widest certified window over the queries, exception rows counted as
         # rescored: the fixed width that certifies every query of the sample.
@@ -299,21 +306,25 @@ def add_h4_keys(out: Definitions, inputs: Inputs) -> None:
         out.add(f"h4.pred.wcert.k{k}", tex_fixed(predicted.w_cert, 1))
         out.add(f"h4.pred.w99.k{k}", tex_fixed(predicted.w_99, 1))
     out.add("h4.certok", tex_fixed(min(cert_ok), 3))
+    headline_w99 = tables.w99_from_queries(
+        inputs.per_query, tables.PRIMARY_BITS, config.TOP_K
+    )
     # What the guarantee costs over what the data needed: median certified
     # window over W_99, at K = 10 on the largest corpus.
     top = code_row(biggest, tables.PRIMARY_BITS, config.TOP_K)
     out.add(
         "h4.certoverw99",
-        tex_fixed(top.number("w_cert_median") / top.number("w_99"), 1),
+        tex_fixed(top.number("w_cert_median") / headline_w99, 1),
     )
     primary = biggest.where(family=tables.PRIMARY_FAMILY, bits=tables.PRIMARY_BITS)
     out.add("h4.exceptions.n1e6", tex_count(primary.constant("exception_rows")))
     headline = code_row(biggest, tables.PRIMARY_BITS, config.TOP_K)
     holds = (
         headline.number("w_cert_median") <= H4_CERTIFIED_FACTOR * config.TOP_K
-        and headline.number("w_99") <= H4_W99_FACTOR * config.TOP_K
+        and headline_w99 <= H4_W99_FACTOR * config.TOP_K
     )
     out.add("h4.verdict", tex_verdict(holds))
+    out.add("h4.verdict.s", tex_verdict_sentence(holds))
 
 
 def add_reduction_keys(out: Definitions, inputs: Inputs) -> None:
@@ -333,7 +344,8 @@ def add_reduction_keys(out: Definitions, inputs: Inputs) -> None:
         )
         out.add(f"red.b{bits}.recall", tex_fixed(row.number("recall_r1"), 3))
         out.add(f"red.b{bits}.wcert", NO_VALUE if vacuous else tex_median(w_cert))
-        out.add(f"red.b{bits}.w99", tex_median(row.number("w_99")))
+        w_99 = tables.w99_from_queries(inputs.per_query, bits, config.TOP_K)
+        out.add(f"red.b{bits}.w99", tex_median(w_99))
     ratios = {
         "sz3": max(sz_ratios(inputs.sz[large], "SZ3")),
         "szx": max(sz_ratios(inputs.sz[large], "SZx")),
@@ -400,6 +412,7 @@ def add_h5_keys(out: Definitions, inputs: Inputs) -> None:
         and all(ratio < H5_SZ_RATIO for ratio in sz_all)
     )
     out.add("h5.verdict", tex_verdict(holds))
+    out.add("h5.verdict.s", tex_verdict_sentence(holds))
 
 
 def build(inputs: Inputs) -> Definitions:

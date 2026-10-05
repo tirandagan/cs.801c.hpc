@@ -71,7 +71,7 @@ def run(
         if only_eps is None
         else None
     )
-    for label, eps in grid:
+    for grid_label, eps in grid:
         code = quantize.encode(corpus.shards, stats.centre, eps)
         total_sq = 0.0
         total_violations = 0
@@ -92,7 +92,7 @@ def run(
                     {
                         "nominal_rows": nominal_rows,
                         "corpus_rows": corpus.n_rows,
-                        "clip_multiple": label,
+                        "clip_multiple": grid_label,
                         "eps": eps,
                         "query": s + i,
                         "q_l1": float(q_l1[s + i]),
@@ -109,7 +109,7 @@ def run(
             {
                 "nominal_rows": nominal_rows,
                 "corpus_rows": corpus.n_rows,
-                "clip_multiple": label,
+                "clip_multiple": grid_label,
                 "eps": eps,
                 "pooled_sigma": stats.pooled_sigma,
                 "violations": total_violations,
@@ -124,9 +124,14 @@ def run(
                 "exception_row_rate": code.exception_rows / n_pairs,
             }
         )
-        golden = config.OFFLINE_RESULTS_DIR / f"golden_codes_clip{label}.npz"
-        if only_eps is None and not golden.exists():
-            quantize.write_golden(golden, corpus.shards, code)
+        # The golden samples belong to the grid run on the 10^5 corpus, where eps
+        # is chosen. A sample that exists must still be what the encoder produces.
+        if only_eps is None and nominal_rows == config.OFFLINE_CORPUS_ROWS[1]:
+            golden = config.OFFLINE_RESULTS_DIR / f"golden_codes_clip{grid_label}.npz"
+            if golden.exists():
+                quantize.check_golden(golden, corpus.shards, code)
+            else:
+                quantize.write_golden(golden, corpus.shards, code)
     return pd.DataFrame(rows, columns=list(ROW_COLUMNS)), pd.DataFrame(summary)
 
 

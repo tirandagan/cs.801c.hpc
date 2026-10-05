@@ -284,3 +284,18 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
   same to read whatever it encodes; it is not a registered test. Using each format's own row would
   let a difference between the two access patterns be absorbed into the constant, when section 2
   says there is none. No threshold changed. The author may replace this choice until job C0 is submitted, not after.
+- **2026-10-05. Two corrections from the code review of the offline study, made after the H4 and H5
+  data had been seen.** No threshold changed and no verdict changes; both are logged because they
+  alter how a registered quantity is computed.
+  - *W_99.* The study computed "the window that sufficed for 99% of queries" as the 991st smallest
+    of 1,000 per-query widths. The smallest window that covers 99% is the 990th. The summary files
+    written on 2026-10-04 keep the earlier, conservative value. The paper and section 8's
+    observation use the 990th, recomputed from the per-query files. For the 8-bit code the two are
+    the same at every corpus size (11 for K = 10, 105 for K = 100), so H4 is unaffected; fourteen
+    of the other 94 rows differ by one or more (the 1-bit code at 10^6: 54 where 55 was recorded).
+  - *bitshuffle + zstd.* The first run transposed the bits of the whole 30.7 MB sample at once,
+    which puts the eight bit planes 3.8 MB apart, beyond the reach of zstd level 3. Its level-3
+    ratio of 1.000 on the codes as stored is therefore an artifact and is not quoted. The second
+    run (`compress_rows*_r2.csv`) adds the transposition in 8,192-element blocks, which is what the
+    bitshuffle library does, and repeats every earlier row. The registered test is applied to
+    every variant in the second file.
