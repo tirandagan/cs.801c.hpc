@@ -276,3 +276,11 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     as one.
   - These lines were written before the first run of `analysis/study_compress.py` but not yet
     committed when it ran; `git log` shows the actual order.
+- **2026-10-05. Which calibration row is "B_read", fixed before any calibration has run.** Section 2
+  registers one read bandwidth for both formats. The benchmark's calibration step, as written,
+  records two rows: `B_read_fp32` and `B_read_int8`, the same read-only kernel with the access
+  pattern of each format's scan. The model uses **`B_read_fp32` for both formats**. `B_read_int8`
+  is reported beside it, and the two agreeing is a check of section 2's claim that a byte costs the
+  same to read whatever it encodes; it is not a registered test. Using each format's own row would
+  let a difference between the two access patterns be absorbed into the constant, when section 2
+  says there is none. No threshold changed. The author may replace this choice until job C0 is submitted, not after.

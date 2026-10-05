@@ -65,9 +65,11 @@ constexpr std::size_t kBatchMaxN      = 10000;
 constexpr std::size_t kShardSampleRows = 8192;
 // --validate sizes; 4,097 exercises a partial final block.
 constexpr std::size_t kValidateSizes[] = {100, 1000, 4097};
-// --validate also encodes with eps / 3, which saturates about one element in
-// fifty and so exercises the exception side list that the default eps leaves empty.
-constexpr double      kStressEpsDivisor = 3.0;
+// --validate also encodes with eps / 20. The default eps leaves the exception
+// side list empty on these inputs; at eps / 20 most elements saturate, so a
+// missing or misapplied side-list correction breaks the error bound many
+// times over (at eps / 3 the bound is loose enough to hide one).
+constexpr double      kStressEpsDivisor = 20.0;
 
 // Spec v2 section 17. A public interface: frozen when the first results file
 // exists; later columns are appended at the end only.
@@ -1670,7 +1672,7 @@ int run_validate(Session& s) {
             cpu.format = Format::int8;
             run(cpu, "cpu_simd_omp int8" + suffix, false);
             cpu.eps = stress_eps;
-            run(cpu, "cpu_simd_omp int8 eps/3 (exceptions)" + suffix, false);
+            run(cpu, "cpu_simd_omp int8 eps/20 (exceptions)" + suffix, false);
         }
 
         Config warp = base;
@@ -1686,7 +1688,7 @@ int run_validate(Session& s) {
         run(warp, "gpu_warp int8 batch=3", false);
         warp.batch = 1;
         warp.eps   = stress_eps;
-        run(warp, "gpu_warp int8 eps/3 (exceptions)", false);
+        run(warp, "gpu_warp int8 eps/20 (exceptions)", false);
 
         Config tree = base;
         tree.impl   = Impl::gpu_tree;
@@ -1701,7 +1703,7 @@ int run_validate(Session& s) {
         two.window = 0;
         run(two, "two_stage certified window", true);
         two.eps = stress_eps;
-        run(two, "two_stage certified window eps/3 (exceptions)", true);
+        run(two, "two_stage certified window eps/20 (exceptions)", true);
         two.eps    = s.opt.eps;
         two.window = std::min(n, kDefaultWindow);
         run(two, "two_stage fixed window", false);
@@ -1725,7 +1727,7 @@ int run_validate(Session& s) {
                 run(shard, "gpu_shard int8" + path + suffix, false);
                 if (!device_fill) {
                     shard.eps = stress_eps;
-                    run(shard, "gpu_shard int8 eps/3 (exceptions)" + path + suffix, false);
+                    run(shard, "gpu_shard int8 eps/20 (exceptions)" + path + suffix, false);
                 }
             }
         }

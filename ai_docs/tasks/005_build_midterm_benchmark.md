@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
 **Created:** 2026-10-04
-**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written but **has never been compiled with nvcc or run on a GPU**: it was written on a Mac with no CUDA while JARVIS was unreachable. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
+**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written. It passes a clang syntax pass and its full `--validate` on a CPU emulation of CUDA, but **has never been compiled with nvcc or run on a GPU**: it was written on a Mac with no CUDA while JARVIS was unreachable. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
 **Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
@@ -501,12 +501,38 @@ sbatch jobs/c0_calibrate.sbatch       # 👤 partition gpu-h100sxm, --gres=gpu:1
 exporter and its exported sample. Phases 1 to 3 and Task 4.2 are written; Task 4.1 (the Python
 readers) and phases 5 to 7 are not started.
 
-**What has not happened.** No file has been through `nvcc`. No kernel has run. No job has been
-submitted. The code was written on a Mac without CUDA, on an evening when JARVIS did not resolve
-(no VPN). The only checks possible there are a clang syntax pass in CUDA mode against stub headers
-and real execution of the host-only pieces; that pass was still running when this section was
-written, so treat every box in section 11 as unchecked until `make` and `--validate` have passed
-on real hardware. Expect compile errors on the first build.
+**What has been checked, on a Mac with no CUDA (2026-10-04 to 10-05).**
+
+- A clang syntax pass with zero diagnostics: every `.cu` in CUDA mode against stub headers, host
+  and device side, and every `.cpp` as C++17 with OpenMP, all with `-Wall -Wextra`.
+- The unmodified sources built against a small CPU emulation of the CUDA subset they use (launches
+  run as fibers, with `__syncthreads`, the shuffle intrinsics, the runtime API and four fake
+  devices; only the `<<< >>>` syntax was rewritten mechanically). On it
+  `vecsim --validate --golden` at N = 100, 1,000 and 4,097 reported 94 checks, 0 failed: both warp
+  kernels, the tree kernel, `two_stage` returning the oracle's top K, `gpu_shard` on 1, 2 and 4
+  emulated devices on both data paths, launch batching. Rebuilt from the repository's sources and
+  re-run independently on 2026-10-05 with the same result.
+- AddressSanitizer and UBSan clean on that build at N = 100 and 257.
+- Six deliberate bugs in scratch copies were each caught by `--validate` (wrong byte shift, short
+  stride, barrier inside a branch, early return before a barrier, skipped side list, altered fill
+  hash).
+- The C++ encoder reproduces the reference codes bit for bit on two samples (no exceptions, and 434
+  exceptions).
+- The CSV header and rows match spec v2 section 17: 31 fields, in order.
+
+The emulator and stubs lived in a session scratch directory and are not in the repository.
+
+**What has not happened.** No file has been through `nvcc` or GCC. No kernel has run on a GPU.
+`compute-sanitizer` has not run. No job has been submitted. Every box in section 11 stays unchecked
+until `make` and `--validate` have passed on real hardware.
+
+**Where the first real build is most likely to fail, in order:** nvcc's front end on `.cu` files
+with `-Xcompiler -march=sapphirerapids,-fopenmp` (the error would name an intrinsics header); GCC
+warnings that clang does not raise, against the zero-warning criterion; the OpenMP `single` and
+`barrier` pragmas inside `gpu_shard.cu` (the region can move to a `.cpp`, since `WarpScanner` is
+host-safe); overloads of `__shfl_down_sync` and `atomicAdd` on `unsigned int`; a rounding
+difference between the device fill and the host copy (`device_fill_mismatch_bytes` above 0); the
+link step with `-lgomp`.
 
 **Decisions taken while writing, all of which the author can overrule:**
 
@@ -517,7 +543,40 @@ on real hardware. Expect compile errors on the first build.
   `two_stage` are 12, 38 and 101 (default 101), from the 10^6 offline run; the C1 order files add
   1,000, 10,000 and 100,000 at N = 10^6 for H6's break-even report. Source:
   [predictions file, section 8](../prep/midterm_predictions.md).
-- `--golden <path>` checks the C++ encoder against Task 004's reference codes without a GPU.
+- Two sources beyond the planned layout: `src/gpu_runtime.cu` (checked wrappers for device
+  discovery, pinned memory and synchronization, so that no `.cpp` includes a CUDA header) and
+  `src/device_probe.cu`. Two job files beyond the plan: `jobs/c0_pilot.txt`, `jobs/c2_order.txt`.
+- CLI additions to section 9: `--golden <path>` (encoder against Task 004's reference codes, no GPU
+  needed); `--validate --n <N>` to narrow sizes for sanitizer runs (it then prints
+  `VALIDATION_REDUCED_SIZES`, not `VALIDATION`); `--window 0` selects the certified window.
+- `--validate` also encodes at ε/20 so that the exception side list is exercised: the default ε
+  leaves it empty on synthetic data, and at ε/3 a skipped side list went unnoticed.
+- Timed modes refuse to run if the binary's `ARCH` differs from the device.
+- The job scripts run the binary directly, not through `srun`, because a step does not inherit
+  `--cpus-per-task` and the OpenMP arm would get one core. Binding uses the allocation's GPU-local
+  cores (`numactl --physcpubind --membind`, else `taskset`); with fewer than 16 local cores a job
+  continues with a loud warning unless `MIN_LOCAL_CORES=16` is set. C1 writes one file per shuffled
+  order so each run can be analysed alone.
+
+**Column semantics the code fixed where spec v2 section 17 is silent** (Task 4.1's readers and the
+paper's scopes depend on these; they are also documented beside the header string in `main.cpp`):
+
+- The query is uploaded once per configuration, outside every phase.
+- `kernel1_ms` is per launch (the span divided by `batch_m`); `total_ms` is the raw wall time. The
+  automatic batch is 100 at N ≤ 10^4 on launching arms.
+- CPU arms: `kernel1_ms` equals `total_ms`; `gpus` is 0.
+- `gpu_shard`: `kernel1_ms` and `d2h_ms` are the slowest device's; `total_ms` is the wall time
+  around the region and is what H7 uses; `n` is the total. Timed shard runs always fill on the
+  device; the host-data path exists only inside `--validate`.
+- `two_stage`: the codes are resident, so `h2d_ms` is 0.0. `select_ms` includes the side-list
+  correction and the final top K, so the seven phases cover the pipeline.
+- For the 8-bit scan arms the side-list correction runs after the clock and is not timed.
+- `checksum` is the sum of the returned scores.
+
+**Open before job C0.** The calibration file holds two read-bandwidth rows, `B_read_fp32` and
+`B_read_int8`, plus `t0_host`, `t0_batched` and `event_floor`. The predictions file registers one
+B_read for both formats, so which row the model uses has to be fixed before any calibration data
+exists; see its section 9.
 
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:
@@ -529,7 +588,8 @@ module load cuda12.8/toolkit && make
 # any other Linux machine or WSL with an NVIDIA GPU
 make probe MARCH=native                 # prints arch=sm_XY
 make ARCH=sm_XY MARCH=native && make validate
-compute-sanitizer ./bin/vecsim --validate --n 1000
+./bin/vecsim --golden results/offline/golden_codes_cliprange.bin    # host only
+compute-sanitizer --tool memcheck ./bin/vecsim --validate --n 100   # also racecheck, synccheck
 ```
 
 Requirements on that machine: a CUDA toolkit of version 11 or later (`nvcc` accepts `-std=c++17`
