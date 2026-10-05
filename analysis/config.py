@@ -21,9 +21,13 @@ RESULTS_DIR: Final[Path] = REPO_ROOT / "results"
 OFFLINE_RESULTS_DIR: Final[Path] = RESULTS_DIR / "offline"
 QUERY_SAMPLE_PATH: Final[Path] = OFFLINE_RESULTS_DIR / "query_sample.json"
 
-FIGURES_DIR: Final[Path] = REPO_ROOT / "report" / "figures"
+# The midterm paper (Task 006). Data figures are vector PDF, drawn at final size.
+PAPER_DIR: Final[Path] = REPO_ROOT / "report" / "midterm"
+FIGURES_DIR: Final[Path] = PAPER_DIR / "figures"
+RESULTS_TEX_PATH: Final[Path] = PAPER_DIR / "generated" / "results.tex"
 STYLE_PATH: Final[Path] = ANALYSIS_DIR / "benchmark.mplstyle"
 FIGURE_DPI: Final = 300
+COLUMN_WIDTH_IN: Final = 3.5  # one IEEEtran column, 252 pt
 
 # --- Benchmark contract (spec v2, section 2) ---------------------------------
 DIMS: Final = 1536

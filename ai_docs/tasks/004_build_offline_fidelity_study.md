@@ -253,8 +253,8 @@ carry forward. The verdict file (Task 5.2) has not been written.
 | H3 at the chosen ε, 999,000 rows | Zero violations in 999 million pairs. RMS error 1.00005 of ε/√3. Largest error 11.3% of the bound | `error_rows1000000_chosen_summary.csv` |
 | Exceptions against clip range (99,000 rows) | Rows with at least one exception: 99.9% at 3σ, 31.8% at 4σ, 1.5% at 5σ, 0.06% at 6σ, 0.001% at 7σ, none at 8σ or range-fitted | `error_rows0100000_summary.csv` |
 | Chosen ε | 0.0006991303342533862, range-fitted on the 99,000-row corpus (7.28 pooled σ); clip 7 tied at a median of 31 and the rule sends ties to the larger ε | [predictions file, section 8](../prep/midterm_predictions.md) |
-| Certified window, K = 10 | Median 29, 31, 31 at 9,897, 99,000 and 999,000 rows; largest 73, 136, 94 | `window_rows00{10000,100000}_grid_summary.csv`, `window_rows1000000_chosen_summary.csv` |
-| Certified window, K = 100 | Median 295, 318.5, 331.5; largest 553, 736, 765 | same files |
+| Certified window, K = 10, at the chosen ε | Median 31, 31, 31 at 9,897, 99,000 and 999,000 rows; largest 76, 136, 94. (The 29 and 73 quoted earlier for 9,897 rows were for a different ε, the one range-fitted on that small corpus) | `window_rows00{10000,100000}_chosen_summary.csv`, `window_rows1000000_chosen_summary.csv` |
+| Certified window, K = 100, at the chosen ε | Median 309, 318.5, 331.5; largest 595, 736, 765 | same files |
 | Window that 99% of queries need | 11 for K = 10 and 105 for K = 100 at all three sizes; the worst query at 10^6 needed 12 and 107 | same files |
 | Prediction against observation at 10^6 | Median W_cert 31.9 predicted, 31 observed (K = 10); 365.2 and 331.5 (K = 100). W_99 10.4 and 11; 104.1 and 105 | [predictions file, section 8](../prep/midterm_predictions.md) |
 | Exceptions at 10^6 | 7 elements in 7 rows. Counting those rows as rescored, the median window is 38 and 338.5 | `window_rows1000000_chosen_summary.csv` |
@@ -280,9 +280,12 @@ carry forward. The verdict file (Task 5.2) has not been written.
 2. **The bound is safe and loose.** No observed error exceeded 12% of ε‖q‖₁, which is why the
    certified window (31) is about three times the window 99% of queries need (11). Both numbers go
    in the paper; the gap between them is a finding, not an embarrassment.
-3. **The window barely grows with corpus size.** A hundred times more rows moved the K = 10 median
-   from 29 to 31. The registered formula predicted 31.9 at 10^6. For K = 100 it overshot (365
-   against 331.5), because the tail slope stopped rising between 10^5 and 10^6.
+3. **The window does not grow with corpus size at K = 10.** At the chosen ε the median is 31 at
+   all three sizes, a hundredfold range. (An earlier version of this section said 29 at 9,897
+   rows; that was the grid run's range-fitted ε for that corpus, a smaller ε. Compare windows only
+   at one ε.) The registered formula predicted 31.9 at 10^6. For K = 100 the median rose from 309
+   to 331.5 and the formula overshot (365), because the tail slope stopped rising between 10^5
+   and 10^6.
 4. **Clip range decides whether the side list matters.** Below about 6σ a visible share of rows
    needs a correction. At the chosen ε none does on 99,000 rows and seven do on 999,000, so the
    exception path is exercised by real data and the certificate survives it.

@@ -12,8 +12,10 @@
 \subsection{Calibration}
 \label{sec:res-calibration}
 
-\todoblock{Phase 3, numbers in Phase 5: the constants each job measures inside the binary
-(Table~\ref{tab:calibration}). Nothing is fitted to the sweep.}
+Table~\ref{tab:calibration} gives the constants measured by the calibration step of the
+job that produced the timings below. They are inputs to
+\eqref{eq:kernel}--\eqref{eq:streamed} and were written into the committed predictions
+before the sweep ran; no later measurement adjusts them.
 
 % Table III. Rows are the constants of spec v2, section 17. Values come from the C0
 % calibration file.
@@ -80,9 +82,9 @@
        & \result{h4.verdict} \\
     \addlinespace
     H5 & Prediction plus entropy coding gains less than $1.3\times$ over the fixed-rate
-         8-bit code; SZ3 and SZx at the same $\varepsilon$ stay under $6\times$ overall.
-         If SZ3 and SZx are not run, that clause is reported as not tested.
-       & A larger gain.
+         8-bit code; SZ3 and SZx at the same $\varepsilon$ stay under $6\times$ over
+         \code{fp32}.
+       & A larger gain or ratio.
        & \result{h5.verdict} \\
     \addlinespace
     H6 & The executed \code{two\_stage} time equals the sum of its phases.
@@ -101,9 +103,21 @@
 \subsection{Scan Time Against the Bytes Model (H1, H2)}
 \label{sec:res-time}
 
-\todoblock{Phase 3, numbers in Phase 5: measured time against the model for each format
-and scope (Fig.~\ref{fig:time}); the \code{fp32}-to-\code{int8} ratio (H1); the
-\code{streamed} scope against \code{cpu\_simd\_omp} (H2).}
+Fig.~\ref{fig:time} plots measured time against $N$ with the model's lines. For exact
+search over a shard the largest deviation of measured from modelled time was
+\result{h1.dev.max} in the \code{kernel} scope and \result{h1.dev.resident.max} in the
+\code{resident} scope. The \code{fp32}-to-\code{int8} kernel ratio was
+\result{h1.ratio.n1e6} at $N = 10^6$ (95\% interval \result{h1.ratio.n1e6.ci}), against
+the model's \result{h1.ratio.model.n1e6}, and \result{h1.ratio.n1e3} at $N = 10^3$,
+where the launch constant dominates. H1: \result{h1.verdict}.
+
+In the \code{streamed} scope the GPU's time relative to \code{cpu\_simd\_omp} at 16
+threads ranged from \result{h2.rel.min} to \result{h2.rel.max} across the sweep and both
+formats, with the CPU threads placed on \result{h2.placement}. H2:
+\result{h2.verdict}. With the data resident on the device the same comparison gives
+\result{h2.resident.rel.n1e6} at $N = 10^6$, which is why the scope has to be stated.
+The tree kernel, at its single point, took \result{tree.rel.n1e5} times as long as
+\code{gpu\_warp} in the \code{kernel} scope.
 
 % Data figure, written by analysis/plot_paper.py (Phase 4) from results/*.csv.
 % Placeholder height: figure.figsize 3.5 x 2.3 in, from the shared mplstyle.
@@ -121,10 +135,69 @@ and scope (Fig.~\ref{fig:time}); the \code{fp32}-to-\code{int8} ratio (H1); the
 \subsection{Error Bound, Window Width and Compression (H3 to H5)}
 \label{sec:res-fidelity}
 
-\todoblock{Phase 3, numbers in Phase 5: bound violations and the error's RMS (H3); the
-certified window and the window sufficient for 99\% of queries (H4,
-Fig.~\ref{fig:windowwidth}); the 8-bit code against the comparators (H5,
-Table~\ref{tab:reduction}).}
+These three hypotheses were tested on a laptop, without a GPU, on real embeddings: the
+DBpedia entity corpus~\cite{dbpedia-entities-openai-1M} embedded with
+\texttt{text-embedding-3-large} at 1{,}536 dimensions. \result{data.queries} rows were
+held out as queries and removed from every corpus, leaving \result{data.rows.n1e4},
+\result{data.rows.n1e5} and \result{data.rows.n1e6} rows at the three sizes. Ground
+truth is the exact ranking computed in 64-bit arithmetic.
+
+\textbf{H3, the bound.} On the \result{data.rows.n1e5}-row corpus, at each of the seven
+values of $\varepsilon$ on the registered grid, \result{h3.violations.grid} of
+\result{h3.pairs.n1e5} query-candidate pairs violated~\eqref{eq:bound}, and the error's
+root-mean-square lay between \result{h3.rms.min} and \result{h3.rms.max} of
+$\varepsilon/\sqrt{3}$. At the chosen $\varepsilon$ on \result{data.rows.n1e6} rows
+there were \result{h3.violations.n1e6} violations in \result{h3.pairs.n1e6} pairs. The
+bound is safe and loose: the largest error observed anywhere was \result{h3.worst.max}
+of $\delta$.
+
+\textbf{H4, the window.} For $K = 10$ the median certified window was
+\result{h4.wcert.k10.n1e4}, \result{h4.wcert.k10.n1e5} and \result{h4.wcert.k10.n1e6}
+candidates at the three corpus sizes. The value predicted for the largest corpus from
+the two smaller ones, before it was scored, was \result{h4.pred.wcert.k10}. The widest
+certified window over all queries was \result{h4.wcertmax.k10.n1e6}, while 99\% of
+queries needed only \result{h4.w99.k10.n1e6} (predicted \result{h4.pred.w99.k10}) and
+none needed more than \result{h4.wneeded.k10.n1e6}. For $K = 100$ the medians at the
+largest size were \result{h4.wcert.k100.n1e6} certified (predicted
+\result{h4.pred.wcert.k100}) and \result{h4.w99.k100.n1e6} needed. At that size
+\result{h4.exceptions.n1e6} rows held an element outside the code range and took the
+exception path; counting them as rescored raises the median for $K = 10$ to
+\result{h4.wcounted.k10.n1e6}. The certificate held for every query at every size
+(rate \result{h4.certok}). So the window barely grows across a hundredfold increase in
+corpus size, and the guarantee costs \result{h4.certoverw99} times what the data needed.
+
+Fig.~\ref{fig:windowwidth} and Table~\ref{tab:reduction} place the 8-bit code among
+other widths. Without rescoring it returns \result{red.b8.recall} of the true top 10,
+so exactness is a property of the scan and the rescoring together. At 16 bits the
+certified window is \result{red.b16.wcert}, the top 10 itself, for twice the bytes. At
+4 bits the bound certifies nothing, although \result{red.b4.w99} candidates served 99\%
+of queries, and a 1-bit code has no bound at all. Eight bits is the narrowest of these
+codes for which a certificate is both valid and small. Recall against bits has been
+published for this dataset under a CPU index~\cite{gao2025extrabitq}; our unrescored
+recall column repeats that kind of measurement and is not a new result.
+
+\textbf{H5, the rest of the pipeline.} The codes carry \result{h5.entropy.centre} bits
+per element, so an ideal entropy coder would gain a factor of \result{h5.gain.n1e5}
+over eight bits on the $10^5$ corpus and \result{h5.gain.n1e6} on the $10^6$ corpus,
+against a threshold of 1.3. The margin is thin and its cause is mechanical. The chosen code range puts one
+standard deviation at \result{eps.sigmabins} bins, and the entropy of a Gaussian that
+wide, $\log_2(\sigma\sqrt{2\pi e}/\Delta)$, agrees with the measured value to two
+decimal places; we computed and logged that expectation before the run. A narrower
+range would raise the entropy at the price of exceptions. A coder with a separate table
+per dimension, which was not a registered test, reaches \result{h5.gain.perdim}.
+Prediction does not help: differencing against the previous dimension or the previous
+row \emph{raises} the entropy to \result{h5.entropy.prev} bits, because neighbouring
+values are uncorrelated (lag-1 autocorrelation \result{h5.lag1.dims}) and the difference
+of two independent values has twice the variance. Bit-shuffling followed by a general
+compressor gains at most \result{h5.shuffle.max}. At the same $\varepsilon$,
+SZ3~\cite{liang2023sz3} compresses the \code{fp32} matrix by \result{h5.sz3.min} to
+\result{h5.sz3.max} times, best with its predictor switched off, and
+SZx~\cite{yu2022szx} by \result{h5.szx.min} to \result{h5.szx.max} times while using
+only \result{h5.szx.errfrac} of the error it is allowed. Lossless compression of the
+\code{fp32} values gains at most \result{h5.zstdfp32.max}, in line with the zero-error
+figures reported for embeddings~\cite{xiao2026spherical}. The full pipeline thus buys
+a ratio of \result{red.sz3.ratio} against the fixed-rate code's \result{red.b8.ratio},
+in a variable-length format that cannot be scored in place.
 
 % Data figure, written by analysis/plot_paper.py (Phase 4) from results/offline/*.csv.
 % Only the over-fetch factor of Das et al. (r = 8) is verified in the dossier; no other
@@ -139,19 +212,40 @@ Table~\ref{tab:reduction}).}
   \label{fig:windowwidth}
 \end{figure}
 
-% Table V. Header only: the rows are generated from results/offline/*.csv in Phase 4.
+% Table V. Every cell is a key generated from results/offline/*.csv by
+% analysis/make_results_tex.py. The fp32 row holds design facts (spec v2, section 2).
 \begin{table}[t]
-  \caption{Data Reduction and Comparators}
+  \caption{Data Reduction and Comparators at $N = 10^6$, $K = 10$}
   \label{tab:reduction}
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}L{0.27\columnwidth}L{0.15\columnwidth}L{0.10\columnwidth}L{0.19\columnwidth}L{0.15\columnwidth}@{}}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    Code or compressor & Bytes per vector & Ratio & Max.\ score error & Recall at $K$ \\
+    Code & Bytes & Ratio & $\delta$ & Recall & $W_{\mathrm{cert}}$ & $W_{99}$ \\
     \midrule
-    \multicolumn{5}{@{}c@{}}{\pending{rows, from results/offline}} \\
+    \code{fp32}        & 6{,}144 & 1 & 0 & 1.000 & 10 & 10 \\
+    16-bit             & \result{red.b16.bytes} & \result{red.b16.ratio} & \result{red.b16.delta}
+                       & \result{red.b16.recall} & \result{red.b16.wcert} & \result{red.b16.w99} \\
+    8-bit (\code{int8}) & \result{red.b8.bytes} & \result{red.b8.ratio} & \result{red.b8.delta}
+                       & \result{red.b8.recall} & \result{red.b8.wcert} & \result{red.b8.w99} \\
+    4-bit              & \result{red.b4.bytes} & \result{red.b4.ratio} & \result{red.b4.delta}
+                       & \result{red.b4.recall} & \result{red.b4.wcert} & \result{red.b4.w99} \\
+    1-bit              & \result{red.b1.bytes} & \result{red.b1.ratio} & \result{red.b1.delta}
+                       & \result{red.b1.recall} & \result{red.b1.wcert} & \result{red.b1.w99} \\
+    \midrule
+    8-bit, ideal entropy coder & \result{red.entropy.bytes} & \result{red.entropy.ratio}
+                       & \multicolumn{4}{l}{same code; variable length} \\
+    SZ3, best setting  & \result{red.sz3.bytes} & \result{red.sz3.ratio}
+                       & \multicolumn{4}{l}{decompress before scoring} \\
+    SZx, best setting  & \result{red.szx.bytes} & \result{red.szx.ratio}
+                       & \multicolumn{4}{l}{decompress before scoring} \\
     \bottomrule
+    \multicolumn{7}{@{}p{0.97\columnwidth}@{}}{\rule{0pt}{2.4ex}Bytes are per vector, mean
+    for the variable-length rows. $\delta$ is the median score-error bound. Recall is of
+    the true top 10 before any rescoring. $W_{\mathrm{cert}}$ is the median and does not
+    count rows with exceptions, which are also rescored. ``none'': no certificate
+    exists.} \\
   \end{tabular}
 \end{table}
 
@@ -159,15 +253,27 @@ Table~\ref{tab:reduction}).}
 \subsection{Two-Stage Composition (H6)}
 \label{sec:res-twostage}
 
-\todoblock{Phase 3, numbers in Phase 5: the executed \code{two\_stage} time against the
-sum of its phases.}
+\code{two\_stage} runs the 8-bit scan, returns the coarse scores, selects the window on
+the host, gathers the window's \code{fp32} rows, and rescores them with
+\code{gpu\_warp}. With a window of \result{h4.wcountedmax.k10.n1e6} candidates, the
+widest certified window observed offline with exception rows counted, the executed time
+at $N = 10^6$ was
+\result{h6.exec.n1e6} against a sum of phases of \result{h6.sum.n1e6}, a difference of
+\result{h6.diff.n1e6}; at $N = 3\times10^6$ the difference was \result{h6.diff.n3e6}.
+H6: \result{h6.verdict}. Relative to a single \code{fp32} scan in the \code{resident}
+scope the pipeline took \result{h6.rel.fp32.n1e6} of the time, and widening the window
+to \result{h6.breakeven.n1e6} candidates removed the advantage.
 
 % ----------------------------------------------------------------------------- IV-E
 \subsection{Shard Scan on Several GPUs (H7)}
 \label{sec:res-shard}
 
-\todoblock{Phase 3, numbers in Phase 5: parallel efficiency at fixed total $N$
-(Fig.~\ref{fig:shard}); the vectors that fit per device in each format.}
+At a fixed total of $4\times10^6$ vectors the parallel efficiency $T_1/(4\,T_4)$ on
+four GPUs was \result{h7.eff.fp32} in \code{fp32} and \result{h7.eff.int8} in
+\code{int8} (Fig.~\ref{fig:shard}). With $10^6$ vectors per device, four devices took
+\result{h7.weak.rel} times as long as one. H7: \result{h7.verdict}. One device holds
+\result{cap.fp32} \code{fp32} vectors or \result{cap.int8} 8-bit codes, so the reduced
+format also quadruples the corpus that can stay resident.
 
 % Data figure, written by analysis/plot_paper.py (Phase 4) from results/*.csv.
 \begin{figure}[t]
@@ -182,11 +288,35 @@ sum of its phases.}
 \subsection{Verdicts}
 \label{sec:res-verdicts}
 
-\todoblock{Phase 5: one verdict per hypothesis (Table~\ref{tab:hypotheses}); a missing
-measurement is reported as not tested.}
+Table~\ref{tab:hypotheses} collects the verdicts. H3, H4 and H5 were decided by the
+offline study and hold, H5 by a margin that a different code range would erase. A
+verdict that depends on a measurement not yet made is shown as pending and will be
+reported as not tested if the measurement cannot be made; none is filled from the
+literature.
 
 % ----------------------------------------------------------------------------- IV-G
 \subsection{Threats to Validity}
 \label{sec:res-threats}
 
-\todoblock{Phase 3: threats to validity.}
+\textbf{Data.} Timing uses synthetic vectors and fidelity uses real ones; the two are
+joined only through the bytes per vector and the window width. Fidelity rests on one
+corpus and one embedding model. The queries are held-out corpus rows, so they are
+in-distribution; real questions may have a different $\lVert q\rVert_1$ and a different
+density of near-ties, both of which move the window.
+
+\textbf{Scope of the guarantee.} The bound~\eqref{eq:bound} is a theorem, but the
+window widths are statistics over \result{data.queries} queries. We report the widest
+window seen, not a worst case over all possible queries. The $\varepsilon$ was selected
+on the 100{,}000-row slice and its code range does not cover the larger corpus, which is
+why exceptions appear there.
+
+\textbf{Workload.} One query at a time is the least favourable case for a GPU and says
+nothing about batched queries. Selection runs on the host. One node and one GPU model
+were measured.
+
+\textbf{Comparators.} SZ3 and SZx were run from their command-line tools at their
+exposed settings; a tuned configuration might do better. Their speed was not measured.
+
+\textbf{Code.} The benchmark and analysis code was generated with an AI system
+(Acknowledgment). Its correctness rests on the validation gates of
+Section~\ref{sec:protocol}, which every arm must pass before any timing is read.

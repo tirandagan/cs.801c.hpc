@@ -2,5 +2,18 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-\todoblock{Phase 3, numbers in Phase 5: what was measured, the capacity argument, and
-the path to the final project (shards across MPI ranks).}
+We asked whether one-query exact scoring on a GPU is governed by the bytes moved over
+each link, and whether an error-bounded 8-bit code can cut those bytes without changing
+the answer. The offline study settles the second question for this corpus. On
+\result{data.rows.n1e6} real embeddings the bound was never violated, a median window of
+\result{h4.wcert.k10.n1e6} candidates guarantees the exact top ten, and the rest of the
+SZ pipeline would add a factor of \result{h5.gain.n1e6}, which the fixed-rate code gives
+up in exchange for scoring in place. The timed runs address the first question. At
+$N = 10^6$ the 8-bit scan ran \result{h1.ratio.n1e6} times faster than the
+full-precision scan (H1: \result{h1.verdict}); for data streamed from the host, H2:
+\result{h2.verdict}; and four GPUs scanned four shards at an efficiency of
+\result{h7.eff.int8} (H7: \result{h7.verdict}).
+
+The reduced format also quadruples the vectors that stay resident on one device. That
+capacity argument and the shard-per-device structure are what the final project carries
+to several nodes with GPU-aware MPI, where the network becomes a third link.

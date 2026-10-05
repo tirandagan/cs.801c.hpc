@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents plus a Python phase (sections 1, 2, 4, 6, 9, 11 of `task_template.md`; kernel and memory sections do not apply)
 **Created:** 2026-10-04
-**Status:** In progress. Approved 2026-10-04. Phase 1 complete 2026-10-04 (the skeleton builds: 5 pages, PENDING markers, 18 references in one column). Phase 2: Task 2.2 done and first drafts of the four concept figures exist on the design canvas, not yet reviewed by the author. Phases 3 to 5 not started. Open decision: reference list with author lists shortened to "et al." (current) or full lists with three references cut
+**Status:** In progress. Approved 2026-10-04. Phase 1 complete. **Phase 3: a first full draft of every section exists (2026-10-04)** and builds; it is AI-written for the author to revise. Offline results (H3 to H5) enter through generated keys; GPU results print PENDING. Phase 2: the four concept figures are first drafts on the design canvas, not reviewed and not yet exported, so the paper shows PENDING FIGURE frames. Phase 4 (results pipeline) is under way for the offline keys. Open: page count (8 with the GPU placeholders, target 6 to 7), and the reference list form (author lists shortened to "et al.", current, or full lists with three references cut)
 **Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `c38324a`); the paper describes spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 5 and 6
 **Decision record:** `ai_docs/research/2026-10-04_midterm_debate/50_approved_plan.md`, `40_verdict.md` (M2, M9), `01_position_ieee.md` (skeleton)
@@ -334,16 +334,24 @@ if (lane == 0) scores[cand] = dot / (qnorm * sqrtf(nn));
 ### Phase 3: Draft text
 **Goal:** every section except the results reads as a finished draft
 
-- [ ] **Task 3.1:** Write Sections I, II, III, V, VI, the threats-to-validity subsection, all captions and the Acknowledgment
-- [ ] **Task 3.2:** Add the three listings from the shipped source (after Task 005, Phase 2)
-- [ ] **Task 3.3:** Write Section IV's prose around `\result` keys, one subsection per hypothesis, and Table IV with prediction and refutation rule filled and verdict pending
+- [x] ✓ 2026-10-04 (first draft, for the author to revise) **Task 3.1:** Write Sections I, II, III, V, VI, the threats-to-validity subsection, all captions and the Acknowledgment
+  - Files: `report/midterm/main.tex` (abstract, index terms), `sections/01_introduction.tex`, `02_background.tex`, `03_design_methods.tex`, `05_related_work.tex`, `06_conclusion.tex`; threats to validity in `04_results.tex`. The Acknowledgment keeps its approved wording and its TODO for the author
+  - Reference list: 18 entries, measured alone at 0.8 of one column. Against the Phase 1 shortlist, `liang2023sz3`, `gao2025extrabitq` and `xiang2019ipr` came in (SZ3 was run; recall-against-bits is labelled a replication; GPU pruning by bounds exists) and `quinn2025accelerating`, `jiao2022qoi` and `huang2024gzccl` went out. Every citation stays within its entry's read depth in the dossier
+- [x] ✓ 2026-10-04 (from source that has not been built yet) **Task 3.2:** Add the three listings from the shipped source (after Task 005, Phase 2)
+  - Excerpted and trimmed from `src/gpu_warp.cu` (lines 50-66 and 84-100) and `src/gpu_shard.cu` (lines 255-279) at commit `d02a081`; each at most 12 lines of at most 60 characters. **Re-check all three against the source after the first real build**, since Task 005's code has never been compiled
+- [x] ✓ 2026-10-04 **Task 3.3:** Write Section IV's prose around `\result` keys, one subsection per hypothesis, and Table IV with prediction and refutation rule filled and verdict pending
+  - `sections/04_results.tex`. H3 to H5 are written around offline keys (`eps.*`, `data.*`, `h3.*`, `h4.*`, `h5.*`, `red.*`); H1, H2, H6, H7, calibration and platform use keys (`h1.*`, `h2.*`, `h6.*`, `h7.*`, `cal.*`, `platform.*`, `cap.*`, `tree.*`) that stay undefined until the jobs have run. Table V was redesigned around what the offline study measured (bytes, ratio, bound, recall, both windows)
+  - `grep 'PENDING result key' report/midterm/main.log | sort -u` lists the keys still to generate
 
 ### Phase 4: Results pipeline (Python)
 **Goal:** numbers and data figures flow from CSVs
 
 - [ ] **Task 4.1:** Create `analysis/make_results_tex.py` and `analysis/plot_paper.py`; extend `analysis/benchmark.mplstyle` with the tokens above
-- [ ] **Task 4.2:** Run on the offline results as soon as Task 004 delivers them (Fig. 6, Table V)
-- [ ] **Task 4.3:** `uv run ruff check analysis/` and `uv run mypy analysis/`
+  - ✓ 2026-10-05 offline half: `analysis/make_results_tex.py` (87 keys from `results/offline/`, `--check` lists keys the paper uses but nothing defines), `analysis/offline_tables.py` (typed readers that raise on a missing column or an ambiguous row), `analysis/plot_paper.py` (Fig. 6 only), `analysis/benchmark.mplstyle`. Not done: the GPU keys and Figs. 5 and 7, which need the C0 to C2 result files and Task 005's readers
+  - IBM Plex Sans is not installed as a TrueType font on the author's Mac, so Fig. 6 is set in Arial through the style file's fallback list. The copy inside TeX Live is OpenType and embeds with a font-type mismatch warning, so it is not used. Installing the TrueType family fixes it with no code change
+- [x] ✓ 2026-10-05 **Task 4.2:** Run on the offline results as soon as Task 004 delivers them (Fig. 6, Table V)
+  - `report/midterm/generated/results.tex`, `report/midterm/figures/results-2-window-vs-bits.pdf`. The paper builds to 8 pages with H3 to H5, Table V and Fig. 6 filled; 44 GPU and platform keys print PENDING
+- [x] ✓ 2026-10-05 (13 files, strict) **Task 4.3:** `uv run ruff check analysis/` and `uv run mypy analysis/`
 
 ### Phase 5: Fill and finish
 **Goal:** a complete paper for you to revise

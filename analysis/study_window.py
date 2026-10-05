@@ -316,7 +316,35 @@ def run(nominal_rows: int, eps: float | None, label: str) -> None:
         print(f"chosen by the section 6 rule: clip {chosen_label}, eps {chosen_eps!r}")
 
 
-def predict(eps: float, target_rows: int, sizes: Sequence[int]) -> None:
+@dataclass(frozen=True, slots=True)
+class WidthPrediction:
+    """Predicted widths for one K (predictions file, section 5)."""
+
+    k: int
+    fitted_lambdas: tuple[float, float]  # median lambda at the two fitted sizes
+    lam: float  # median lambda extrapolated to the target size
+    w_cert: float  # predicted median certified window at the target size
+    w_99: float  # predicted W_99 at the target size
+    # The same two formulas at each fitted size: (W_cert, W_99).
+    at_fitted: tuple[tuple[float, float], tuple[float, float]]
+
+
+@dataclass(frozen=True, slots=True)
+class Prediction:
+    q_l1: float  # median |q|_1 over the held-out queries
+    delta: float  # eps * q_l1
+    fitted_rows: tuple[int, int]  # corpus rows of the two fitted sizes
+    widths: tuple[WidthPrediction, ...]  # one per K, in the order of KS
+
+    def for_k(self, k: int) -> WidthPrediction:
+        matches = [w for w in self.widths if w.k == k]
+        if len(matches) != 1:
+            have = [w.k for w in self.widths]
+            raise KeyError(f"expected one prediction for K = {k}; have K in {have}")
+        return matches[0]
+
+
+def predicted_widths(eps: float, target_rows: int, sizes: Sequence[int]) -> Prediction:
     """Predictions file, section 5: extrapolate the tail slope in ln N."""
     tails = [json.loads(tail_path(n).read_text()) for n in sizes]
     if len(tails) != 2:
@@ -324,25 +352,52 @@ def predict(eps: float, target_rows: int, sizes: Sequence[int]) -> None:
     x0, x1 = (math.log(float(t["corpus_rows"])) for t in tails)
     q_l1 = float(tails[-1]["median_q_l1"])
     delta = eps * q_l1
-    print(f"eps {eps!r}; median |q|_1 {q_l1:.4f}; delta {delta:.6f}")
     # 99th-percentile size of a difference of two rounding errors.
     reorder = Z_99 * math.sqrt(2.0) * eps / math.sqrt(3.0)
+
+    def widths_at(k: int, lam: float) -> tuple[float, float]:
+        return k * math.exp(2.0 * delta * lam), k * math.exp(lam * reorder)
+
+    widths: list[WidthPrediction] = []
     for k in KS:
         l0, l1 = (float(t[f"k{k}"]["lambda_median"]) for t in tails)
         slope = (l1 - l0) / (x1 - x0)
         lam = l1 + slope * (math.log(float(target_rows)) - x1)
-        w_cert = k * math.exp(2.0 * delta * lam)
-        w_99 = k * math.exp(lam * reorder)
-        print(
-            f"K={k}: lambda {l0:.2f} at {sizes[0]:,}, {l1:.2f} at {sizes[1]:,}, "
-            f"{lam:.2f} extrapolated to {target_rows:,} rows; "
-            f"predicted median W_cert {w_cert:.1f}; predicted W_99 {w_99:.1f}"
+        w_cert, w_99 = widths_at(k, lam)
+        widths.append(
+            WidthPrediction(
+                k=k,
+                fitted_lambdas=(l0, l1),
+                lam=lam,
+                w_cert=w_cert,
+                w_99=w_99,
+                at_fitted=(widths_at(k, l0), widths_at(k, l1)),
+            )
         )
-        for t, lam_here in zip(tails, (l0, l1), strict=True):
+    rows0, rows1 = (int(t["corpus_rows"]) for t in tails)
+    return Prediction(q_l1, delta, (rows0, rows1), tuple(widths))
+
+
+def predict(eps: float, target_rows: int, sizes: Sequence[int]) -> None:
+    """Print the section 5 prediction (the values come from predicted_widths)."""
+    prediction = predicted_widths(eps, target_rows, sizes)
+    print(
+        f"eps {eps!r}; median |q|_1 {prediction.q_l1:.4f}; delta {prediction.delta:.6f}"
+    )
+    for width in prediction.widths:
+        l0, l1 = width.fitted_lambdas
+        print(
+            f"K={width.k}: lambda {l0:.2f} at {sizes[0]:,}, {l1:.2f} at {sizes[1]:,}, "
+            f"{width.lam:.2f} extrapolated to {target_rows:,} rows; "
+            f"predicted median W_cert {width.w_cert:.1f}; "
+            f"predicted W_99 {width.w_99:.1f}"
+        )
+        for rows, (w_cert, w_99) in zip(
+            prediction.fitted_rows, width.at_fitted, strict=True
+        ):
             print(
-                f"   same formulas at {int(t['corpus_rows']):,} rows: "
-                f"W_cert {k * math.exp(2.0 * delta * lam_here):.1f}, "
-                f"W_99 {k * math.exp(lam_here * reorder):.1f}"
+                f"   same formulas at {rows:,} rows: "
+                f"W_cert {w_cert:.1f}, W_99 {w_99:.1f}"
             )
 
 

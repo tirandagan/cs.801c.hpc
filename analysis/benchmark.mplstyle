@@ -1,0 +1,105 @@
+# analysis/benchmark.mplstyle
+#
+# The one style of every data figure in the paper (Task 006, sections 6 and 9).
+# Applied once per figure with plt.style.use(config.STYLE_PATH). A figure never
+# edits rcParams: a gap in the look is fixed here, so every figure inherits it.
+#
+# The tokens are those of the concept figures, so plots and diagrams read as
+# one set:
+#   ink      1F1F1F   text and strokes
+#   accent   A32638   Stevens red: the one thing a figure is about
+#   fp32     2F80D6   full-precision data (the outline of the 7FBCF5 fill)
+#   reduced  F79646   8-bit codes, anything compressed
+#   neutral  575757   secondary text and reference lines
+#   rule     CFCFCF   grid lines
+#   fill     F3F3F3   neutral fills
+
+# --- Size and output -----------------------------------------------------------
+# One IEEEtran column is 3.5 in (252 pt). Figures are drawn at final size and
+# saved at exactly that size, so LaTeX scales nothing and 7 pt stays 7 pt. The
+# constrained layout keeps every label inside the page, which is why a figure
+# is saved without a tight bounding box (that would change the width).
+figure.figsize: 3.5, 2.3
+figure.dpi: 150
+figure.facecolor: white
+figure.constrained_layout.use: True
+figure.constrained_layout.h_pad: 0.02
+figure.constrained_layout.w_pad: 0.02
+savefig.format: pdf
+savefig.dpi: 300
+savefig.facecolor: white
+# Type 42 embeds the TrueType outlines; Type 3 (the default) is refused by
+# IEEE's PDF checks.
+pdf.fonttype: 42
+ps.fonttype: 42
+
+# --- Type ------------------------------------------------------------------------
+# IBM Plex Sans is the text face of the concept figures. Matplotlib takes the
+# first family of this list that it can find, so a machine without IBM Plex
+# Sans draws with Arial (a plain TrueType file, which embeds as Type 42), and
+# one without either with the DejaVu Sans that ships with matplotlib.
+font.family: sans-serif
+font.sans-serif: IBM Plex Sans, Arial, DejaVu Sans
+font.size: 7.5
+axes.titlesize: 7.5
+axes.labelsize: 7.5
+xtick.labelsize: 7
+ytick.labelsize: 7
+legend.fontsize: 7
+legend.title_fontsize: 7
+# Digits and letters inside $...$ use the text face, not a math face.
+mathtext.default: regular
+
+# --- Ink -------------------------------------------------------------------------
+text.color: 1F1F1F
+axes.edgecolor: 1F1F1F
+axes.labelcolor: 1F1F1F
+xtick.color: 1F1F1F
+ytick.color: 1F1F1F
+axes.facecolor: white
+
+# --- Colours ---------------------------------------------------------------------
+# Order: fp32, reduced, accent, neutral. analysis/plot_paper.py reads the
+# tokens from this cycle by position; keep the order when a colour changes.
+axes.prop_cycle: cycler('color', ['2F80D6', 'F79646', 'A32638', '575757'])
+grid.color: CFCFCF
+patch.facecolor: F3F3F3
+patch.edgecolor: 1F1F1F
+
+# --- Strokes and marks -----------------------------------------------------------
+# Flat fills, strokes of 0.5 to 0.75 pt, no shadow or gradient. Series are also
+# told apart by marker shape, marker fill or line style, so a figure survives
+# grayscale printing.
+axes.linewidth: 0.6
+axes.spines.top: False
+axes.spines.right: False
+axes.axisbelow: True
+lines.linewidth: 1.1
+lines.markersize: 4.5
+lines.markeredgewidth: 0.75
+lines.solid_capstyle: round
+lines.solid_joinstyle: round
+patch.linewidth: 0.6
+grid.linewidth: 0.5
+grid.linestyle: -
+xtick.major.width: 0.6
+ytick.major.width: 0.6
+xtick.minor.width: 0.5
+ytick.minor.width: 0.5
+xtick.major.size: 2.5
+ytick.major.size: 2.5
+xtick.minor.size: 1.5
+ytick.minor.size: 1.5
+xtick.major.pad: 2.5
+ytick.major.pad: 2.5
+axes.labelpad: 3
+
+# --- Legend ----------------------------------------------------------------------
+legend.frameon: False
+legend.borderpad: 0.0
+legend.borderaxespad: 0.3
+legend.labelspacing: 0.3
+legend.handlelength: 1.4
+legend.handletextpad: 0.4
+legend.columnspacing: 1.4
+legend.numpoints: 1

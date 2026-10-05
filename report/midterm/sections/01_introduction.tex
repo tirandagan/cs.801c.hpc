@@ -1,11 +1,51 @@
 % I. Introduction (budget: 1.4 columns together with title, abstract and index terms).
-% Phase 3 writes it. Contributions are worded "we measure" and "to our knowledge"; no new
-% algorithm is claimed; each numbered contribution points at a section.
+% Contributions are worded "we measure" and "to our knowledge"; no new algorithm is
+% claimed; each numbered contribution points at a section.
 \section{Introduction}
 \label{sec:intro}
 
-\todoblock{Phase 3: the problem, the gap, the model, and numbered contributions, each
-pointing at a section. Introduces Fig.~\ref{fig:pipeline}.}
+Semantic retrieval ranks stored text by the cosine similarity between a query embedding
+and the embeddings of the stored items. At scale the first pass is approximate: an index
+returns a candidate set quickly and misses some true neighbours. A second pass then
+scores the candidates in hand exactly. This paper studies that second pass in isolation,
+for one query against $N$ candidates of 1{,}536 dimensions. We keep two regimes apart throughout: $N \le 10^4$, which we call
+\emph{re-rank depth}, and $N \ge 10^5$, which we call \emph{exact search over a shard}.
+
+That a GPU outruns a CPU on brute-force similarity is long established and is not our
+question; the standard formulation is a matrix product followed by
+selection~\cite{johnson2021billion}. Two things are less settled. First, with one query
+the work is one multiply-add for every four bytes read, so time should follow the bytes
+moved over each link, and a comparison means little until it says where the data
+resides~\cite{gregg2011where,wilkinson2024offload}. Second, production systems already
+scan a reduced-precision copy on the GPU and rescore a window of candidates at higher
+precision~\cite{das2026gpuretrieval}, with the window chosen empirically. Classical
+filter-and-refine instead derives the window from a bound on the approximation
+error~\cite{weber1998vafile,li2017fexipro}. To our knowledge, how wide a window a
+deterministic quantization-error bound demands on text embeddings of this size has not
+been reported.
+
+We therefore treat the reduced copy as data reduction with a stated error bound. We take
+the quantizer of the SZ compressor~\cite{tao2017sz}, hold its rate fixed at eight bits so
+that codes can be scored without decompression, and rescore at full precision exactly the
+candidates the bound cannot exclude (Fig.~\ref{fig:pipeline}). The answer is then the
+exact top $K$, and what the reduction can cost is time, not accuracy. A plain
+full-precision scan on one and on four GPUs is the baseline it is judged against.
+
+We claim no new algorithm. The contributions are measurements, each tied to a prediction
+that was committed to version control before the data existed:
+\begin{enumerate}
+  \item a per-link bytes model of one-query exact scoring, with constants calibrated
+    inside the benchmark binary, tested on H100 GPUs in 32-bit and 8-bit formats
+    (Sections~\ref{sec:model} and~\ref{sec:res-time});
+  \item the certified and the empirical width of the rescoring window on one million
+    real 1{,}536-dimension text embeddings, as a function of code width
+    (Sections~\ref{sec:reduction} and~\ref{sec:res-fidelity});
+  \item what prediction, entropy coding and two SZ-family compressors add beyond the
+    fixed-rate code on embeddings at a lossy bound, with the mechanism
+    (Section~\ref{sec:res-fidelity});
+  \item a four-GPU shard scan on one node, the shape that a multi-node version
+    distributes (Sections~\ref{sec:shard} and~\ref{sec:res-shard}).
+\end{enumerate}
 
 % Fig. 1 spans both columns. A figure* is placed at the top of the page after the one on
 % which it is declared, so it is declared here to land at the top of page 2.

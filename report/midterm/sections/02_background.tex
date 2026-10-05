@@ -5,21 +5,44 @@
 \subsection{Exact Scoring After Approximate Search}
 \label{sec:bg-exact}
 
-\todoblock{Phase 3: semantic retrieval; an approximate first pass, then exact scoring of
-the candidates in hand; the two labelled regimes, re-rank depth ($N \le 10^4$) and exact
-search over a shard ($N \ge 10^5$).}
+For a query $q$ and a candidate $x$ in $\mathbb{R}^d$ the score is the cosine
+$q\cdot x/(\lVert q\rVert_2\lVert x\rVert_2)$, and the task is the $K$ candidates with
+the largest scores. Here $d = 1{,}536$ and $K = 10$. A candidate in 32-bit floating
+point (\code{fp32}) occupies 6{,}144 bytes, so one million candidates are 6.1~GB that
+every query reads once. The embeddings we study have unit norm, which makes the cosine
+equal to the dot product; the \code{fp32} arms still compute the candidate norm, as the
+definition asks. At re-rank depth the candidates come from an index and number at most
+ten thousand. Exact search over a shard scores every vector of a partition of the
+corpus, from $10^5$ upward.
 
 \subsection{Links and Bytes}
 \label{sec:bg-links}
 
-\todoblock{Phase 3: the two links (host to device over PCIe, device memory to the cores),
-the launch constant, and why a comparison has to state where the data resides.}
+The candidate bytes cross up to two links. Device memory feeds the GPU's cores at a
+finite read bandwidth, and if the candidates are not already on the device they first
+cross the host-to-device link, PCIe, at a lower rate. Each kernel launch also costs a
+fixed time that does not depend on $N$. With one query there is one multiply-add per
+element, so little arithmetic stands between the kernel and these limits. The same
+kernel can therefore be reported three ways: the kernel alone, the kernel plus the
+return of the scores with the data resident on the device, and the full path with the
+candidates streamed from the host. Transfers have long been known to dominate such
+comparisons~\cite{gregg2011where}, and a GPU's advantage shrinks sharply once the CPU
+side is vectorized and threaded~\cite{lee2010debunking}. Our CPU arm is built that way
+and reads the same format as the GPU arm it is compared with.
 
 \subsection{SZ Quantization}
 \label{sec:bg-sz}
 
-\todoblock{Phase 3: the error-bounded quantizer taught in Week 5: centre, error bound,
-bins of twice the error bound, codes and exceptions (Fig.~\ref{fig:quantizer}).}
+Error-bounded lossy compressors of the SZ family guarantee that every reconstructed
+value lies within a user-set bound $\varepsilon$ of the original. The quantizer of
+Tao~et~al.~\cite{tao2017sz} predicts each value, lays intervals of width $2\varepsilon$
+around the prediction, and stores the index of the interval the value falls in; a value
+outside the available indices is kept separately as unpredictable data. Entropy coding
+then shortens the indices. Later members of the family trade ratio for speed, down to
+bitwise and additive operations only~\cite{yu2022szx}. Fig.~\ref{fig:quantizer} shows
+the quantizer as we use it: the prediction is the per-dimension mean, the index is one
+signed byte, and the entropy coder is left out so that every vector has the same length
+and can be scored in place.
 
 % Placeholder height: first-draft artboard 672 x 452 px at twice print size.
 \begin{figure}[t]

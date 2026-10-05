@@ -1,8 +1,9 @@
 % main.tex -- CS 810-C midterm paper (Task 006).
 %
-% STATUS: Phase 1 skeleton. Structure, macros, bibliography and the results mechanism
-% only. No prose, no figures, no results. Every unfinished part prints a visible marker:
-% a TODO block (text), [PENDING: ...] (a result or a fact), or a PENDING FIGURE frame.
+% STATUS: Phase 3 first draft (2026-10-04), AI-written for the author to revise. All
+% sections have text. Offline results (H3 to H5) are filled from results/offline; GPU
+% results print [PENDING: key] until the jobs have run. Concept figures are still
+% PENDING FIGURE frames.
 %
 % Build:  make pdf      or      latexmk -pdf main.tex
 % Rules that bind every later phase (CLAUDE.md, Task 006 section 2):
@@ -42,24 +43,34 @@ Hoboken, NJ \\
 \begin{abstract}
 % Constraints: one paragraph, 150 to 250 words; no math, symbols or citations; no
 % footnotes. Written in Phase 3; its numbers arrive in Phase 5 through \result{key}.
-\todoblock{Phase 3, numbers in Phase 5: abstract. One paragraph of 150 to 250 words, with
-no math, symbols or citations.}
+Retrieval systems score a query embedding exactly against candidate vectors after an
+approximate first pass. With one query every candidate is read once, so on a GPU the
+cost should be set by the bytes moved over each link, device memory and the host
+connection, plus a fixed launch cost, and not by arithmetic. We test that model on
+NVIDIA H100 GPUs for vectors of 1,536 dimensions, with its constants calibrated inside
+the benchmark and its predictions committed before the timed runs. We then apply an
+error-bounded 8-bit code, the quantizer of the SZ compressor held at a fixed rate, score
+it in the compressed domain, and rescore at full precision the candidates the bound
+cannot exclude, which returns the exact top ten. On one million real text embeddings
+the bound was never violated, the guaranteed window had a median of
+\result{h4.wcert.k10.n1e6} candidates, and prediction with entropy coding would add a
+factor of \result{h5.gain.n1e6} over the fixed-rate code. On the GPU the 8-bit scan ran
+\result{h1.ratio.n1e6} times faster than the full-precision scan at one million
+candidates. The prediction that a GPU fed over the host link does not beat a vectorized
+16-thread CPU at one query: \result{h2.verdict}. Four GPUs scanned four shards at a
+parallel efficiency of \result{h7.eff.int8}. We claim no new algorithm; filtering by a
+bound and refining exactly is decades old. The contribution is a set of pre-registered
+measurements of what that method costs on current hardware and real embeddings.
 \end{abstract}
 
 \begin{IEEEkeywords}
 % Constraints: a short alphabetical list of terms, no math, symbols or citations.
-\todoblock{Phase 3: index terms.}
+CUDA, error-bounded lossy compression, graphics processing units, performance modeling,
+quantization, similarity search, vector retrieval
 \end{IEEEkeywords}
 
-% PHASE 1 ONLY: remove this \nocite when Phase 3 cites these works in the text.
-% It lists the dossier's shortlist (related_work.md, section 4) in priority order, then
-% the AI system, so that the one-column limit on the reference list can be checked
-% before any prose exists. Cut from the bottom; the dataset (dbpedia-entities-openai-1M) and the
-% AI system (anthropic2026claude) cannot be cut.
-\nocite{wilkinson2024offload,das2026gpuretrieval,weber1998vafile,li2017fexipro,%
-tao2017sz,yu2022szx,jiao2022qoi,xiao2026spherical,gao2024rabitq,dbpedia-entities-openai-1M,%
-johnson2021billion,gregg2011where,lee2010debunking,hoefler2015scientific,%
-quinn2025accelerating,huang2024gzccl,luitjens2014reductions,anthropic2026claude}
+% Every reference is cited in the text. The dataset (dbpedia-entities-openai-1M) and the
+% AI system (anthropic2026claude) cannot be cut when the list is trimmed to one column.
 
 % Sections, in the order the course lists them.
 \input{sections/01_introduction}
