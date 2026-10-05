@@ -122,8 +122,27 @@ def significant(value: float, digits: int) -> str:
         raise ValueError(f"expected a finite number, found {value!r}")
     if value == 0.0:
         return "0"
-    decimals = max(digits - 1 - math.floor(math.log10(abs(value))), 0)
-    return f"{value:.{decimals}f}"
+    exponent = math.floor(math.log10(abs(value)))
+    decimals = digits - 1 - exponent
+    rounded = round(value, decimals)
+    # 9.996 at three digits rounds up to 10.0, which has one decimal, not two.
+    if math.floor(math.log10(abs(rounded))) > exponent:
+        decimals -= 1
+    return f"{rounded:.{max(decimals, 0)}f}"
+
+
+def interval_ends(lower: float, upper: float, digits: int) -> tuple[str, str]:
+    """Both ends of an interval, with enough digits to tell them apart.
+
+    A tight interval printed at the median's precision reads "12.0 to 12.0";
+    up to two further significant digits are used until the ends differ.
+    """
+    low, high = significant(lower, digits), significant(upper, digits)
+    for more in (digits + 1, digits + 2):
+        if low != high:
+            break
+        low, high = significant(lower, more), significant(upper, more)
+    return low, high
 
 
 def time_scale(ms: float) -> tuple[float, str]:
@@ -167,10 +186,10 @@ def _time(ms: float) -> str:
 
 def _constant_row(label: str, constant: str, summary: Summary) -> str:
     factor, unit = scale_for(constant, summary.median)
+    low, high = interval_ends(factor * summary.lower, factor * summary.upper, 3)
     return (
         f"| {label} | {significant(factor * summary.median, 3)} {_plain(unit)} | "
-        f"{significant(factor * summary.lower, 3)} to "
-        f"{significant(factor * summary.upper, 3)} {_plain(unit)} |"
+        f"{low} to {high} {_plain(unit)} |"
     )
 
 

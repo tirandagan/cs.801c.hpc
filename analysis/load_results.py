@@ -33,6 +33,9 @@ import pandas as pd
 
 from . import config
 
+# How the Makefile marks a binary built from a tree with uncommitted changes.
+DIRTY_SUFFIX = "-dirty"
+
 
 class NotMeasured(LookupError):
     """A value the recorded files do not hold. Reported, never estimated."""
@@ -410,6 +413,7 @@ class Sources:
     c1_calibration: Calibration | None  # calibration of the job that wrote c1_a
     c2: Run | None
     c2_calibration: Calibration | None  # calibration of the job that wrote c2
+    c0_calibration: Calibration | None  # newest C0 calibration: section 8's source
     notes: tuple[str, ...]
 
 
@@ -453,21 +457,35 @@ def load_sources(results_dir: Path) -> Sources:
         c2_cal = sibling(
             c2, config.KIND_C2_SWEEP, config.KIND_C2_CALIBRATION, "C2 calibration"
         )
-    cal = pick(config.KIND_C1_CALIBRATION, "calibration table (newest C1)")
-    if cal is None:
-        cal = pick(config.KIND_C0_CALIBRATION, "calibration table (newest C0)")
+    newest_c1_cal = pick(config.KIND_C1_CALIBRATION, "newest C1 calibration")
+    c0_cal = pick(config.KIND_C0_CALIBRATION, "newest C0 calibration")
+    cal = c0_cal if newest_c1_cal is None else newest_c1_cal
+    if cal is not None:
+        notes.append(f"calibration table (cal.*): {cal.name}")
     if cal is not None and c1_a is not None and cal != c1_cal:
         notes.append(
             f"WARNING: the calibration table is from {cal.name}, which is not the "
             f"calibration of the job that wrote {c1_a.name}"
         )
+    runs = {
+        kind: None if path is None else read_results(path)
+        for kind, path in ((kind_a, c1_a), (kind_b, c1_b), (config.KIND_C2_SWEEP, c2))
+    }
+    for run in runs.values():
+        if run is not None and run.git_commit.endswith(DIRTY_SUFFIX):
+            notes.append(
+                f"WARNING: {run.path.name} was written by a binary built from an "
+                f"uncommitted tree (git_commit={run.git_commit}); such a file is a "
+                "record and is not to be quoted"
+            )
     return Sources(
         results_dir=results_dir,
         calibration=None if cal is None else read_calibration(cal),
-        c1_a=None if c1_a is None else read_results(c1_a),
-        c1_b=None if c1_b is None else read_results(c1_b),
+        c1_a=runs[kind_a],
+        c1_b=runs[kind_b],
         c1_calibration=None if c1_cal is None else read_calibration(c1_cal),
-        c2=None if c2 is None else read_results(c2),
+        c2=runs[config.KIND_C2_SWEEP],
         c2_calibration=None if c2_cal is None else read_calibration(c2_cal),
+        c0_calibration=None if c0_cal is None else read_calibration(c0_cal),
         notes=tuple(notes),
     )

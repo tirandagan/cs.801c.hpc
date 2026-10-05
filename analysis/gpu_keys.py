@@ -57,6 +57,7 @@ from .predict_times import (
     Constants,
     constant_summary,
     constants,
+    interval_ends,
     model_ms,
     model_ratio,
     scale_for,
@@ -74,7 +75,7 @@ H7_WEAK_CEILING: Final = 1.25  # T4(4x10^6) / T1(10^6): registered, no rule
 
 HEADLINE_N: Final = 1_000_000
 SMALL_N: Final = 1_000
-CALIBRATION_DEVICE: Final = 0  # jobs C0 and C1 hold one GPU
+CALIBRATION_DEVICE: Final = config.SINGLE_GPU_DEVICE
 CALIBRATION_KEYS: Final[Mapping[str, str]] = {
     "t0": config.MODEL_T0,
     "bh2d": config.MODEL_B_H2D,
@@ -153,21 +154,31 @@ def tex_time(ms: float, digits: int) -> str:
     return f"{tex_number(factor * ms, digits)}~{tex_unit(unit)}"
 
 
-def tex_signed_percent(fraction: float, decimals: int) -> str:
-    r"""A signed relative difference: +12.3\%, or with a true minus sign."""
-    magnitude = f"{abs(100.0 * fraction):.{decimals}f}"
-    if float(magnitude) == 0.0:
-        return rf"{magnitude}\%"
-    sign = "+" if fraction > 0.0 else r"\ensuremath{-}"
-    return rf"{sign}{magnitude}\%"
+def tex_magnitude_percent(fraction: float, decimals: int) -> str:
+    r"""The size of a relative difference, without its sign: 12.3\%.
+
+    The paper's sentences read "a difference of ..." and "within ... of the
+    model"; which way a difference goes is printed in the generator's notes.
+    """
+    return rf"{abs(100.0 * fraction):.{decimals}f}\%"
 
 
 def tex_interval(lower: str, upper: str) -> str:
     return f"{lower} to {upper}"
 
 
+def tex_fixed_interval(lower: float, upper: float, decimals: int) -> str:
+    """An interval at fixed decimals, with up to two more until the ends differ."""
+    low, high = f"{lower:.{decimals}f}", f"{upper:.{decimals}f}"
+    for more in (decimals + 1, decimals + 2):
+        if low != high:
+            break
+        low, high = f"{lower:.{more}f}", f"{upper:.{more}f}"
+    return tex_interval(low, high)
+
+
 def tex_cpu_list(cpus_allowed: str) -> str:
-    """ "48-63,96" as LaTeX: ranges with an en dash."""
+    """The column's CPU list as LaTeX, ranges with an en dash: 48--63, 96."""
     return tex_escape(cpus_allowed).replace("-", "--").replace(",", ", ")
 
 
@@ -257,6 +268,8 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
     def deviation_key(scope: str, key: str) -> None:
         worst: float | None = None
         complete = model is not None
+        below: list[str] = []
+        points: list[str] = []
         for fmt in config.FORMATS:
             for n in config.SHARD_NS:
                 block = run.find("gpu_warp", fmt, n)
@@ -265,17 +278,22 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
                     continue
                 predicted = model_ms(model, n, fmt, scope)
                 deviation = (_median(scope_times(block, scope)) - predicted) / predicted
+                points.append(f"{fmt} N={n}: {100.0 * deviation:+.1f}%")
                 if deviation > H1_TOLERANCE:
                     tally.refuted = True
                 elif deviation < -H1_TOLERANCE:
                     tally.invalid = True
-                    keys.note(
-                        f"calibration failure (rule 5): {scope} time of gpu_warp "
-                        f"{fmt} at N={n} is {-100.0 * deviation:.1f}% below the "
-                        "model; that comparison is invalid"
-                    )
+                    below.append(f"{fmt} N={n}: {100.0 * deviation:.1f}%")
                 if worst is None or abs(deviation) > abs(worst):
                     worst = deviation
+        if points:
+            keys.note(f"H1 D, {scope} scope: {'; '.join(points)}")
+        if below:
+            keys.note(
+                f"calibration failure (rule 5): the {scope} time of gpu_warp is more "
+                f"than {100.0 * H1_TOLERANCE:.0f}% below the model at {len(below)} "
+                f"points ({'; '.join(below)}); those comparisons are invalid"
+            )
         if not complete or worst is None:
             tally.missing = True
             if model is not None:
@@ -283,7 +301,7 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
                     f"not defined: {key}: a gpu_warp point at N >= 10^5 is absent"
                 )
             return
-        keys.put(key, abs(worst), tex_signed_percent(worst, 1))
+        keys.put(key, abs(worst), tex_magnitude_percent(worst, 1))
 
     deviation_key("kernel", "h1.dev.max")
     deviation_key("resident", "h1.dev.resident.max")
@@ -295,20 +313,24 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
             scope_times(fp32, "kernel"), scope_times(int8, "kernel")
         )
 
+    ratios: list[str] = []
     for n in config.SHARD_NS:
         try:
-            if ratio(n).upper < H1_RATIO_FLOOR:
-                tally.refuted = True
+            at = ratio(n)
         except NotMeasured:
             tally.missing = True
+            continue
+        ratios.append(f"N={n}: {at.value:.3f} [{at.lower:.3f}, {at.upper:.3f}]")
+        if at.upper < H1_RATIO_FLOOR:
+            tally.refuted = True
+    if ratios:
+        keys.note(f"H1 R(N) with its 95% bootstrap interval: {'; '.join(ratios)}")
 
     def headline() -> None:
         at = ratio(HEADLINE_N)
         keys.put("h1.ratio.n1e6", at.value, f"{at.value:.2f}")
         keys.put(
-            "h1.ratio.n1e6.ci",
-            at.value,
-            tex_interval(f"{at.lower:.2f}", f"{at.upper:.2f}"),
+            "h1.ratio.n1e6.ci", at.value, tex_fixed_interval(at.lower, at.upper, 2)
         )
 
     def small() -> None:
@@ -329,7 +351,7 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
 
 # --- H2 ------------------------------------------------------------------------
 def parse_cpu_list(text: str) -> tuple[int, ...] | None:
-    """ "0-3,8" -> (0, 1, 2, 3, 8); None when it is not a CPU list ("unknown")."""
+    """Expand "0-3,8" to (0, 1, 2, 3, 8); None when it is not a CPU list."""
     cpus: list[int] = []
     for part in text.split(","):
         ends = part.split("-")
@@ -430,6 +452,7 @@ def h2_keys(run: Run, results_dir: Path, keys: RunKeys) -> None:
         {block.key.threads for block in run.blocks if block.key.impl == "cpu_simd_omp"}
     )
     ratios: list[float] = []
+    points: list[str] = []
     for fmt in config.FORMATS:
         for n in config.SWEEP_NS:
             gpu = run.find("gpu_warp", fmt, n)
@@ -442,6 +465,7 @@ def h2_keys(run: Run, results_dir: Path, keys: RunKeys) -> None:
                 scope_times(cpu, "kernel"),
             )
             ratios.append(_median(gpu_times) / _median(cpu_times))
+            points.append(f"{fmt} N={n}: {ratios[-1]:.3g}")
             try:
                 gpu_upper = interval_of(gpu, gpu_times).upper
                 cpu_lower = interval_of(cpu, cpu_times).lower
@@ -456,6 +480,8 @@ def h2_keys(run: Run, results_dir: Path, keys: RunKeys) -> None:
                     f"interval ends at {gpu_upper:.6f} ms, the CPU's starts at "
                     f"{cpu_lower:.6f} ms"
                 )
+    if points:
+        keys.note(f"H2 streamed GPU / CPU at {threads} threads: {'; '.join(points)}")
     if len(ratios) == len(config.FORMATS) * len(config.SWEEP_NS):
         low, high = min(ratios), max(ratios)
         keys.put("h2.rel.min", low, tex_number(low, 3))
@@ -478,7 +504,10 @@ def h2_keys(run: Run, results_dir: Path, keys: RunKeys) -> None:
     keys.attempt("h2.resident.rel.n1e6", resident)
 
     placement = read_placement(run, results_dir)
-    phrase = placement_phrase(placement, threads)
+    # The phrase names the team that ran, which is smaller than 16 when the
+    # allocation had fewer cores.
+    team = threads if threads in ran or not ran else max(ran)
+    phrase = placement_phrase(placement, team)
     if phrase is not None:
         keys.texts["h2.placement"] = phrase
     keys.note(f"CPU placement: cpus_allowed={run.cpus_allowed}; {placement.source}")
@@ -519,13 +548,25 @@ def h6_keys(run: Run, keys: RunKeys) -> None:
         composed = _median(composed_times(block))
         return (_median(wall_times(block)) - composed) / composed
 
+    points: list[str] = []
     for n in config.TWO_STAGE_NS:
         for window in config.TWO_STAGE_WINDOWS:
             try:
-                if abs(difference(n, window)) > H6_TOLERANCE:
-                    tally.refuted = True
+                value = difference(n, window)
             except NotMeasured:
                 tally.missing = True
+                continue
+            points.append(f"N={n} W={window}: {100.0 * value:+.1f}%")
+            if abs(value) > H6_TOLERANCE:
+                tally.refuted = True
+    for window in config.TWO_STAGE_LADDER:  # reported; not part of the test
+        try:
+            value = difference(HEADLINE_N, window)
+        except NotMeasured:
+            continue
+        points.append(f"N={HEADLINE_N} W={window} (ladder): {100.0 * value:+.1f}%")
+    if points:
+        keys.note(f"H6 executed against composed: {'; '.join(points)}")
     keys.verdicts["h6"] = tally.verdict()
 
     def times() -> None:
@@ -537,7 +578,7 @@ def h6_keys(run: Run, keys: RunKeys) -> None:
     def difference_key(n: int, key: str) -> Callable[[], None]:
         def compute() -> None:
             value = difference(n, default_window)
-            keys.put(key, value, tex_signed_percent(value, 1))
+            keys.put(key, value, tex_magnitude_percent(value, 1))
 
         return compute
 
@@ -695,13 +736,38 @@ def add_calibration_keys(out: KeySink, sources: Sources, notes: list[str]) -> No
             notes.append(f"not defined: cal.{key}, cal.{key}.ci: {missing}")
             continue
         factor, unit = scale_for(constant, summary.median)
+        median = significant(factor * summary.median, 3)
+        ends = interval_ends(factor * summary.lower, factor * summary.upper, 3)
+        out.add(f"cal.{key}", f"{median}~{tex_unit(unit)}")
+        out.add(f"cal.{key}.ci", f"{tex_interval(*ends)}~{tex_unit(unit)}")
 
-        def shown(value: float, factor: float = factor) -> str:
-            return tex_number(factor * value, 3)
 
-        out.add(f"cal.{key}", f"{shown(summary.median)}~{tex_unit(unit)}")
-        interval = tex_interval(shown(summary.lower), shown(summary.upper))
-        out.add(f"cal.{key}.ci", f"{interval}~{tex_unit(unit)}")
+def calibration_drift(sources: Sources) -> str | None:
+    """The model's constants in C1's own calibration against C0's, as a note.
+
+    H1 is judged with the constants the C1 job measured itself. The predicted
+    times of the predictions file's section 8 were computed from C0's. How far
+    the two sets of constants are apart says how far those two models are.
+    """
+    first, later = sources.c0_calibration, sources.c1_calibration
+    if first is None or later is None:
+        return None
+    before = constants(first, CALIBRATION_DEVICE)
+    after = constants(later, CALIBRATION_DEVICE)
+    pairs = (
+        (config.MODEL_T0, before.t0_ms, after.t0_ms),
+        (config.MODEL_B_READ, before.b_read, after.b_read),
+        (config.MODEL_B_H2D, before.b_h2d, after.b_h2d),
+        (config.MODEL_B_D2H, before.b_d2h, after.b_d2h),
+    )
+    changes = "; ".join(
+        f"{name} {100.0 * (new - old) / old:+.1f}%" for name, old, new in pairs
+    )
+    return (
+        f"model constants in {later.path.name} against {first.path.name} (the "
+        f"source of the predictions file's section 8): {changes}. H1 is judged "
+        "with the former"
+    )
 
 
 # --- H7 ------------------------------------------------------------------------
@@ -830,6 +896,9 @@ def add_gpu_keys(out: KeySink, sources: Sources) -> list[str]:
     """Define every GPU key the files allow; return what there is to say."""
     notes = list(sources.notes)
     add_calibration_keys(out, sources, notes)
+    drift = calibration_drift(sources)
+    if drift is not None:
+        notes.append(drift)
     add_c1_keys(out, sources, notes)
     add_h7_keys(out, sources, notes)
     add_platform_keys(out, sources, notes)

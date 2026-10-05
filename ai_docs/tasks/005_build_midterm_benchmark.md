@@ -424,7 +424,8 @@ srun numactl --cpunodebind="$NODE" --membind="$NODE" ./bin/vecsim --sweep-file j
 ### Phase 4: Readers and job scripts
 **Goal:** results can be read, and jobs can be submitted
 
-- [ ] **Task 4.1:** (not started) Create `analysis/load_results.py` and `analysis/analyze.py` — typed loader, expected columns from `config.py`, median, order-statistic interval, minimum, derived scopes
+- [ ] **Task 4.1:** Create `analysis/load_results.py` and `analysis/analyze.py` — typed loader, expected columns from `config.py`, median, order-statistic interval, minimum, derived scopes
+  - Written 2026-10-05 and tested on stand-in files only, since no real result file exists: `analysis/load_results.py` (typed readers for the results and calibration files), `analysis/analyze.py` (median, order-statistic interval, minimum, the three scopes), `analysis/predict_times.py` (the section 8 table of the predictions file from a calibration file), `analysis/gpu_keys.py` (the paper's keys for H1, H2, H6, H7, calibration and platform, defined only when the result files are present), and two more figures in `analysis/plot_paper.py`. `ruff` and strict `mypy` pass on 18 files. The box stays open until the readers have run on a real file from job C0
 - [ ] **Task 4.2:** (written 2026-10-04, never submitted: the four scripts, the shuffled orders `jobs/c1_order_a.txt` and `c1_order_b.txt`, and two files beyond the plan, `jobs/c0_pilot.txt` and `jobs/c2_order.txt`) Create `jobs/validate.sbatch`, `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch` — provenance block from the smoke test, NUMA binding with a loud failure if the allocation has no local cores, randomized configuration order in C1 with the sweep run twice, `--gres=gpu:4` for C2
 
 ### Phase 5: Basic code validation (AI-only)
@@ -554,15 +555,15 @@ section 2 deviation as job **1193398** and ran at 04:05 on node `g014` (one H100
   vectors have scores packed far closer together than real embeddings. This is expected and is
   why the timed `two_stage` runs take their window width from the real-data study.
 
-**How the tree gets to JARVIS** (the repository is not cloned there; this mirrors `smoke/README.md`):
+**How the tree gets to JARVIS.** The repository is not cloned there. Use the `jarvis-sync` skill's
+script and nothing else, because it writes the `BUILD_INFO` file that carries the commit, with a
+`-dirty` mark when build inputs are uncommitted:
 
 ```bash
-printf 'git=%s\npushed=%s\n' "$(git rev-parse --short HEAD)" "$(date -Iseconds)" > /tmp/BUILD_INFO
-rsync -az -R Makefile include src jobs results/offline/golden_codes_cliprange.bin tdagan@jarvis.stevens.edu:~/cs801c/
-rsync -az /tmp/BUILD_INFO tdagan@jarvis.stevens.edu:~/cs801c/BUILD_INFO
-ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c && module load cuda12.8/toolkit && make'
-ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c && sbatch jobs/validate.sbatch'     # the one job Claude may submit
-rsync -az tdagan@jarvis.stevens.edu:~/cs801c/jobs/logs/ jobs/logs/
+.claude/skills/jarvis-sync/scripts/sync.sh all      # push the tree, then make on the login node
+.claude/skills/jarvis-sync/scripts/sync.sh pull     # jobs/logs/ and new results/ files back
+.claude/skills/jarvis-sync/scripts/sync.sh status   # the queue, read-only
+ssh tdagan@jarvis.stevens.edu 'cd ~/cs801c && sbatch jobs/validate.sbatch'   # the one job Claude may submit
 ```
 
 **Where the first real build is most likely to fail, in order:** nvcc's front end on `.cu` files
@@ -593,8 +594,7 @@ link step with `-lgomp`.
 - Timed modes refuse to run if the binary's `ARCH` differs from the device.
 - The job scripts run the binary directly, not through `srun`, because a step does not inherit
   `--cpus-per-task` and the OpenMP arm would get one core. Binding uses the allocation's GPU-local
-  cores (`numactl --physcpubind --membind`, else `taskset`); with fewer than 16 local cores a job
-  continues with a loud warning unless `MIN_LOCAL_CORES=16` is set. C1 writes one file per shuffled
+  cores (`numactl --physcpubind --membind`, else `taskset`). C0 continues with a loud warning when fewer than 16 are local; C1 stops (`MIN_LOCAL_CORES` defaults to 16 there). C1 writes one file per shuffled
   order so each run can be analysed alone.
 
 **Column semantics the code fixed where spec v2 section 17 is silent** (Task 4.1's readers and the
@@ -633,10 +633,55 @@ cores, because a 16-core allocation was split across sockets in job 1193398 and 
 unresolved. The script's header gives the command for a smaller allocation. C0 and C2 keep 16
 cores: neither decides H2.
 
-**Second validate job.** The tree with these changes (`ff1159d` plus uncommitted edits) was rebuilt
-on the login node with zero warnings and submitted as job **1193834**. The binary the measurement
-jobs use must be rebuilt from a committed tree first, so that the `git_commit` column of the
-results names a real commit and not `ff1159d-dirty`.
+**Second validate job.** Job **1193834** was submitted with these changes in place. The tree was
+then committed as `b4966b5`, pushed to the cluster with the `jarvis-sync` script and rebuilt, so
+the binary now carries `git_commit=b4966b5` and the queued job validates exactly the binary the
+measurement jobs will use. The compile showed no compiler warning. The sync script printed
+`warnings=1` because it counts the word in the SSH login banner; that is a defect of the script's
+counter, not of the build.
+
+**What the CSVs do not carry** (found while writing the readers; decided to leave the schema as
+spec v2 section 17 has it): the GPU's local CPU list, so the placement behind H2 is read from the
+job's SLURM log in `results/`; device memory, so the capacity figures also come from the log; and
+ε, which is the default in every planned run. Keep each job's `results/slurm-<job>.out` with its
+CSVs, since the analysis needs both.
+
+**Audit before C0 (2026-10-05, `measurement-auditor`, commit `b4966b5`).** No finding in `src/`,
+`include/` or the `Makefile`. The results header equals spec v2 section 17 column for column, the
+two C1 order files hold the same 52 configurations, and they and `c2_order.txt` cover what H1, H2,
+H6 and H7 need. What it found, and what was done:
+
+| Finding | Done |
+|---|---|
+| The copy-rate rows the model reads were not registered. Blocks C0 | Entered in the predictions file, section 9, with the four constants by name. **It must be committed before C0 is submitted** |
+| A missing golden file only printed a note, so timing could go ahead with the encoder gate skipped | The three measurement scripts now stop |
+| Nothing stopped a job whose binary was stale, built from uncommitted sources, or relabelled through `VECSIM_GIT_COMMIT` | The three scripts unset the variable and stop unless `build/build_info.h` holds a clean commit equal to `BUILD_INFO`'s |
+| C1's new 16-local-cores stop was skipped when the GPU's NUMA node could not be read | Fixed: it stops in that case too |
+| Which job's calibration judges H1 was fixed only in code | Entered in the predictions file, section 9, with the disclosure that C0's pilot rows are seen first |
+| C2 is not bound to a NUMA node | Left so on purpose: four GPUs sit on more than one node, H7 is read in the `resident` scope where the host only launches and copies 4 bytes per vector, and each device's PCI address is logged. C2's copy rates depend on that placement and are not compared with C0's or C1's |
+
+A second and a third pass over those script edits added two more stops. Each script stops when
+the binary is older than `build/build_info.h` or `build/flags.stamp`, or when `flags.stamp` is
+missing; the Makefile rewrites a stamp only when the commit or the flags change, so a finished
+build never trips it. C1's core check stops on a `MIN_LOCAL_CORES` that is not a whole number of at
+least 1, and on fewer GPU-local cores than that. Both were exercised under bash with scratch files
+on 2026-10-05. The third pass also widened the pilot disclosure in the predictions file, section
+9, to name every registered point C0 previews. The passes set two rules of procedure:
+
+- **Commit everything, then `sync.sh all`, then submit.** The `-dirty` mark only watches
+  `Makefile`, `src/` and `include/`. Uncommitted job scripts or an uncommitted predictions file
+  would push as a clean commit, and the job's rows would then name a commit that holds neither.
+- **No push and no build between `sbatch` and the end of the job.** The scripts read `BUILD_INFO`,
+  the binary and the order files when the job starts, not when it is submitted.
+
+Left as they are: the once-a-second `nvidia-smi` sampler is not pinned away from the measurement
+cores (the median absorbs an occasional slow repetition), and the model prices the copy of the
+scores by a rate with no fixed cost per copy (a limit logged in the predictions file).
+
+Three things the paper has to say, and now does: for `gpu_shard` the clock starts once every thread
+is ready, not before the threads are created; H6 compares the wall time of the pipeline with the
+sum of its seven timed phases, so it measures the time spent between phases; and the query upload
+and the host's side-list correction are outside every timed phase of the scan.
 
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:

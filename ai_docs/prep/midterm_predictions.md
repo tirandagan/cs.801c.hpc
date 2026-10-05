@@ -299,3 +299,37 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     run (`compress_rows*_r2.csv`) adds the transposition in 8,192-element blocks, which is what the
     bitshuffle library does, and repeats every earlier row. The registered test is applied to
     every variant in the second file.
+- **2026-10-05. Two more choices the registered text left open, fixed before any calibration has
+  run.** No threshold changed.
+  - *Which copy rate.* Section 2 registers copies of 256 MiB and 1 GiB in each direction and does
+    not say which one the model uses. The model uses the **1 GiB rows** (`B_h2d_1GiB`,
+    `B_d2h_1GiB`), the larger copy being the closer to a steady rate. Known limit of the model as
+    registered: the copy of the scores is 0.4 to 12 MB, far smaller than either calibrated size,
+    and a rate alone carries no fixed cost per copy. If that cost matters it will show as a
+    positive D in the `resident` scope at the smaller N, and it is reported as such, not absorbed.
+  - *Which job's constants judge H1.* D is computed with the constants measured by the
+    calibration step of the **same job as the sweep** (job C1's own calibration file), in line
+    with rule 1. The table of section 8, computed from job C0, is the prediction published before
+    C1, and the drift of each constant between the two jobs is reported. Reason: the two jobs may
+    run on different nodes.
+  - The author may replace any choice in this entry until job C0 is submitted, not after. C0
+    shows the calibration and timings at sizes H1 is judged on, so no choice stays open past it.
+  - *The four constants, by name.* The model reads `t0`, `B_read_fp32`, `B_h2d_1GiB` and
+    `B_d2h_1GiB` from the calibration file, each as the median over its timed repetitions on device
+    0. The 256 MiB rows, `B_read_int8`, `t0_host`, `t0_batched` and `event_floor` are reported
+    beside them and enter no registered test.
+  - *What is seen before the second commit.* Job C0 ends with a five-repetition pilot of eleven
+    configurations (`jobs/c0_pilot.txt`), and several of them fall on points a hypothesis is judged
+    at: `gpu_warp` at N = 3×10^6 in both formats (H1, and the GPU side of H2); `cpu_simd_omp` at
+    16 threads requested at N = 3×10^6 in both formats (the CPU side of H2, so the whole H2
+    comparison at that N is seen; C0 asks for 16 cores and its rows record the thread count that
+    ran); `gpu_warp` at N = 1,000 in both formats (the registered ratio at small N); `two_stage`
+    at N = 10^6 with windows 101 and 100,000 and at N = 3×10^6 with window 101 (H6; its
+    `kernel1_ms` is the `int8` scan of `gpu_warp`, so H1's `int8` kernel time at 10^6 is seen as
+    well); also `cpu_simd_omp` at one thread at N = 10^6 in `fp32` and `gpu_tree` at N = 10^5,
+    which enter no registered test. The calibration file of the same job is seen too: it is the
+    input to section 8, and its two read rates, `B_read_fp32` and `B_read_int8`, bear on H1's
+    ratio clause. The pilot rows exist to show that the largest allocations and the four
+    implementations job C1 times work on the node. They are seen before section 8 is filled,
+    every threshold they bear on is in the first commit, they are in a file named `c0pilot`, and
+    no number in the paper is taken from them.

@@ -261,8 +261,9 @@ variable-length format that cannot be scored in place.
 the host, gathers the window's \code{fp32} rows and rescores them with
 \code{gpu\_warp}. We used a window of \result{h4.wcountedmax.k10.n1e6} candidates, the
 widest certified window seen offline when exception rows are counted. At $N = 10^6$ the
-executed time was \result{h6.exec.n1e6} and the sum of the phases was
-\result{h6.sum.n1e6}, a difference of \result{h6.diff.n1e6}. At $N = 3\times10^6$ the
+executed time was \result{h6.exec.n1e6} and the sum of the seven timed phases was
+\result{h6.sum.n1e6}, a difference of \result{h6.diff.n1e6}. The phases are timed
+inside the same run, so this difference is the time the pipeline spends between them. At $N = 3\times10^6$ the
 difference was \result{h6.diff.n3e6}, so H6 \result{h6.verdict.s}. Compared with a single
 \code{fp32} scan in the \code{resident} scope, the pipeline took
 \result{h6.rel.fp32.n1e6} of the time. Widening the window to

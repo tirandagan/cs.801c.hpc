@@ -188,8 +188,9 @@ scores[cand] = c0 + acc;
 \code{gpu\_shard} divides the corpus into $g$ equal shards on $g \in \{1, 2, 4\}$ GPUs
 of one node. Each device is driven by its own OpenMP thread, which runs
 \code{gpu\_warp} on that shard with separate buffers and timers
-(Listing~\ref{lst:shard}). We take wall time around the parallel region, after every
-device has synchronized, and report it in the \code{resident} scope. The strong-scaling
+(Listing~\ref{lst:shard}). The clock starts once every thread has
+selected its device and stops after every device has synchronized, and we report that
+time in the \code{resident} scope. The strong-scaling
 runs keep the total at $4\times10^6$ vectors and the weak-scaling runs keep $10^6$ per
 device. Shards of this size are filled on the device by a counter-based generator, a
 path we validate at small $N$ against data generated on the host. One shard per device
@@ -228,8 +229,12 @@ embeddings (Section~\ref{sec:res-fidelity}).
 stream as the work being timed. This covers the copy in, each kernel, the copy out and
 each stage of \code{two\_stage}. Wall time comes from a monotonic host clock read after
 a device synchronization. The three scopes are sums of phases that we compute during
-analysis and never store. For $N \le 10^4$ a batch of launches shares one event pair,
-and the batch size is recorded with the row.
+analysis and never store. For $N \le 10^4$ a batch of back-to-back
+launches shares one event pair, so the kernel time there is a per-launch average, and
+the batch size is recorded with the row. The query is uploaded once per configuration,
+outside every timed phase. The host's correction from the side list is also outside the
+timed phases of the scan. It is empty at the chosen $\varepsilon$ on the synthetic
+data.
 
 \textbf{Statistics.} We run the complete path untimed as a warm-up and then repeat each
 configuration at least 30 times. We report the median with a 95\% interval from order

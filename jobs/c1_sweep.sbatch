@@ -87,6 +87,31 @@ if [ ! -x "$BIN" ]; then
     exit 2
 fi
 cat build/build_info.h build/flags.stamp 2>/dev/null
+# The rows this job writes name the commit they were built from. Refuse to
+# measure with a binary that is stale, built from uncommitted sources, or
+# relabelled through the environment (sbatch exports the login shell's).
+unset VECSIM_GIT_COMMIT
+PUSHED_COMMIT=$(sed -n 's/^git=//p' BUILD_INFO 2>/dev/null | head -1)
+BUILT_COMMIT=$(sed -n 's/^#define VECSIM_GIT_COMMIT "\(.*\)"$/\1/p' build/build_info.h 2>/dev/null)
+echo "pushed_commit=${PUSHED_COMMIT:-none} built_commit=${BUILT_COMMIT:-none}"
+case "$BUILT_COMMIT" in
+    ""|unknown|*-dirty)
+        echo "FATAL: the binary's commit is '${BUILT_COMMIT:-none}'. Commit, push and rebuild before a measurement job."
+        exit 4 ;;
+esac
+if [ "$BUILT_COMMIT" != "$PUSHED_COMMIT" ]; then
+    echo "FATAL: the binary was built from $BUILT_COMMIT but the pushed tree is ${PUSHED_COMMIT:-unknown}. Rebuild on the login node."
+    exit 4
+fi
+# The Makefile rewrites a stamp only when the commit or the flag set changes,
+# and it does so before it compiles; the link comes last. A make that failed or
+# was interrupted after such a change leaves a stamp newer than the binary, and
+# so does a make of another target alone (bin/device_probe). A failed make that
+# changed neither stamp is not seen here.
+if [ ! -f build/flags.stamp ] || [ build/build_info.h -nt "$BIN" ] || [ build/flags.stamp -nt "$BIN" ]; then
+    echo "FATAL: $BIN is older than build/build_info.h or build/flags.stamp (or flags.stamp is missing): it was not linked by the make that wrote them. Run make on the login node and submit again."
+    exit 4
+fi
 sha256sum "$BIN" Makefile src/* include/* jobs/c1_order_a.txt jobs/c1_order_b.txt
 
 section limits
@@ -149,7 +174,13 @@ if [ -n "$BIND" ] && [ "$N_LOCAL" -lt 16 ]; then
     echo "were asked for, and its rows say so. H2 is then read at $N_LOCAL threads (verdict M5)."
 fi
 MIN_LOCAL_CORES=${MIN_LOCAL_CORES:-16}
-if [ -n "$BIND" ] && [ "$N_LOCAL" -lt "$MIN_LOCAL_CORES" ]; then
+# Each test is written as "not at least" so that a value that is not a number stops the job.
+if ! [ "$MIN_LOCAL_CORES" -ge 1 ] 2>/dev/null; then
+    echo "FATAL: MIN_LOCAL_CORES='$MIN_LOCAL_CORES' is not a whole number of at least 1"
+    exit 3
+fi
+# Also stops when the GPU's NUMA node could not be read: N_LOCAL is then 0.
+if ! [ "$N_LOCAL" -ge "$MIN_LOCAL_CORES" ] 2>/dev/null; then
     echo "FATAL: MIN_LOCAL_CORES=$MIN_LOCAL_CORES and only $N_LOCAL GPU-local cores were allocated"
     exit 3
 fi
@@ -172,8 +203,11 @@ VALIDATE_RC=skipped; CAL_RC=skipped; A_RC=skipped; B_RC=skipped
 
 # Correctness gates interpretation: nothing below runs unless every arm validates.
 section validate
-GOLDEN_ARG=""
-[ -f "$GOLDEN" ] && GOLDEN_ARG="--golden $GOLDEN" || echo "NOTE: $GOLDEN is missing; the golden-code gate is not checked"
+if [ ! -f "$GOLDEN" ]; then
+    echo "FATAL: $GOLDEN is missing, so the encoder gate cannot run. Push the tree again."
+    finish; exit 3
+fi
+GOLDEN_ARG="--golden $GOLDEN"
 $BIND $BIN --validate $GOLDEN_ARG
 VALIDATE_RC=$?
 if [ "$VALIDATE_RC" -ne 0 ]; then finish; exit "$VALIDATE_RC"; fi

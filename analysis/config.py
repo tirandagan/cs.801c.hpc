@@ -149,11 +149,11 @@ CALIBRATION_UNITS: Final[Mapping[str, str]] = {
 # --- The bytes model (spec v2 section 23; predictions file, sections 2, 3) ---
 BYTES_PER_ELEMENT: Final[Mapping[str, int]] = {"fp32": 4, "int8": 1}
 SCORE_BYTES: Final = 4  # one FP32 score per candidate returns to the host
-# The calibration rows the model reads. B_read: predictions file, section 9,
-# entry of 2026-10-05 (the fp32 row for both formats). The copy rates: the
-# predictions file says "copies of 256 MiB and 1 GiB" and does not say which of
-# the two the model uses; the 1 GiB rows are used here, and that choice has to
-# be entered in section 9 of the predictions file before job C0 is submitted.
+# The calibration rows the model reads, as registered in the predictions file,
+# section 9, entries of 2026-10-05: the fp32 read rate for both formats, and
+# the 1 GiB copy rows of the two the calibration measures (256 MiB and 1 GiB).
+# The choice closes when job C0 is submitted; do not change a name after that.
+SINGLE_GPU_DEVICE: Final = 0  # gpu_index of the one device of jobs C0 and C1
 MODEL_T0: Final = "t0"
 MODEL_B_READ: Final = "B_read_fp32"
 MODEL_B_H2D: Final = "B_h2d_1GiB"

@@ -5,31 +5,52 @@ by analysis/benchmark.mplstyle alone, and written to report/midterm/figures/
 as results-<n>-<slug>.pdf. A figure shows recorded values only: where a value
 does not exist, nothing is drawn in its place.
 
-Drawn today, from the offline study (results/offline/):
+From the offline study (results/offline/):
   results-2-window-vs-bits.pdf   certified and needed window against the
                                  bits per element of the code, at K = 10
 
-Not drawn: the two figures of the GPU measurements (time against N, scan time
-against the number of GPUs). Their CSVs do not exist until jobs C1 and C2 have
-run, and this module has no code that could draw them without data.
+From the GPU jobs, each drawn only when its results file is in results/:
+  results-1-time-vs-n.pdf        gpu_warp's time against N in the three scopes
+                                 and both formats (job C1: <stamp>_c1a, _c1b)
+  results-3-shard-scaling.pdf    gpu_shard's scan time against the number of
+                                 GPUs at a fixed total (job C2: <stamp>_c2)
+
+A model line is drawn only from the calibration file of the job that wrote the
+measurements beside it (<stamp>_c1cal, <stamp>_c2cal). Without that file the
+measurements are drawn alone; no line is ever drawn from another job's
+constants, from the literature or from a fit.
 
 Usage, from the repository root:
     uv run --project analysis python -m analysis.plot_paper
+
+``--results-dir DIR`` reads the GPU result files from another directory and
+``--figures-dir DIR`` writes the figures somewhere else. The two go together:
+the paper's figures are drawn only from results/.
 """
 
 import argparse
+import math
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
 import matplotlib.pyplot as plt
+import numpy as np
+import numpy.typing as npt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from matplotlib.legend_handler import HandlerTuple
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
+from matplotlib.ticker import (
+    FixedLocator,
+    FuncFormatter,
+    LogLocator,
+    NullFormatter,
+    NullLocator,
+)
 from matplotlib.transforms import (
     ScaledTranslation,
     Transform,
@@ -39,7 +60,27 @@ from matplotlib.typing import FillStyleType
 
 from . import config
 from . import offline_tables as tables
+from .analyze import scope_times, summarize, wall_times
+from .load_results import Block, Calibration, Run, Sources, load_sources
+from .predict_times import Constants, constants, model_ms
 
+TIME_FIGURE: Final = "results-1-time-vs-n.pdf"
+TIME_FIGURE_HEIGHT_IN: Final = 2.45
+SHARD_FIGURE: Final = "results-3-shard-scaling.pdf"
+SHARD_FIGURE_HEIGHT_IN: Final = 2.2
+# Between the largest N of "re-rank depth" and the smallest of "exact search
+# over a shard", halfway on a logarithmic axis.
+REGIME_EDGE: Final = math.sqrt(config.RERANK_NS[-1] * config.SHARD_NS[0])
+FORMAT_MARKERS: Final = {"fp32": "o", "int8": "s"}
+MODEL_DASHES: Final = (0, (3.0, 1.6))
+MODEL_LINEWIDTH: Final = 0.7
+INTERVAL_LINEWIDTH: Final = 0.6
+# The second run of C1 is drawn as a ring behind the first run's filled mark:
+# where the two runs agree the ring sits around the mark.
+FIRST_RUN_MARK_PT: Final = 2.6
+SECOND_RUN_MARK_PT: Final = 4.6
+AXIS_MARGIN: Final = 1.8  # factor of room beyond the extreme values, log axes
+PLAIN_TICK_DECADES: Final = 2.5  # up to this span a log axis gets plain tick labels
 WINDOW_FIGURE: Final = "results-2-window-vs-bits.pdf"
 WINDOW_FIGURE_HEIGHT_IN: Final = 2.55
 # The one production over-fetch factor the paper cites: rescore r K candidates.
@@ -326,6 +367,428 @@ def plot_window_vs_bits(out_path: Path) -> Figure:
     return fig
 
 
+# --- The figures of the GPU measurements -------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Series:
+    """Medians of one configuration family along an axis, with their intervals."""
+
+    xs: tuple[float, ...]
+    medians: tuple[float, ...]
+    # The order-statistic 95% interval; None where the repetitions are too few
+    # for one, and no bar is drawn there.
+    intervals: tuple[tuple[float, float] | None, ...]
+
+    def extremes(self) -> list[float]:
+        ends = [end for pair in self.intervals if pair is not None for end in pair]
+        return [*self.medians, *ends]
+
+
+def _series(points: Sequence[tuple[float, npt.NDArray[np.float64]]]) -> Series:
+    xs: list[float] = []
+    medians: list[float] = []
+    intervals: list[tuple[float, float] | None] = []
+    for x, times in sorted(points, key=lambda point: point[0]):
+        summary = summarize(times)
+        xs.append(x)
+        medians.append(summary.median)
+        intervals.append((summary.lower, summary.upper) if summary.interval else None)
+    return Series(tuple(xs), tuple(medians), tuple(intervals))
+
+
+def _warp_blocks(run: Run, fmt: str) -> list[Block]:
+    return [
+        block
+        for block in run.blocks
+        if block.key.impl == "gpu_warp" and block.key.format == fmt
+    ]
+
+
+def time_series(run: Run, fmt: str, scope: str) -> Series:
+    """gpu_warp's time in one scope at every N the run holds, one format."""
+    return _series(
+        [(float(b.key.n), scope_times(b, scope)) for b in _warp_blocks(run, fmt)]
+    )
+
+
+def shard_series(run: Run, fmt: str) -> Series:
+    """gpu_shard's wall time at the fixed total, by number of GPUs.
+
+    The wall time around the parallel region is the shard scan's time in the
+    resident scope (spec v2, section 24) and what H7 reads. A configuration
+    whose repetition holds several launches is not one scan and is left out.
+    """
+    return _series(
+        [
+            (float(block.key.gpus), wall_times(block))
+            for block in run.blocks
+            if block.key.impl == "gpu_shard"
+            and block.key.format == fmt
+            and block.key.n == config.SHARD_TOTAL_N
+            and block.batch_m == 1
+        ]
+    )
+
+
+def shard_model(calibration: Calibration, fmt: str, gpus: int) -> float | None:
+    """What the single-device model gives for a scan split over ``gpus`` devices.
+
+    Each device scans total / gpus vectors, and the region ends when the
+    slowest one has returned its scores: the largest resident-scope prediction
+    over devices 0 .. gpus - 1, each from its own calibrated constants. None
+    when the calibration file does not hold all of those devices.
+    """
+    if any(device not in calibration.devices() for device in range(gpus)):
+        return None
+    shard = config.SHARD_TOTAL_N / gpus
+    return max(
+        model_ms(constants(calibration, device), shard, fmt, "resident")
+        for device in range(gpus)
+    )
+
+
+def _draw_marks(
+    ax: Axes, series: Series, colour: str, marker: str, size: float, *, filled: bool
+) -> None:
+    """Medians as marks, each with its interval as a vertical bar."""
+    for x, pair in zip(series.xs, series.intervals, strict=True):
+        if pair is not None:
+            ax.plot(
+                [x, x],
+                list(pair),
+                color=colour,
+                linewidth=INTERVAL_LINEWIDTH,
+                solid_capstyle="butt",
+                zorder=2,
+            )
+    ax.add_line(
+        Line2D(
+            list(series.xs),
+            list(series.medians),
+            linestyle="none",
+            marker=marker,
+            markersize=size,
+            color=colour,
+            markeredgecolor=colour,
+            markerfacecolor=colour if filled else "none",
+            zorder=4 if filled else 3,
+        )
+    )
+
+
+def _mark_handle(colour: str, marker: str, size: float, *, filled: bool) -> Line2D:
+    return Line2D(
+        [],
+        [],
+        linestyle="none",
+        marker=marker,
+        markersize=size,
+        color=colour,
+        markeredgecolor=colour,
+        markerfacecolor=colour if filled else "none",
+    )
+
+
+def _model_handle(colour: str) -> Line2D:
+    return Line2D(
+        [], [], color=colour, linewidth=MODEL_LINEWIDTH, linestyle=MODEL_DASHES
+    )
+
+
+def _band_figure(height_in: float, rows: int) -> tuple[Figure, float]:
+    """A column-wide figure with a band above the axes for ``rows`` legend rows."""
+    band_pt = LEGEND_TOP_PT + rows * LEGEND_ROW_PT + LEGEND_GAP_PT
+    fig = Figure(
+        figsize=(config.COLUMN_WIDTH_IN, height_in),
+        layout=ConstrainedLayoutEngine(
+            rect=(0.0, 0.0, 1.0, 1.0 - band_pt / (height_in * POINTS_PER_INCH))
+        ),
+    )
+    return fig, band_pt
+
+
+def _band_row(fig: Figure, ax: Axes, index: int) -> Transform:
+    """Top-left corner of a legend row in the band, aligned with the axes' left."""
+    left_of_axes = blended_transform_factory(ax.transAxes, fig.transFigure)
+    down = -(LEGEND_TOP_PT + index * LEGEND_ROW_PT) / POINTS_PER_INCH
+    return left_of_axes + ScaledTranslation(0.0, down, fig.dpi_scale_trans)
+
+
+def _log_limits(values: Sequence[float]) -> tuple[float, float]:
+    positive = [value for value in values if value > 0.0]
+    if not positive:
+        raise ValueError("nothing positive to place on a logarithmic axis")
+    return min(positive) / AXIS_MARGIN, max(positive) * AXIS_MARGIN
+
+
+def plot_time_vs_n(
+    first: Run, second: Run | None, model: Constants | None, out_path: Path
+) -> Figure | None:
+    """gpu_warp's time against N: one panel per scope, both formats, log-log.
+
+    Marks are medians with their 95% intervals; run B of the same job, when it
+    exists, is the ring behind run A's mark. The dashed lines are the bytes
+    model from the constants of that job's calibration, drawn only when it
+    exists. The shaded band is "re-rank depth" (N <= 10^4); the rest is "exact
+    search over a shard". Returns None, and writes nothing, when the run holds
+    no gpu_warp row.
+    """
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"fp32": tokens.fp32, "int8": tokens.reduced}
+    runs = [first] if second is None else [first, second]
+    all_n = [
+        float(b.key.n) for run in runs for f in colours for b in _warp_blocks(run, f)
+    ]
+    if not all_n:
+        return None
+    x_limits = _log_limits(all_n)
+    grid = [float(value) for value in np.geomspace(*x_limits, num=200)]
+
+    fig, _ = _band_figure(TIME_FIGURE_HEIGHT_IN, rows=1)
+    axes: list[Axes] = []
+    drawn: list[float] = []
+    for index, scope in enumerate(config.SCOPES):
+        ax = (
+            fig.add_subplot(1, len(config.SCOPES), index + 1)
+            if not axes
+            else fig.add_subplot(
+                1, len(config.SCOPES), index + 1, sharex=axes[0], sharey=axes[0]
+            )
+        )
+        axes.append(ax)
+        ax.axvspan(x_limits[0], REGIME_EDGE, linewidth=0, zorder=0)
+        # fp32 last: where the two formats coincide (small N, the launch
+        # constant), its round mark leaves the corners of int8's square in view.
+        for fmt, colour in reversed(colours.items()):
+            if model is not None:
+                line = [model_ms(model, n, fmt, scope) for n in grid]
+                ax.plot(
+                    grid,
+                    line,
+                    color=colour,
+                    linewidth=MODEL_LINEWIDTH,
+                    linestyle=MODEL_DASHES,
+                    zorder=1,
+                )
+                drawn.extend(line)
+            marker = FORMAT_MARKERS[fmt]
+            if second is not None:
+                behind = time_series(second, fmt, scope)
+                _draw_marks(
+                    ax, behind, colour, marker, SECOND_RUN_MARK_PT, filled=False
+                )
+                drawn.extend(behind.extremes())
+            front = time_series(first, fmt, scope)
+            _draw_marks(ax, front, colour, marker, FIRST_RUN_MARK_PT, filled=True)
+            drawn.extend(front.extremes())
+        ax.set_title(scope)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.grid(axis="y", which="major")
+        if index > 0:
+            ax.tick_params(axis="y", labelleft=False)
+
+    axes[0].set_xlim(*x_limits)
+    axes[0].set_ylim(*_log_limits(drawn))
+    axes[0].xaxis.set_major_locator(LogLocator(base=100.0))
+    axes[0].xaxis.set_minor_locator(LogLocator(base=10.0))
+    axes[0].xaxis.set_minor_formatter(NullFormatter())
+    axes[0].yaxis.set_major_locator(LogLocator(base=10.0, numticks=12))
+    axes[0].yaxis.set_minor_locator(NullLocator())
+    axes[0].set_ylabel("Time (ms)")
+    fig.supxlabel(
+        "Number of candidates N\n"
+        "shaded: re-rank depth; unshaded: exact search over a shard"
+    )
+
+    handles: list[Line2D | tuple[Line2D, ...]] = [
+        _mark_handle(colours[fmt], FORMAT_MARKERS[fmt], FIRST_RUN_MARK_PT, filled=True)
+        for fmt in colours
+    ]
+    labels = list(colours)
+    if second is not None:
+        handles.append(
+            tuple(
+                _mark_handle(
+                    colours[fmt], FORMAT_MARKERS[fmt], SECOND_RUN_MARK_PT, filled=False
+                )
+                for fmt in colours
+            )
+        )
+        labels.append("second run")
+    if model is not None:
+        handles.append(tuple(_model_handle(colours[fmt]) for fmt in colours))
+        labels.append("bytes model")
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        handler_map={tuple: HandlerTuple(ndivide=None, pad=0.5)},
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, axes[0], 0),
+        borderaxespad=0.0,
+        ncols=len(labels),
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def plot_shard_scaling(
+    run: Run, calibration: Calibration | None, out_path: Path
+) -> Figure | None:
+    """gpu_shard's scan time against the number of GPUs at the fixed total.
+
+    Marks are medians of the wall time around the parallel region with their
+    95% intervals, joined by a thin line. The dashed line is what the
+    single-device model gives (shard_model), from the constants of the same
+    job's calibration, drawn only when that file exists. Returns None, and
+    writes nothing, when the run holds no strong-scaling row.
+    """
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"fp32": tokens.fp32, "int8": tokens.reduced}
+    measured = {fmt: shard_series(run, fmt) for fmt in colours}
+    if not any(series.xs for series in measured.values()):
+        return None
+
+    fig, _ = _band_figure(SHARD_FIGURE_HEIGHT_IN, rows=1)
+    ax = fig.add_subplot()
+    drawn: list[float] = []
+    any_model = False
+    for fmt, colour in colours.items():
+        series = measured[fmt]
+        if calibration is not None:
+            points = [
+                (gpus, shard_model(calibration, fmt, gpus))
+                for gpus in config.SHARD_GPUS
+            ]
+            line = [(float(g), value) for g, value in points if value is not None]
+            if len(line) == len(config.SHARD_GPUS):
+                ax.plot(
+                    [g for g, _ in line],
+                    [value for _, value in line],
+                    color=colour,
+                    linewidth=MODEL_LINEWIDTH,
+                    linestyle=MODEL_DASHES,
+                    zorder=1,
+                )
+                drawn.extend(value for _, value in line)
+                any_model = True
+        ax.plot(series.xs, series.medians, color=colour, linewidth=0.5, zorder=2)
+        _draw_marks(ax, series, colour, FORMAT_MARKERS[fmt], 4.5, filled=True)
+        drawn.extend(series.extremes())
+
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.set_xlim(config.SHARD_GPUS[0] / 1.25, config.SHARD_GPUS[-1] * 1.25)
+    ax.set_ylim(*_log_limits(drawn))
+    ax.xaxis.set_major_locator(FixedLocator(list(config.SHARD_GPUS)))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.xaxis.set_minor_locator(NullLocator())
+    low, high = ax.get_ylim()
+    if math.log10(high / low) <= PLAIN_TICK_DECADES:
+        # A short range reads best with plain numbers at 1, 2 and 5 per decade.
+        ax.yaxis.set_major_locator(LogLocator(base=10.0, subs=(1.0, 2.0, 5.0)))
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.grid(axis="y", which="major")
+    exponent = math.floor(math.log10(config.SHARD_TOTAL_N))
+    lead = config.SHARD_TOTAL_N // 10**exponent
+    if lead * 10**exponent != config.SHARD_TOTAL_N:
+        raise ValueError(f"the total {config.SHARD_TOTAL_N} is not d x 10^e")
+    ax.set_xlabel(
+        f"Number of GPUs g ({lead}$\\times10^{{{exponent}}}$ vectors in total)"
+    )
+    ax.set_ylabel("Scan time, resident scope (ms)")
+
+    handles: list[Line2D] = [
+        _mark_handle(colours[fmt], FORMAT_MARKERS[fmt], 4.5, filled=True)
+        for fmt in colours
+    ]
+    labels = list(colours)
+    if any_model:
+        handles.append(_model_handle(tokens.neutral))
+        labels.append("single-device model")
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=len(labels),
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def _not_drawn(path: Path, why: str) -> list[str]:
+    """What to say for a figure that was not drawn; an older file is left alone."""
+    said = [f"not drawn: {path.name} ({why})"]
+    if path.exists():
+        said.append(
+            f"WARNING: {shown_path(path)} exists from an earlier run and was left "
+            "as it is; it does not show the files read now"
+        )
+    return said
+
+
+def draw_gpu_figures(sources: Sources, figures_dir: Path) -> list[str]:
+    """Draw the figures whose files exist; return what there is to say."""
+    said = list(sources.notes)
+    if sources.c1_a is None:
+        said += _not_drawn(figures_dir / TIME_FIGURE, "no C1 results file")
+    else:
+        model = (
+            None
+            if sources.c1_calibration is None
+            else constants(sources.c1_calibration, config.SINGLE_GPU_DEVICE)
+        )
+        path = figures_dir / TIME_FIGURE
+        if plot_time_vs_n(sources.c1_a, sources.c1_b, model, path) is None:
+            said += _not_drawn(path, f"{sources.c1_a.path.name} has no gpu_warp row")
+        else:
+            said.append(
+                f"wrote {shown_path(path)}"
+                + ("" if sources.c1_b is not None else "; one run only")
+                + (
+                    ""
+                    if model is not None
+                    else "; NO model lines (the job's calibration file is absent)"
+                )
+            )
+    if sources.c2 is None:
+        said += _not_drawn(figures_dir / SHARD_FIGURE, "no C2 results file")
+    else:
+        path = figures_dir / SHARD_FIGURE
+        if plot_shard_scaling(sources.c2, sources.c2_calibration, path) is None:
+            said += _not_drawn(
+                path,
+                f"{sources.c2.path.name} has no gpu_shard row at a total of "
+                f"{config.SHARD_TOTAL_N:,}",
+            )
+        else:
+            said.append(
+                f"wrote {shown_path(path)}"
+                + (
+                    ""
+                    if sources.c2_calibration is not None
+                    else "; NO model line (the job's calibration file is absent)"
+                )
+            )
+    return said
+
+
+def shown_path(path: Path) -> str:
+    """Relative to the repository when inside it, absolute otherwise."""
+    resolved = path.resolve()
+    if resolved.is_relative_to(config.REPO_ROOT):
+        return resolved.relative_to(config.REPO_ROOT).as_posix()
+    return resolved.as_posix()
+
+
 def save(fig: Figure, path: Path) -> None:
     """Write the figure at its exact size, with no creation date in the file,
     so the same tables always give the same bytes."""
@@ -335,14 +798,38 @@ def save(fig: Figure, path: Path) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.parse_args(argv)
-    path = config.FIGURES_DIR / WINDOW_FIGURE
-    plot_window_vs_bits(path)
-    print(f"wrote {path.relative_to(config.REPO_ROOT).as_posix()}")
-    print(
-        "not drawn: the figures of the GPU measurements "
-        "(no results/*.csv from jobs C1 and C2 yet)"
+    parser.add_argument(
+        "--results-dir",
+        type=Path,
+        default=config.RESULTS_DIR,
+        help="directory of the GPU result files (default: results/)",
     )
+    parser.add_argument(
+        "--figures-dir",
+        type=Path,
+        default=config.FIGURES_DIR,
+        help="directory to write the figures to (default: report/midterm/figures/)",
+    )
+    args = parser.parse_args(argv)
+    results_dir: Path = args.results_dir
+    figures_dir: Path = args.figures_dir
+    if (
+        results_dir.resolve() != config.RESULTS_DIR.resolve()
+        and figures_dir.resolve().is_relative_to(config.PAPER_DIR)
+    ):
+        print(
+            f"error: {shown_path(figures_dir)} belongs to the paper, whose figures "
+            "are drawn only from results/; with --results-dir, give --figures-dir "
+            "outside report/midterm/",
+            file=sys.stderr,
+        )
+        return 2
+    path = figures_dir / WINDOW_FIGURE
+    plot_window_vs_bits(path)
+    print(f"wrote {shown_path(path)}")
+    print(f"GPU result files: {shown_path(results_dir)}")
+    for line in draw_gpu_figures(load_sources(results_dir), figures_dir):
+        print(f"  {line}")
     return 0
 
 
