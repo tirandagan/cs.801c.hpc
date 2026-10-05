@@ -149,9 +149,10 @@ there. A second Linux or WSL machine with an NVIDIA GPU may be used to build and
 for quoted timings; it needs a CUDA toolkit of version 11 or later (`-std=c++17`) and builds with
 `make ARCH=sm_XY MARCH=native`. Python work in `analysis/` is safe locally, including the whole
 offline study.
-`setup_environment.md` owns the rsync-push / remote-`make` / rsync-pull-`results/` loop; do not
-duplicate it. The cluster knowledge base is `ai_docs/docs/jarvis/README.md` (partitions, job
-scripts, verified module names); read it before touching anything remote.
+The `jarvis-sync` skill (`.claude/skills/jarvis-sync/`) owns the rsync-push / remote-`make` /
+rsync-pull loop and never submits a job; `setup_environment.md`'s Phase 4 is its v1 predecessor.
+The cluster knowledge base is `ai_docs/docs/jarvis/README.md` (partitions, job scripts, verified
+module names); read it before touching anything remote.
 
 JARVIS essentials (verified 2026-09-29): `ssh tdagan@jarvis.stevens.edu` works with the user's SSH
 key, no password or MFA prompt (VPN needed off campus). Compile on the login node; **never run the
@@ -375,10 +376,15 @@ source exists. 🔴 changes route through `task_template.md`. A timing-relevant 
 every experiment baseline stale — re-baseline before continuing. (The v1 → v2 revision predates any
 source and was committed as one commit, `a5bb1db`.)
 
-**Subagents.** `cuda-cpp-agent` (kernels, memory, error checking, build), `performance-agent`
-(timing methodology, profiling, results analysis), `python-agent` (`analysis/`). Prefer them over
-generic exploration in their domains, and give them spec v2 explicitly: their own definitions still
-describe v1.
+**Subagents** (rewritten against spec v2 on 2026-10-05; the v1 definitions are in git history).
+`cuda-cpp` (kernels, memory, error checking, build), `performance` (timing methodology,
+calibration, the CSV, interpretation against H1 to H7), `python` (`analysis/`), and
+`measurement-auditor` (read-only audit of the measurement invariants; run it before any job script
+goes to the user). Prefer them over generic exploration in their domains.
+
+**Skills** beside `task-creator`: `jarvis-sync` (push, build on the login node, pull logs and
+results; never submits) and `results-ingest` (job-log gates, typed readers, `results.tex`, figures,
+paper rebuild, PENDING count). Both live in `.claude/skills/`.
 
 **Commits** use Conventional Commits (`feat|fix|refactor|style|docs|chore|perf|test`), subject under
 50 chars, imperative, lowercase, no trailing period, body wrapped at 72 explaining what and why. One
@@ -396,41 +402,37 @@ sweep) belong in `ai_docs/experiments/`, never inline in a task.
 ## Known stale content in `.claude/`
 
 `.claude/` was inherited from an unrelated Next.js/Drizzle web project (see `614f579`, the pristine
-snapshot kept for diffability) and repurposed commit by commit against **spec v1**. Nothing in it
-has been updated for spec v2. Verify against spec v2 before trusting any of it:
+snapshot kept for diffability) and repurposed commit by commit against **spec v1**. Apart from `.claude/agents/` and the
+`jarvis-sync` and `results-ingest` skills, nothing in it has been updated for spec v2. Verify
+against spec v2 before trusting any of it:
 
-- **Every agent, command and skill still describes v1's experiment:** three arms (CPU serial, GPU
-  serial, GPU parallel), the 6×256 two-kernel design as *the* GPU implementation, N up to 100,000,
-  a relative tolerance against a CPU-serial reference, two crossovers, `report/report.md`. Under
-  v2 those are, respectively: six arms, `gpu_tree` as an ablation row, N up to 3×10^6, an FP64 oracle
-  with a derived tolerance plus an error-bound check, three scopes, and a LaTeX paper.
+- **Every command and the `task-creator` skill still describe v1's experiment** (the three agents
+  were rewritten for v2 on 2026-10-05; `measurement-auditor`, `jarvis-sync` and `results-ingest`
+  were written against v2): three arms (CPU serial, GPU serial, GPU parallel), the 6×256 two-kernel
+  design as *the* GPU implementation, N up to 100,000, a relative tolerance against a CPU-serial
+  reference, two crossovers, `report/report.md`. Under v2 those are, respectively: six arms,
+  `gpu_tree` as an ablation row, N up to 3×10^6, an FP64 oracle with a derived tolerance plus an
+  error-bound check, three scopes, and a LaTeX paper.
 - The `task-creator` skill and both task templates cite the v1 spec path and v1's constants and
   tolerance in their "Documentation conventions"; follow the workflow they define, not those values.
 - **`09_generate_build_order.md` is stale throughout.** It still describes 1,036 dims, 100 blocks
   (one per candidate), a strided loop with "5 passes", a single kernel, hard-coded N = 100,
   mean/min/max instead of median, and pre-revision spec section numbers.
-- **`dims = 1036`** also survives in `performance-agent.md` (constant, CSV examples, schema table)
-  and `python-agent.md`. The correct value is 1,536.
-- **Two Makefiles are specified.** `setup_environment.md` mandates a literal scaffold file with
-  `ARCH ?= sm_75` and no `-std=c++17` / `-lineinfo`; `cuda-cpp-agent.md` shows a richer flag set with
-  both. Neither has the v2 flags; the flag set in "Build and run" above is the one to use.
-- **CSV schemas.** `05_generate_cli_and_functionality.md` and `performance-agent.md` each give a
-  different v1 schema. Both are superseded by the schema in spec v2 §17.
+- **`setup_environment.md` specifies a scaffold Makefile** with `ARCH ?= sm_75` and no
+  `-std=c++17` / `-lineinfo`. The repository's `Makefile` and the flag set in "Build and run" above
+  are the ones to use.
+- **CSV schema.** `05_generate_cli_and_functionality.md` gives a v1 schema, superseded by spec v2
+  §17 (`kResultsHeader` in `src/main.cpp`, `RESULTS_COLUMNS` in `analysis/config.py`).
 - **Three CLI flag vocabularies** exist across `task_template.md` (`--n`, `--reps`),
   `05_generate_cli_and_functionality.md` (`--impl`, `--sweep`, `--runs`, `--warmup`), and
   `09_generate_build_order.md` (`--mode`, `--runs`). Task 005 §9 is the authority until
   `ai_docs/prep/cli_and_functionality.md` exists. Unknown flags must fail fast.
-- **Default seed** is 42 in the CLI docs, 801 in `cuda-cpp-agent.md`; Task 005 uses 42. **Default
-  reps** is 5 in the CLI docs, 10 in `performance-agent.md`; spec v2 requires at least 30 where a
-  repetition is cheap.
+- **Default seed** is 42 in the CLI docs and in Task 005. **Default reps** is 5 in the CLI docs;
+  spec v2 requires at least 30 where a repetition is cheap.
 - **Is `results/*.csv` tracked?** `09_generate_build_order.md` says gitignore it;
-  `performance-agent.md` and `update_spec_workflow.md` require it committed so the report can cite
+  `update_spec_workflow.md` and the `performance` agent require it committed so the report can cite
   it. Tracked is the better reading, and the pre-registration depends on commit order, but this is
   undecided.
-- `python-agent.md` carries unadapted boilerplate: `black`, B904 exception chaining, and
-  `pytest --cov` / `uv run --group lint|test` invocations referencing dependency groups its own setup
-  recipe never creates. There is no test suite. The real gates are `uv run ruff check` and
-  `uv run mypy`.
 - Still generic and un-repurposed: `copy_to_clipboard.md`, `diff.md`, `generate_diagram.md`,
   `pr_review.md`, `worktree.md`. Treat any command mentioning React, Drizzle, or Next.js as
   un-repurposed and flag it rather than following it.
