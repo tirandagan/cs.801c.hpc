@@ -157,17 +157,17 @@ Reviewers in both communities know these papers, and citing them makes the paper
 - C. Zhang. Exact adaptive hybrid retrieval without fixed top-L cutoffs. arXiv:2608.07152, 2026.
 - H. Li et al. FEXIPRO: fast and exact inner product retrieval in recommender systems. SIGMOD 2017. doi:10.1145/3035918.3064009
 - D. Das et al. Efficient GPU retrieval for semantic search. arXiv:2608.28968, 2026.
-- K. Venkatasubba et al. BANG: billion-scale approximate nearest neighbor search using a single GPU. IEEE Trans. Big Data 11(6), 2025. doi:10.1109/TBDATA.2025.3581085
-- Y. Zhang, F. Ponzina, T. Rosing. FaTRQ. DATE 2026. doi:10.23919/DATE69613.2026.11539352
+- K. Venkatasubba, S. Khan, S. Singh, H. V. Simhadri, J. Vedurada. BANG: billion-scale approximate nearest neighbour search using a single GPU. IEEE Trans. Big Data 11(6), pp. 3142 to 3157, 2025. doi:10.1109/TBDATA.2025.3581085
+- T. Zhang, F. Ponzina, T. Rosing. FaTRQ: tiered residual quantization for LLM vector search in far-memory-aware ANNS systems. DATE 2026. doi:10.23919/DATE69613.2026.11539352
 - J. Mackenzie, A. Moffat. Lossy compression options for dense index retention. SIGIR-AP 2023, pp. 185 to 194. doi:10.1145/3624918.3625316
 - B. Sun et al. LAM: efficient lossy agent memory framework with a retrieval-score error bound. arXiv:2609.32256, 2026.
 - B. Jiang et al. PackKV: reducing KV cache memory footprint through LLM-aware lossy compression. IEEE IPDPS 2026. doi:10.1109/IPDPS65963.2026.00057
-- Agarwal et al. SZOps. SC24 Workshops. doi:10.1109/SCW63240.2024.00042
-- Feng et al. SC24 (arXiv:2407.04272).
+- T. Agarwal et al. SZOps: scalar operations for error-bounded lossy compressor for scientific data. SC24 Workshops, pp. 260 to 269. doi:10.1109/SCW63240.2024.00042
+- H. Feng et al. Accelerating communication in deep learning recommendation model training with dual-level adaptive lossy compression. SC24. doi:10.1109/SC41406.2024.00095
 - D. Tao et al. Significantly improving lossy compression for scientific data sets based on multidimensional prediction and error-controlled quantization. IEEE IPDPS 2017. doi:10.1109/IPDPS.2017.115
 - F. Wilkinson et al. Assessing the GPU offload threshold of GEMM and GEMV kernels on modern heterogeneous HPC systems. SC24 Workshops. doi:10.1109/SCW63240.2024.00188
 - V. Mageirakos, J. André, M. Kabić, B. Wu, Y. Chronis, G. Alonso. To GPU or not to GPU: vector search in relational engines. arXiv:2605.15957, 2026.
-- Z. Zheng et al. Distance comparison operations are not silver bullets in vector similarity search. IEEE ICDE 2026. doi:10.1109/ICDE65706.2026.00156
-- W. Jiang et al. RAGO. ISCA 2025. doi:10.1145/3695053.3731093
-- T. Hoefler, R. Belli. Scientific benchmarking of parallel computing systems. SC 2015. doi:10.1145/2807591.2807644
+- Z. Zheng et al. Distance comparison operations are not silver bullets in vector similarity search: a benchmark study on their merits and limits. IEEE ICDE 2026. doi:10.1109/ICDE65706.2026.00156
+- W. Jiang et al. RAGO: systematic performance optimization for retrieval-augmented generation serving. ISCA 2025. doi:10.1145/3695053.3731093
+- T. Hoefler, R. Belli. Scientific benchmarking of parallel computing systems: twelve ways to tell the masses when reporting performance results. SC 2015. doi:10.1145/2807591.2807644
 - J. Gao et al. Practical and asymptotically optimal quantization of high-dimensional vectors in Euclidean space for approximate nearest neighbor search. Proc. ACM Manag. Data 3(3), 2025. doi:10.1145/3725413
