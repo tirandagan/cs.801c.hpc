@@ -176,6 +176,8 @@ order (Xplore document numbers).
 
 ## 9. Files
 
+`novelty_report.md` and `novelty_report.pdf`: the shareable summary of this record, written in the paper's
+voice (the gap, what is unique, why an IEEE venue might accept the paper, what to do before submission).
 `00_search_brief.md` (the brief every agent followed), then one report per agent, each with its records table,
 quotes, unverified leads and negative searches: `01_filter_refine.md`, `02_gpu_cost_models.md`,
 `03_compression.md`, `04_lowprec_systems.md`, `05_citation_chase.md`, `06_ieee_venues.md`. The negative searches

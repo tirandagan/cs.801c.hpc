@@ -1,7 +1,7 @@
 # Prior Work and Novelty Assessment
 
-**Paper:** *Exact Embedding Search on GPUs: Bytes Moved, Error-Bounded Codes and the Rescoring Window*
-**Author:** Tiran Dagan, Department of Computer Science, Stevens Institute of Technology
+**Paper:** *Exact Embedding Search on GPUs: Bytes Moved, Error-Bounded Codes and the Rescoring Window*  
+**Author:** Tiran Dagan, Department of Computer Science, Stevens Institute of Technology  
 **Date:** October 6, 2026
 
 ## 1. Summary

@@ -138,6 +138,10 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 - `research/2026-10-04_midterm_debate/` — the record behind spec v2: five position papers, four
   debate rounds, the verdict, the approved plan, and a list of corrections found afterwards. A
   record, not instructions; where it disagrees with spec v2 or the dossier, they win.
+- `research/2026-10-06_novelty_search/` — the prior-art search: `novelty_report.md` (and PDF), what
+  is novel and why an IEEE venue might accept the paper; `README.md`, per-claim verdicts, wording
+  fixes, venues and the IEEE papers still to read; six agent reports. Later than the debate record
+  and wins where they disagree.
 - `prep/` — `midterm_predictions.md`, the pre-registered predictions. The 01–08 pipeline's outputs
   (`project_charter.md`, `cli_and_functionality.md`, `roadmap.md`, …) do not exist; for the midterm
   spec v2 and the task documents stand in for them.
@@ -290,8 +294,10 @@ Violating these invalidates the experiment, not just the code.
   buffers; index math widened as `(size_t)cand * DIMS`.
 - **Say what the sources say.** No new algorithm is claimed, and neither is the exactness of the
   answer: a plain full-precision scan has it, and filter-and-refine with a bound is published
-  (dossier section 8). "To our knowledge" is scoped to
-  deterministic quantization-error bounds on text embeddings. The absence of a streamed crossover is
+  (dossier section 8). "To our knowledge" is scoped to the certified window against code width on
+  1,536-d text embeddings at 10^6 rows beside the empirical window, on a GPU, or to SZ3 and SZx at
+  a lossy bound on text embeddings. Deterministic quantization-error bounds on text embeddings are
+  published (EAHR, CPU); see `research/2026-10-06_novelty_search/README.md` §4. The absence of a streamed crossover is
   "consistent with and extending" the offload-threshold literature, never "replicating" it. A missing
   measurement is reported as not tested, never filled from the literature.
 

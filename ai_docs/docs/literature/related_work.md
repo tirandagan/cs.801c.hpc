@@ -448,7 +448,9 @@ Pinecone's learning-centre article; two GitHub issues. Open each at source befor
 
 ## 9. Prior-art search (2026-10-06)
 
-The record is `../../research/2026-10-06_novelty_search/README.md`, with six agent reports beside it. Its
+The record is `../../research/2026-10-06_novelty_search/README.md`, with six agent reports beside it. The
+shareable summary (what is novel, the gap, why an IEEE venue might accept the paper) is `novelty_report.md` there,
+with a PDF. Its
 records are not yet in `verified_refs.bib` and none is on the shortlist; add them here before citing.
 
 **What it changes in section 2.**
