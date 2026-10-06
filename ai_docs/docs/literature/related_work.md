@@ -20,6 +20,7 @@ cite it for existence and topic, never for a number or a design detail.
    paper; do not carry the debate's phrasing over.
 4. This pass checked citations. It did not search for further prior art, so every "to our knowledge" still rests on
    the scouts' non-exhaustive search. A source named in the debate files but absent here is not citable yet.
+   **Superseded in part on 2026-10-06:** a prior-art search was run, and it narrows section 2's claims (section 9).
 
 Method: Crossref REST API for DOIs; `arxiv.org/abs/<id>` metadata for arXiv IDs (the arXiv API answered 429 or 503
 for all but one ID); open PDFs or arXiv HTML for full text. The ACM Digital Library returned 403, so ACM papers were
@@ -444,3 +445,28 @@ Pinecone's learning-centre article; two GitHub issues. Open each at source befor
 - The comparator for exactness is the plain full-precision scan. The index is context, not a baseline.
 - FAISS as software: `douze2026faiss` (abstract depth) or `johnson2021billion`. Which one enters the paper's
   reference list is decided with the reference trim.
+
+## 9. Prior-art search (2026-10-06)
+
+The record is `../../research/2026-10-06_novelty_search/README.md`, with six agent reports beside it. Its
+records are not yet in `verified_refs.bib` and none is on the shortlist; add them here before citing.
+
+**What it changes in section 2.**
+
+- *Claimed item 2 (certified versus empirical window)* stays, narrowed. The window is the VA-file filter rule with
+  one shared bound; the VA+-file (Ferhatosmanoglu et al., CIKM 2000, doi:10.1145/354756.354820) already measured
+  filtered against visited vectors against bits per dimension on real image features. A deterministic int8 bound
+  with exact float32 refinement on text embeddings exists on a CPU: EAHR (C. Zhang, arXiv:2608.07152, Aug 2026).
+  "To our knowledge" may no longer cover "deterministic quantization-error bounds on text embeddings"; scope it to
+  the window against code width on 1,536-d text embeddings at 10^6 rows, beside the empirical window, on a GPU.
+- *Claimed item 3 (SZ family at lossy ε)* is partly published. Entropy coding of 256 uniform bins on dense
+  retrieval vectors costs 6.17 instead of 8.00 bits (Mackenzie and Moffat, SIGIR-AP 2023,
+  doi:10.1145/3624918.3625316, Table 3), the same 1.30×. Feng et al. (SC24, section 7.3) state the
+  prediction mechanism qualitatively for recommender embeddings. LAM (arXiv:2609.32256) runs cuSZp on 768-d text
+  embeddings. SZ3 and SZx at a lossy bound on text embeddings were found nowhere.
+- *Claimed item 1 (bytes model)* stays as a test, not a model. H2 gains a precedent: Mageirakos et al.
+  (arXiv:2605.15957) found exact search on an H100 over PCIe "a tie with cpu on most queries" for batched SQL
+  plus vector-search queries.
+- *Credited, never claimed* gains: computation on SZ codes (SZOps, SC24-W, doi:10.1109/SCW63240.2024.00042;
+  PackKV, IPDPS 2026, doi:10.1109/IPDPS65963.2026.00057) and the optimal multi-step candidate set (Seidl and
+  Kriegel, SIGMOD 1998, doi:10.1145/276304.276319).
