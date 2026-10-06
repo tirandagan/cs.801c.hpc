@@ -23,7 +23,7 @@ OFFLINE_RESULTS_DIR: Final[Path] = RESULTS_DIR / "offline"
 QUERY_SAMPLE_PATH: Final[Path] = OFFLINE_RESULTS_DIR / "query_sample.json"
 
 # The midterm paper (Task 006). Data figures are vector PDF, drawn at final size.
-PAPER_DIR: Final[Path] = REPO_ROOT / "report" / "midterm"
+PAPER_DIR: Final[Path] = REPO_ROOT / "docs" / "paper" / "midterm"
 FIGURES_DIR: Final[Path] = PAPER_DIR / "figures"
 RESULTS_TEX_PATH: Final[Path] = PAPER_DIR / "generated" / "results.tex"
 STYLE_PATH: Final[Path] = ANALYSIS_DIR / "benchmark.mplstyle"
@@ -61,7 +61,7 @@ ORACLE_TOP_K: Final = 100
 # Corpus sizes (nominal: rows of the dataset before the queries are removed).
 OFFLINE_CORPUS_ROWS: Final[tuple[int, ...]] = (10_000, 100_000, 1_000_000)
 
-# --- Pre-registered constants (ai_docs/prep/midterm_predictions.md) ----------
+# --- Pre-registered constants (docs/spec/midterm_predictions.md) ----------
 # Section 1, rule 3: seed of the percentile bootstrap.
 BOOTSTRAP_SEED: Final = 810
 # Section 6: clip multiples c of the pooled per-dimension standard deviation;

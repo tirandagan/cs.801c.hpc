@@ -1,4 +1,4 @@
-r"""Write report/midterm/generated/results.tex from the recorded results.
+r"""Write docs/paper/midterm/generated/results.tex from the recorded results.
 
 A number enters the paper only through ``\result{key}``. This module is the
 only writer of the definitions: it reads the recorded tables, formats each
@@ -74,7 +74,7 @@ FP32_BYTES_PER_VECTOR: Final = 4 * config.DIMS
 # The code range is +-CODE_LIMIT bins of width 2 eps: 254 eps from centre to edge.
 CODE_RANGE_IN_EPS: Final = 2 * quantize.CODE_LIMIT
 
-# Refutation thresholds, as registered in ai_docs/prep/midterm_predictions.md.
+# Refutation thresholds, as registered in docs/spec/midterm_predictions.md.
 H3_RMS_TOLERANCE: Final = 0.10  # RMS error within 10% of eps / sqrt(3)
 H4_CERTIFIED_FACTOR: Final = 100  # median W_cert <= 100 K
 H4_W99_FACTOR: Final = 8  # W_99 <= 8 K
@@ -497,7 +497,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--out",
         type=Path,
         default=config.RESULTS_TEX_PATH,
-        help="file to write (default: report/midterm/generated/results.tex)",
+        help="file to write (default: docs/paper/midterm/generated/results.tex)",
     )
     args = parser.parse_args(argv)
     check_only: bool = args.check
@@ -509,7 +509,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ):
         print(
             f"error: {shown_path(path)} belongs to the paper and is written only "
-            "from results/; with --results-dir, give --out outside report/midterm/",
+            "from results/; with --results-dir, give --out outside docs/paper/midterm/",
             file=sys.stderr,
         )
         return 2

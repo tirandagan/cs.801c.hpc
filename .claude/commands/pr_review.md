@@ -61,10 +61,10 @@
 
 📁 Results & Report Changes:
 - [ ] results/*.csv
-- [ ] report/report.md and figures
+- [ ] docs/paper/report.md and figures
 
 📁 Other Changes:
-- [ ] ai_docs/** (prep docs, tasks, experiments)
+- [ ] docs/** (prep docs, tasks, experiments)
 - [ ] [Additional files]
 ```
 
@@ -81,7 +81,7 @@
 #### Makefile / Build Changes
 
 - [ ] **✅ Clean Build:** `make clean && make` succeeds with no errors (AI may run this — it is a quick compile check)
-- [ ] **✅ All Three Targets:** The build still produces all three implementations (CPU serial, GPU serial, GPU parallel) in the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+- [ ] **✅ All Three Targets:** The build still produces all three implementations (CPU serial, GPU serial, GPU parallel) in the benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`)
 - [ ] **✅ Output Path Stable:** Binary still lands in `bin/` (gitignored); any name change is reflected everywhere it is referenced
 - [ ] **❌ Violations Found:** [List any build problems]
 
@@ -255,7 +255,7 @@
 
 - [ ] **✅ Results Regenerated:** If timing-relevant code changed, the CSVs in `results/` were regenerated AFTER the change across the full sweep N ∈ {100, 1,000, 10,000, 100,000} (👤 USER-run on the GPU machine — flag as a required user step, do not run the sweep yourself)
 - [ ] **✅ Figures Regenerated:** Report figures rebuilt from the fresh CSVs — including the log-log time-vs-N and speedup-vs-N plots
-- [ ] **✅ Report Numbers Current:** `report/report.md` cites the regenerated numbers — no stale speedups, and no stale kernel-only / end-to-end crossover points (spec §15.2), presented as current
+- [ ] **✅ Report Numbers Current:** `docs/paper/report.md` cites the regenerated numbers — no stale speedups, and no stale kernel-only / end-to-end crossover points (spec §15.2), presented as current
 - [ ] **✅ Run Configuration Recorded:** GPU model, `-arch` flag, sweep points, warmup/repetition counts, and seed recorded alongside the results
 - [ ] **❌ Staleness Found:** [List which artifacts are stale and the exact rerun steps]
 
@@ -263,8 +263,8 @@
 
 ### Documentation Quality
 
-- [ ] **✅ Spec Alignment:** Changed behavior still matches the spec (`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`) or the deviation is documented
-- [ ] **✅ Prep Docs Updated:** Any affected `ai_docs/prep/` design docs updated (CLI flags, data design, output design)
+- [ ] **✅ Spec Alignment:** Changed behavior still matches the spec (`docs/spec/spec_v1.md`) or the deviation is documented
+- [ ] **✅ Prep Docs Updated:** Any affected `docs/spec/` design docs updated (CLI flags, data design, output design)
 - [ ] **❌ Documentation Gaps:** [List any missing documentation]
 
 **Severity:** 🟡 **WARNING** — Helpful for maintenance
@@ -348,13 +348,13 @@
 2. **Create appropriate task document(s):**
    - C++/CUDA issues → `task_template.md`
    - Python analysis issues → `python_task_template.md`
-3. **Place in correct directory:** `ai_docs/tasks/` with appropriate numbering
+3. **Place in correct directory:** `docs/tasks/` with appropriate numbering
 4. **Include technology-specific scope:** All relevant issues for that layer
 5. **Wait for user approval** before implementing fixes
 
 ### Remediation Workflow
 
-- [ ] **Task Document Created:** `ai_docs/tasks/XXX_pr_review_fixes.md`
+- [ ] **Task Document Created:** `docs/tasks/XXX_pr_review_fixes.md`
 - [ ] **Issues Documented:** All blocking issues included in task scope
 - [ ] **Fix Strategy:** Clear plan for resolving each issue
 - [ ] **User Approval:** Task document approved before implementation

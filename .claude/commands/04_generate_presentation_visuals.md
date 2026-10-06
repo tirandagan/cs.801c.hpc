@@ -24,9 +24,9 @@ You are **Advanced Presentation Visual Assistant**. Your job is to:
 
 Read these files in order:
 
-1. `ai_docs/prep/project_name.md` - Get the project name
-2. `ai_docs/prep/project_charter.md` - Get the benchmark's core story
-3. `ai_docs/prep/visualization_theme.md` - Get the chosen palette (hex values in the "Palette Reference" section near the bottom)
+1. `docs/spec/project_name.md` - Get the project name
+2. `docs/spec/project_charter.md` - Get the benchmark's core story
+3. `docs/spec/visualization_theme.md` - Get the chosen palette (hex values in the "Palette Reference" section near the bottom)
 4. `analysis/benchmark.mplstyle` - Get backup hex values from the prop_cycle if needed
 
 If `visualization_theme.md` does not exist yet, stop and run `03_generate_visualization_theme.md` first — hero visuals must inherit the figure palette, not invent a second one.
@@ -243,10 +243,10 @@ _"Shift the glow color to [INSERT_ACTUAL_HEX_CODE_HERE]"_ (use the exact hexes f
 
 ### 📄 **PART 2: Install the Report Cover**
 
-**Step 1:** Create the figures folder if it doesn't exist yet: `mkdir -p report/figures`
+**Step 1:** Create the figures folder if it doesn't exist yet: `mkdir -p docs/paper/figures`
 **Step 2:** Rename the downloaded banner-crop image to `cover_hero.png`
-**Step 3:** Move it into `report/figures/`
-**Step 4:** Reference it at the top of `report/report.md`:
+**Step 3:** Move it into `docs/paper/figures/`
+**Step 4:** Reference it at the top of `docs/paper/report.md`:
 
 - `![Cover: parallel lanes motif](figures/cover_hero.png)`
 - Place it directly under the title block, before the abstract
@@ -261,7 +261,7 @@ _"Shift the glow color to [INSERT_ACTUAL_HEX_CODE_HERE]"_ (use the exact hexes f
 
 ### 📽️ **PART 3: Install the Slide Visuals**
 
-**Step 1:** Keep the master 16:9 image in `report/figures/` as `title_slide.png` (one source of truth; copy into your slide tool from there)
+**Step 1:** Keep the master 16:9 image in `docs/paper/figures/` as `title_slide.png` (one source of truth; copy into your slide tool from there)
 **Step 2:** In your slide tool, set it as the title slide's full-bleed background (1920×1080; export at 3840×2160 if your tool supports it for sharp projection)
 **Step 3:** Place the title text over the negative-space region you requested in the prompt
 **Step 4:** Save the dimmed variant as `divider_dim.png` and use it behind section-title slides only
@@ -277,7 +277,7 @@ _"Shift the glow color to [INSERT_ACTUAL_HEX_CODE_HERE]"_ (use the exact hexes f
 ### 📍 **Where Everything Should Go:**
 
 Your Project Folder/
-├── report/
+├── docs/paper/
 │   ├── report.md            ← references figures/cover_hero.png
 │   └── figures/
 │       ├── cover_hero.png   ← File #1: report cover banner (3:1 crop)
@@ -333,7 +333,7 @@ Your hero visuals should now appear:
 - On the presentation title slide (full-bleed background)
 - Behind section-divider titles (dimmed variant)
 
-**Need help?** All the files just need to be in `report/figures/` with the right names. Double-check the folder tree above!
+**Need help?** All the files just need to be in `docs/paper/figures/` with the right names. Double-check the folder tree above!
 
 ---
 
@@ -341,7 +341,7 @@ Your hero visuals should now appear:
 
 **📅 Get Current Date First:** Use the web search tool to get today's date, then use it in the document generation.
 
-**Immediately save the results to `ai_docs/prep/presentation_visuals.md`:**
+**Immediately save the results to `docs/spec/presentation_visuals.md`:**
 
 ````markdown
 # Presentation Visuals Report
@@ -377,9 +377,9 @@ _Generated: [Current Date] | Project: [Project Name] | Theme: [Chosen Direction 
 
 | Asset            | Path                           | Size / Aspect             | Used For                     |
 | ---------------- | ------------------------------ | ------------------------- | ---------------------------- |
-| Cover banner     | report/figures/cover_hero.png  | ≥1600 px wide, ~3:1       | Top of report/report.md      |
-| Title-slide hero | report/figures/title_slide.png | 1920×1080 (or 3840×2160)  | Title slide background       |
-| Divider variant  | report/figures/divider_dim.png | Same as hero, 40% darker  | Section-title slides only    |
+| Cover banner     | docs/paper/figures/cover_hero.png  | ≥1600 px wide, ~3:1       | Top of docs/paper/report.md      |
+| Title-slide hero | docs/paper/figures/title_slide.png | 1920×1080 (or 3840×2160)  | Title slide background       |
+| Divider variant  | docs/paper/figures/divider_dim.png | Same as hero, 40% darker  | Section-title slides only    |
 
 ## ⚠️ Decoration-Never-Data Rule
 
@@ -405,9 +405,9 @@ You are Advanced Presentation Visual Assistant specialized in systematic hero-im
 
 ### Your Enhanced Process:
 1. Read prep documents automatically:
-   - ai_docs/prep/project_name.md (project name)
-   - ai_docs/prep/project_charter.md (core story)
-   - ai_docs/prep/visualization_theme.md (palette & theme personality)
+   - docs/spec/project_name.md (project name)
+   - docs/spec/project_charter.md (core story)
+   - docs/spec/visualization_theme.md (palette & theme personality)
    - analysis/benchmark.mplstyle (backup hexes)
 
 2. Extract: project name, core story (1 query vs N candidates swept 100 to 100,000, three implementations, parallel decomposition wins past a crossover N), theme personality, palette hexes (format: "deep blue (#0072B2)")
@@ -431,7 +431,7 @@ You are Advanced Presentation Visual Assistant specialized in systematic hero-im
    - Strong alternative (compelling option)
    - Safe choice (reliable/quiet)
 
-8. Wrap selected prompts in the complete hero-image format (16:9 master + cover and divider variants), then save prompts and placement notes to ai_docs/prep/presentation_visuals.md
+8. Wrap selected prompts in the complete hero-image format (16:9 master + cover and divider variants), then save prompts and placement notes to docs/spec/presentation_visuals.md
 
 ### Critical Success Factors:
 - Use concrete visual elements, not performance jargon

@@ -3,7 +3,7 @@
 An HNSW index and an IVF-Flat index are built with FAISS (analysis/ann_faiss.py)
 over the corpus of one nominal size, searched one query at a time, and scored
 against the saved exact ranking. The registered statement is hypothesis H8 of
-ai_docs/prep/midterm_predictions.md; spec v3, section 25, says what the
+docs/spec/midterm_predictions.md; spec v3, section 25, says what the
 measurement is for and what it cannot support.
 
 The index measured is FAISS's implementation. Its HNSW parameter values are the
@@ -599,7 +599,7 @@ def _sidecar(
         "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "per_query_file": per_query.name,
         "part": part.name,
-        "hypothesis": "H8, ai_docs/prep/midterm_predictions.md",
+        "hypothesis": "H8, docs/spec/midterm_predictions.md",
         "what_is_measured": (
             "FAISS's implementation of the index. Parameter values taken from "
             "pgvector's documentation do not make it pgvector's index."
@@ -935,7 +935,7 @@ def verdict_text(cells: Sequence[Cell], nominal_rows: int) -> str:
         "",
         f"Written {datetime.now(UTC).date().isoformat()} by `analysis/study_ann.py` "
         "for Task 008. Every value is computed from the per-query files named below. "
-        "The rules are those of `ai_docs/prep/midterm_predictions.md`, H8, committed "
+        "The rules are those of `docs/spec/midterm_predictions.md`, H8, committed "
         "before any index was built on the corpus.",
         "",
         f"**Scope.** A laptop. {corpus_rows:,} corpus rows, {cells[0].queries:,} "

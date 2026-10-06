@@ -136,7 +136,7 @@ Current Flow: [How a results CSV becomes stats/figures today]
 Entry Point: [e.g., `uv run python analysis/analyze.py results/latest.csv`]
 Processing Steps: [load → validate columns → group by implementation and n_candidates → aggregate → print/plot]
 Data Contract: [Which CSV columns are required; produced by the benchmark binary (default `vecsim`) at each sweep point N]
-Output: [Console stats table; figures written to report/figures/ (time-vs-N, speedup-vs-N, timing breakdown)]
+Output: [Console stats table; figures written to docs/paper/figures/ (time-vs-N, speedup-vs-N, timing breakdown)]
 ```
 
 #### Step 4: Function Definition Analysis (CRITICAL)
@@ -328,7 +328,7 @@ Based on this analysis, do you want to proceed with the recommended solution (Op
 <!-- How will you know this is complete and successful? -->
 
 - [ ] [Specific, measurable outcome 1 - e.g., stats table shows mean/median/stddev of total_ms per implementation at each sweep point N]
-- [ ] [Specific, measurable outcome 2 - e.g., speedup chart written to report/figures/speedup.png with labeled axes]
+- [ ] [Specific, measurable outcome 2 - e.g., speedup chart written to docs/paper/figures/speedup.png with labeled axes]
 - [ ] [Specific, measurable outcome 3 - e.g., time-vs-N log-log figure with both crossover points annotated (spec §15.2)]
 
 ---
@@ -339,7 +339,7 @@ Based on this analysis, do you want to proceed with the recommended solution (Op
 
 - **🚨 IMPORTANT: This is an academic analysis codebase in active development**
 - **No backwards compatibility concerns** - feel free to make breaking changes to script interfaces
-- **Figures are regenerable** - `report/figures/` can be rebuilt from the CSVs at any time
+- **Figures are regenerable** - `docs/paper/figures/` can be rebuilt from the CSVs at any time
 - **⚠️ EXCEPTION - recorded measurements are immutable**: `results/*.csv` files are inputs from real benchmark runs - never edit them in place; derived outputs go elsewhere
 - **Users are the student and instructor** - not production users requiring careful migration
 - **Priority: Correct statistics and honest charts** over feature breadth
@@ -368,7 +368,7 @@ Based on this analysis, do you want to proceed with the recommended solution (Op
 <!-- What should the scripts do? -->
 
 - [Requirement 1: `analyze.py` prints mean/median/stddev of run timings per implementation at each sweep point N, speedups vs cpu_serial, per-N transfer fractions, and the two crossover candidate counts (spec §15.2)]
-- [Requirement 2: `plot_results.py` writes the time-vs-N (log-log), speedup-vs-N (kernel-only AND end-to-end definitions), and timing-breakdown figures to report/figures/]
+- [Requirement 2: `plot_results.py` writes the time-vs-N (log-log), speedup-vs-N (kernel-only AND end-to-end definitions), and timing-breakdown figures to docs/paper/figures/]
 - [Requirement 3: When a required column is missing, the script exits with a clear error naming expected vs found columns]
 
 ### Non-Functional Requirements
@@ -501,11 +501,11 @@ def load_results(path: Path) -> pd.DataFrame:
 <!-- The invocations this task adds or changes -->
 
 - [ ] **`uv run python analysis/analyze.py results/[file].csv`** - [Console stats table: per-implementation mean/median/stddev + speedups]
-- [ ] **`uv run python analysis/plot_results.py results/[file].csv --out report/figures/`** - [Timing-breakdown and speedup figures]
+- [ ] **`uv run python analysis/plot_results.py results/[file].csv --out docs/paper/figures/`** - [Timing-breakdown and speedup figures]
 
 ### Upstream Data Contract
 
-**🚨 The CSV producer is the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`). Schema changes on the producing side go through `task_template.md` - never quietly adapt to a "mystery column" without confirming what the binary writes.**
+**🚨 The CSV producer is the benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`). Schema changes on the producing side go through `task_template.md` - never quietly adapt to a "mystery column" without confirming what the binary writes.**
 
 ---
 
@@ -523,7 +523,7 @@ analysis/
 ├── pyproject.toml                    # uv project: pandas, matplotlib + ruff/mypy config
 ├── benchmark.mplstyle                # shared matplotlib style (from 03_generate_visualization_theme.md)
 ├── analyze.py                        # stats: mean/median/stddev per implementation, speedups, validation summary
-├── plot_results.py                   # figures: timing breakdown, speedup chart → report/figures/
+├── plot_results.py                   # figures: timing breakdown, speedup chart → docs/paper/figures/
 └── common.py                         # ONLY if 2+ scripts share loaders/models (create when duplication appears)
 ```
 
@@ -531,7 +531,7 @@ analysis/
 
 - Keep `analysis/` flat while it is 2-3 scripts; introduce a package only when real shared structure forms
 - Shared loading/validation lives in one place (`common.py`) as soon as two scripts need it - never copy-paste the loader
-- Figures always land in `report/figures/`; derived tables go to console (or a separate derived-output location), never into `results/` raw CSVs
+- Figures always land in `docs/paper/figures/`; derived tables go to console (or a separate derived-output location), never into `results/` raw CSVs
 
 ### Files to Modify
 
@@ -654,7 +654,7 @@ uv run mypy analysis/
 ```bash
 # Check for forbidden patterns (run once at end)
 grep -rn "Any" analysis/*.py && echo "❌ Found Any - use specific types"
-grep -rn "plt.show" analysis/*.py && echo "❌ Found plt.show - save figures to report/figures/ (headless-safe)"
+grep -rn "plt.show" analysis/*.py && echo "❌ Found plt.show - save figures to docs/paper/figures/ (headless-safe)"
 grep -rn "pip install" analysis/ && echo "❌ Found pip install - use uv"
 grep -rn "to_csv(" analysis/*.py && echo "⚠️ Verify: derived outputs only - never overwrite recorded results/*.csv"
 ```
@@ -741,7 +741,7 @@ grep -rn "to_csv(" analysis/*.py && echo "⚠️ Verify: derived outputs only - 
   👤 USER TESTING:
   1. uv run python analysis/analyze.py results/[latest].csv
      → Check the stats table: means/medians/stddevs plausible? speedups match expectations?
-  2. uv run python analysis/plot_results.py results/[latest].csv --out report/figures/
+  2. uv run python analysis/plot_results.py results/[latest].csv --out docs/paper/figures/
      → Open the figures: labels and units legible? axes honest (no truncated axes exaggerating speedups)?
        Does the chart tell the same story as the numbers?
   ```
@@ -835,7 +835,7 @@ Before implementing any changes, the AI must systematically analyze potential se
 #### 1. **Breaking Changes Analysis**
 
 - [ ] **CSV Contract Assumptions:** Does this change assume columns the benchmark binary doesn't write yet? (Coordinate via `task_template.md`)
-- [ ] **Figure Filenames/Paths:** Does `report/report.md` reference figure files whose names or contents this change alters?
+- [ ] **Figure Filenames/Paths:** Does `docs/paper/report.md` reference figure files whose names or contents this change alters?
 - [ ] **Shared Helper Dependencies:** Which scripts consume the loader/stats functions being changed?
 
 #### 2. **Reported-Numbers Implications**
@@ -856,7 +856,7 @@ Before implementing any changes, the AI must systematically analyze potential se
 
 These issues must be brought to the user's attention before implementation:
 
-- [ ] **Previously Reported Numbers Change:** The modification alters figures or statistics already in `report/` - they must be regenerated and the change disclosed
+- [ ] **Previously Reported Numbers Change:** The modification alters figures or statistics already in `docs/paper/` - they must be regenerated and the change disclosed
 - [ ] **Statistics Methodology Change:** Mean→median, run exclusion, or warmup handling changes without documentation
 - [ ] **Schema Assumptions Break Recorded Data:** The change cannot parse existing `results/*.csv` files
 - [ ] **Writes Into Recorded Results:** Any operation that would modify `results/*.csv` in place
@@ -874,7 +874,7 @@ When a user requests any new Python analysis feature, improvement, or significan
 2. **ANALYZE EXISTING CODEBASE** (🟡🔴 only) - Understand current scripts, the CSV contract, and established patterns FIRST
 3. **EVALUATE STRATEGIC NEED** (🟡🔴 only) - Determine if multiple solutions exist or if it's straightforward
 4. **STRATEGIC ANALYSIS** (🟡🔴 only) - Present solution options with pros/cons and get user direction
-5. **CREATE APPROPRIATELY-SIZED TASK DOCUMENT** in `ai_docs/tasks/` using the right sections for complexity level
+5. **CREATE APPROPRIATELY-SIZED TASK DOCUMENT** in `docs/tasks/` using the right sections for complexity level
 6. **🚨 PRESENT TASK DOCUMENT WITH A/B/C OPTIONS** - Combined approval and implementation choice step
 7. **IMPLEMENT THE FEATURE** only after user chooses option B
 
@@ -920,7 +920,7 @@ Step 5 combines task document presentation with implementation options:
    - [ ] **🟢 SIMPLE: Use sections 1,4,10,11 only** (~150 lines)
    - [ ] **🟡 STANDARD: Use sections 1,2,3,4,6,8,10,11** (~400 lines)
    - [ ] **🔴 COMPLEX: Use all sections** (~600+ lines)
-   - [ ] **🔢 FIND LATEST TASK NUMBER**: Use `list_dir` to examine ai_docs/tasks/
+   - [ ] **🔢 FIND LATEST TASK NUMBER**: Use `list_dir` to examine docs/tasks/
    - [ ] **Name the file** using the pattern `XXX_brief_task_name.md`
 
 5. **PRESENT TASK DOCUMENT & IMPLEMENTATION OPTIONS (Required)**
@@ -996,7 +996,7 @@ Step 5 combines task document presentation with implementation options:
 
 - [ ] **Headline statistic:** "Should speedups be computed from means or medians? The report will quote this number."
 - [ ] **Figure set:** "Timing-breakdown stacked bars plus a speedup bar chart - is that the full set the report needs?"
-- [ ] **Output policy:** "Overwrite `report/figures/*.png` in place, or version the filenames?"
+- [ ] **Output policy:** "Overwrite `docs/paper/figures/*.png` in place, or version the filenames?"
 
 **🚨 For typed patterns and code quality standards, see Section 10 "Code Quality Standards"**
 
@@ -1075,8 +1075,8 @@ Step 5 combines task document presentation with implementation options:
 
 ### Research Links
 
-- [Project spec: `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` - §16 (measurements) defines what the CSVs contain]
-- [Visualization theme: `ai_docs/prep/visualization_theme.md` and `analysis/benchmark.mplstyle`]
+- [Project spec: `docs/spec/spec_v1.md` - §16 (measurements) defines what the CSVs contain]
+- [Visualization theme: `docs/spec/visualization_theme.md` and `analysis/benchmark.mplstyle`]
 - [pandas user guide - groupby/aggregation]
 - [matplotlib documentation - style sheets, `savefig`]
 
@@ -1095,7 +1095,7 @@ Step 5 combines task document presentation with implementation options:
 - **FOCUS ON PROBLEM → SOLUTION → IMPLEMENTATION** - Skip unnecessary analysis for simple changes
 - **FOLLOW SECTION 10 CODE QUALITY STANDARDS** - Complete requirements for typed pandas/matplotlib code
 - **ALWAYS USE UV** for dependency management
-- **NEVER EDIT RECORDED `results/*.csv`** - derived outputs live in console output or `report/figures/`
+- **NEVER EDIT RECORDED `results/*.csv`** - derived outputs live in console output or `docs/paper/figures/`
 - **FOR C++/CUDA WORK** (`src/`, `include/`, `Makefile`, the CSV writer) **USE `task_template.md`**
 
 ---

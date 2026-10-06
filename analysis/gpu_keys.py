@@ -2,7 +2,7 @@ r"""Result keys of the GPU measurements, for analysis/make_results_tex.py.
 
 Calibration, H1, H2, H6, H7, the tree kernel and the platform, computed from
 the files jobs C0, C1 and C2 write to results/ and from nothing else. The
-registered tests are those of ai_docs/prep/midterm_predictions.md; where that
+registered tests are those of docs/spec/midterm_predictions.md; where that
 file and a looser description differ, that file wins.
 
 Which file feeds which keys:
@@ -65,7 +65,7 @@ from .predict_times import (
     time_scale,
 )
 
-# Refutation thresholds, as registered in ai_docs/prep/midterm_predictions.md.
+# Refutation thresholds, as registered in docs/spec/midterm_predictions.md.
 H1_TOLERANCE: Final = 0.20  # D > 0.20 refutes; D < -0.20 is a calibration failure
 H1_RATIO_FLOOR: Final = 3.0  # upper end of the interval of R(N) below 3.0 refutes
 H1_SMALL_N_RATIO: Final = 1.5  # R(N) <= 1.5 at N <= 10^3: registered, no rule

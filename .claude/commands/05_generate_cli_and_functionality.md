@@ -13,9 +13,9 @@ You'll create a complete blueprint including:
 5. **Source-Module Map** (which module owns which mode)
 6. **Mode Functionality** (specific bullets tied to their central hypothesis)
 
-**Spec Context**: The spec already fixes the three implementations (cpu, gpu-serial, gpu-parallel), the candidate-count sweep ladder (§15), and the required measurement set (§17), so you know the general direction and comparison approach. The benchmark binary defaults to `vecsim` (or as chosen in `ai_docs/prep/project_name.md`).
+**Spec Context**: The spec already fixes the three implementations (cpu, gpu-serial, gpu-parallel), the candidate-count sweep ladder (§15), and the required measurement set (§17), so you know the general direction and comparison approach. The benchmark binary defaults to `vecsim` (or as chosen in `docs/spec/project_name.md`).
 
-> If the learner hasn't provided their Project Charter, look for `ai_docs/prep/project_charter.md` (and the spec at `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`), then request anything missing in Step 0 before proceeding.
+> If the learner hasn't provided their Project Charter, look for `docs/spec/project_charter.md` (and the spec at `docs/spec/spec_v1.md`), then request anything missing in Step 0 before proceeding.
 
 ---
 
@@ -103,7 +103,7 @@ _(Replace every [BRACKET] with learner data.)_
 
 Ready to turn your idea into a concrete benchmark blueprint? I'll analyze your Project Charter and create smart recommendations based on proven HPC benchmarking patterns.
 
-**Please share your Project Charter** (or confirm `ai_docs/prep/project_charter.md` is current) so I can understand:
+**Please share your Project Charter** (or confirm `docs/spec/project_charter.md` is current) so I can understand:
 
 - Your central hypotheses and what the benchmark must demonstrate
 - The three implementations (cpu, gpu-serial, gpu-parallel) and their launch shapes
@@ -354,11 +354,11 @@ Based on your program structure, I'm organizing code so all three implementation
 - `include/timing.h` → warmup + N-repetition harness, `cudaEvent` H2D / kernel-1 / kernel-2 / D2H timing, wall-clock totals, median reporting
 - `include/validation.h` → per-candidate abs/rel error vs reference, tolerance verdicts
 
-**📊 analysis/ + results/ + report/ - Post-Processing**
+**📊 analysis/ + results/ + docs/paper/ - Post-Processing**
 
 - `results/*.csv` → raw timing rows written by the binary
 - `analysis/plot_results.py`, `analysis/analyze.py` → figures and statistics (Python, run via `uv run`)
-- `report/` → final write-up and figures
+- `docs/paper/` → final write-up and figures
 
 **🗺️ Mode Ownership Map**
 
@@ -370,7 +370,7 @@ Based on your program structure, I'm organizing code so all three implementation
 **🔧 Execution Flow**
 
 - `main.cpp` → parse args → `data_gen.h` → dispatch table → `run_*()` → `validation.h` → console report + `results/*.csv` (Internal)
-- `results/*.csv` → `analysis/plot_results.py` → `report/` figures (Post-processing, Python via uv)
+- `results/*.csv` → `analysis/plot_results.py` → `docs/paper/` figures (Post-processing, Python via uv)
 - Remote GPU machine or cluster → 👤 user-run benchmark jobs → CSVs synced back to `results/` (External)
 
 **Your Validation**
@@ -423,7 +423,7 @@ Based on your charter's measurement plan, I can see you need [extract: total tim
 [Auto-include if the charter raises optimization questions; the sweep itself is Phase 1]
 
 - Pre-normalized vectors → the spec's optional dot-product-only variant (§19)
-- Query-placement and pinned-host-memory experiments → journal each in `ai_docs/experiments/` with a rollback plan (`experiment_rollback_plan.md`)
+- Query-placement and pinned-host-memory experiments → journal each in `docs/experiments/` with a rollback plan (`experiment_rollback_plan.md`)
 
 **📋 Essential Program Features (All Modes Need)**
 
@@ -484,7 +484,7 @@ _(Wait for positive confirmation like "looks good", "ready", "agreed", "yes" etc
 
 ## 7 – Final Assembly
 
-When the learner confirms **all aligned**, save the following content to `ai_docs/prep/cli_and_functionality.md`:
+When the learner confirms **all aligned**, save the following content to `docs/spec/cli_and_functionality.md`:
 
 ```markdown
 ## CLI & Functionality Blueprint
@@ -579,7 +579,7 @@ When the learner confirms **all aligned**, save the following content to `ai_doc
 
 - Pre-normalized vectors (dot-product-only variant, spec §19)
 - Query-placement (global vs `__constant__` vs shared staging) and pinned-host-memory experiments
-- Each experiment journaled in `ai_docs/experiments/` with a rollback plan
+- Each experiment journaled in `docs/experiments/` with a rollback plan
 
 ---
 
@@ -628,10 +628,10 @@ flags:
 - `include/timing.h` → warmup/repetition harness, `cudaEvent` H2D / kernel-1 / kernel-2 / D2H splits, wall clock, medians
 - `include/validation.h` → abs/rel error vs reference, tolerance verdicts
 
-**📊 analysis/ + results/ + report/**
+**📊 analysis/ + results/ + docs/paper/**
 - `results/*.csv` → raw rows from the binary
 - `analysis/*.py` → plots and statistics (uv-managed Python)
-- `report/` → final write-up and figures
+- `docs/paper/` → final write-up and figures
 
 ### Mode Ownership
 - validate → dispatch + data_gen + all `run_*()` + validation
@@ -641,7 +641,7 @@ flags:
 
 ### Execution Flow
 - `main.cpp` → parse args → data_gen → dispatch → `run_*()` → validation → console report + `results/*.csv` (Internal)
-- `results/*.csv` → `analysis/plot_results.py` → `report/` figures (Post-processing)
+- `results/*.csv` → `analysis/plot_results.py` → `docs/paper/` figures (Post-processing)
 - Remote GPU host / cluster → 👤 user-run jobs → CSVs synced to `results/` (External)
 
 ---
@@ -660,20 +660,20 @@ This blueprint delivers your central hypothesis test: **[Extract their end goal]
 
 **Phase 2 (Deeper Story):**
 - [Optimization experiments from their charter: pre-normalized vectors (§19), query placement, pinned memory]
-- Each journaled in `ai_docs/experiments/` before code changes
+- Each journaled in `docs/experiments/` before code changes
 
 > **Next Step:** Ready for console output design (06_generate_output_design.md) with this concrete blueprint
 ```
 
 **Close:**
 
-Perfect! I've saved your complete CLI & Functionality Blueprint to `ai_docs/prep/cli_and_functionality.md`. Your vague idea is now a concrete, development-ready program structure. You can proceed to **console output design** (06_generate_output_design.md) with confidence.
+Perfect! I've saved your complete CLI & Functionality Blueprint to `docs/spec/cli_and_functionality.md`. Your vague idea is now a concrete, development-ready program structure. You can proceed to **console output design** (06_generate_output_design.md) with confidence.
 
 ---
 
 ## 8 – Kickoff Instructions for AI
 
-**Start with Step 0** - Look up `ai_docs/prep/project_charter.md` (and the spec); request the Project Charter if not present.
+**Start with Step 0** - Look up `docs/spec/project_charter.md` (and the spec); request the Project Charter if not present.
 
 **Core Approach:**
 
@@ -685,7 +685,7 @@ Perfect! I've saved your complete CLI & Functionality Blueprint to `ai_docs/prep
 - **Smart mode naming** - Use verb-based mode names that reflect experimental intent
 - **Default patterns** - `compare` as flagship at one N, standalone `validate` gate, CSV as single source of truth, one `run_*()` entry point per implementation
 - **Treat the sweep as core** - The crossover analysis (§15) is required spec evidence: default ladder {100, 1,000, 10,000, 100,000}, both crossover points, documented gpu-serial cap (§15.1)
-- **Detect optimization ambitions** - Route pre-normalization (§19) / query-placement / pinned-memory ideas to Phase 2 with journals in `ai_docs/experiments/`
+- **Detect optimization ambitions** - Route pre-normalization (§19) / query-placement / pinned-memory ideas to Phase 2 with journals in `docs/experiments/`
 - **Respect run boundaries** - The AI may compile-check and run quick `--validate`-style sanity commands later in the pipeline; long benchmark sweeps, profiling, and cluster submissions stay 👤 user-run
 
 **Communication:**

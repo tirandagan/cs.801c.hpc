@@ -381,7 +381,7 @@ For files that were removed:
 ### Binary Files
 For non-text files (images, etc.):
 ```markdown
-### 📄 report/figures/results-2-speedup.png
+### 📄 docs/paper/figures/results-2-speedup.png
 
 **Summary:** Regenerated speedup figure from the latest benchmark results CSV.
 

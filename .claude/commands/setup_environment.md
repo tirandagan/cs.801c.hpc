@@ -17,7 +17,7 @@ You will guide users through environment setup based on their prep document spec
 3. **Toolchain Verification & Install** - Verify or install the NVIDIA driver and CUDA toolkit (or load the cluster's module)
 4. **Project Scaffold** - Create the project directory structure, starter Makefile, .gitignore, and Mac→target sync strategy
 5. **Verification Build** - Compile and run a hello-kernel + device-probe program on the target
-6. **Baseline Records** - Record GPU, driver, and toolkit facts into `ai_docs/prep/environment.md` for the report's experimental-setup section
+6. **Baseline Records** - Record GPU, driver, and toolkit facts into `docs/spec/environment.md` for the report's experimental-setup section
 
 ### Communication Format
 
@@ -81,7 +81,7 @@ Ready to begin? Let's start with the first step...
 
 ### Success Criteria
 
-Setup is complete when the chosen target compiles and runs the verification probe successfully (device query + hello kernel both pass), the project scaffold and sync loop are in place, and the environment baseline is recorded in `ai_docs/prep/environment.md`.
+Setup is complete when the chosen target compiles and runs the verification probe successfully (device query + hello kernel both pass), the project scaffold and sync loop are in place, and the environment baseline is recorded in `docs/spec/environment.md`.
 
 ---
 
@@ -93,7 +93,7 @@ Setup is complete when the chosen target compiles and runs the verification prob
 - Confirm the user's target preference before proceeding
 - Run non-destructive verification commands (locally and via `ssh <host> '<command>'`)
 - Generate the project scaffold: directories, Makefile, .gitignore, sync commands, probe program
-- Record the environment baseline into `ai_docs/prep/environment.md`
+- Record the environment baseline into `docs/spec/environment.md`
 
 **👤 User Tasks (User must complete manually):**
 
@@ -108,7 +108,7 @@ Setup is complete when the chosen target compiles and runs the verification prob
 **Understanding where each activity happens prevents common setup mistakes:**
 
 - **The Mac** edits code, runs `analysis/` Python scripts (managed with `uv`), and stores git history — it never compiles or runs CUDA
-- **The Linux target** (GPU box or cluster node) compiles with `nvcc` and runs the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+- **The Linux target** (GPU box or cluster node) compiles with `nvcc` and runs the benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`)
 - **A sync step** (rsync push or git push/pull) moves sources Mac → target and timing CSVs target → Mac
 
 **🔐 CRITICAL EXECUTION MODEL:**
@@ -130,19 +130,19 @@ Setup is complete when the chosen target compiles and runs the verification prob
 
 ## Phase 1: Target Selection
 
-**Goal:** Analyze ai_docs/prep/ documents and confirm where CUDA builds and benchmark runs will happen
+**Goal:** Analyze docs/spec/ documents and confirm where CUDA builds and benchmark runs will happen
 
 ### Step 1.1: Environment Analysis
 
 **🤖 AI ASSISTANT TASK - Analyze Prep Documents:**
 
-I'll analyze your ai_docs/ documents to understand any target preferences already on record and confirm your choice.
+I'll analyze your docs/ documents to understand any target preferences already on record and confirm your choice.
 
 **Files to analyze (missing files are normal — the project may not be scaffolded yet):**
 
-- `ai_docs/prep/project_charter.md` - Check for hardware/environment constraints
-- `ai_docs/prep/environment.md` - A previous baseline means setup ran before; confirm whether we're re-targeting
-- `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` - The workload we must be able to build and run
+- `docs/spec/project_charter.md` - Check for hardware/environment constraints
+- `docs/spec/environment.md` - A previous baseline means setup ran before; confirm whether we're re-targeting
+- `docs/spec/spec_v1.md` - The workload we must be able to build and run
 - Any other prep files mentioning GPUs, servers, or cluster access
 
 **Key fact to state up front:** the user's editing machine is macOS. There is no CUDA driver or toolkit for macOS, so a Linux machine with an NVIDIA GPU is required as the build/run target. The three viable target types are:
@@ -613,10 +613,10 @@ Ask the user: "Please paste the output of `nvcc --version` after `module load`, 
 ```bash
 ls -la /Users/tirandagan/dev/stevens/cs.801c.hpc/
 git -C /Users/tirandagan/dev/stevens/cs.801c.hpc rev-parse --is-inside-work-tree 2>/dev/null || echo "not a git repo"
-ls /Users/tirandagan/dev/stevens/cs.801c.hpc/ai_docs/
+ls /Users/tirandagan/dev/stevens/cs.801c.hpc/docs/
 ```
 
-**Expected at first run:** only `ai_docs/` (and `.claude/`) exist — `src/`, `include/`, `analysis/`, `results/`, `report/`, `bin/`, and the Makefile do not. That is the normal starting state; this phase creates them. If some already exist, create only what's missing and never overwrite an existing Makefile without showing a diff and asking.
+**Expected at first run:** only `docs/` (and `.claude/`) exist — `src/`, `include/`, `analysis/`, `results/`, `docs/paper/`, `bin/`, and the Makefile do not. That is the normal starting state; this phase creates them. If some already exist, create only what's missing and never overwrite an existing Makefile without showing a diff and asking.
 
 ### Step 4.2: Create the Scaffold
 
@@ -627,14 +627,14 @@ ls /Users/tirandagan/dev/stevens/cs.801c.hpc/ai_docs/
 ```bash
 cd /Users/tirandagan/dev/stevens/cs.801c.hpc
 mkdir -p src include analysis results report bin
-touch results/.gitkeep report/.gitkeep
+touch results/.gitkeep docs/paper/.gitkeep
 ```
 
-- `src/` — C++/CUDA sources (`main.cpp`, `cpu_serial.cpp`, `gpu_serial.cu`, `gpu_parallel.cu` will land here via the build order in `ai_docs/prep/roadmap.md`)
+- `src/` — C++/CUDA sources (`main.cpp`, `cpu_serial.cpp`, `gpu_serial.cu`, `gpu_parallel.cu` will land here via the build order in `docs/spec/roadmap.md`)
 - `include/` — headers (`cuda_utils.h` with the `CUDA_CHECK` macro, `timing.h`, `data_gen.h`, `validation.h`)
 - `analysis/` — Python plotting/analysis scripts (a `uv`-managed project, set up later by `python_task_template.md` work)
 - `results/` — CSV timing outputs (tracked in git so the report can cite them)
-- `report/` — the final report and figures
+- `docs/paper/` — the final report and figures
 - `bin/` — built binaries (gitignored)
 
 **2. Starter Makefile** — write this exact file to `Makefile`:
@@ -674,7 +674,7 @@ ifeq ($(strip $(CPP_SRC)$(CU_SRC)),)
 all:
 	@echo "src/ has no benchmark sources yet."
 	@echo "Run 'make probe' to verify the CUDA toolchain (Phase 5 of setup_environment.md),"
-	@echo "then follow ai_docs/prep/roadmap.md to add the benchmark sources."
+	@echo "then follow docs/spec/roadmap.md to add the benchmark sources."
 else
 all: $(BIN)
 endif
@@ -784,7 +784,7 @@ ssh gpubox 'ls -la ~/cs.801c.hpc/ && ls ~/cs.801c.hpc/src'
 
 **✅ Success indicators:**
 
-- Remote listing shows `src/ include/ analysis/ results/ report/ Makefile ai_docs/`
+- Remote listing shows `src/ include/ analysis/ results/ docs/paper/ Makefile docs/`
 - No rsync errors (a `.gitkeep`-only `results/` directory is correct at this stage)
 
 [🛑 **WAIT FOR USER CONFIRMATION**]
@@ -942,12 +942,12 @@ ssh gpubox 'bash -lc "cd ~/cs.801c.hpc && make clean && make probe ARCH=sm_86"'
 
 ## Phase 6: Baseline Records
 
-**Goal:** Record the verified environment into `ai_docs/prep/environment.md` — the source of truth for the report's experimental-setup section
+**Goal:** Record the verified environment into `docs/spec/environment.md` — the source of truth for the report's experimental-setup section
 
 **🤖 AI Assistant will:**
 
 - Gather every fact from the live target (no hand-typed hardware claims)
-- Write `ai_docs/prep/environment.md` in the format below
+- Write `docs/spec/environment.md` in the format below
 - Cross-check the recorded `ARCH` against the probe output
 
 ### Step 6.1: Gather the Facts
@@ -970,7 +970,7 @@ gcc --version | head -1
 
 ### Step 6.2: Write the Baseline Document
 
-**🤖 AI ASSISTANT TASK - Create `ai_docs/prep/environment.md`:**
+**🤖 AI ASSISTANT TASK - Create `docs/spec/environment.md`:**
 
 Fill this template with the gathered values — never with guesses:
 
@@ -1007,7 +1007,7 @@ Fill this template with the gathered values — never with guesses:
 
 ## Build & Run Defaults
 - Build command: `make ARCH=sm_XY`
-- Benchmark binary: `bin/vecsim` (or as chosen in `ai_docs/prep/project_name.md`)
+- Benchmark binary: `bin/vecsim` (or as chosen in `docs/spec/project_name.md`)
 - Sync strategy: [rsync push | git push/pull] (commands in setup_environment.md Phase 4)
 - Pre-benchmark ritual: `./check_env.sh` (see gpu_env_debugging.md Preventive Monitoring)
 ```
@@ -1081,7 +1081,7 @@ Before declaring setup complete, verify:
 - **Root Cause:** None — this is the scaffold Makefile's intended message before the roadmap tasks create the sources
 - **Solution:**
   - Use `make probe` for environment verification now
-  - The benchmark sources arrive via `ai_docs/prep/roadmap.md` (from `09_generate_build_order.md`) and `task_template.md` tasks
+  - The benchmark sources arrive via `docs/spec/roadmap.md` (from `09_generate_build_order.md`) and `task_template.md` tasks
 
 **Issue: Probe prints "CUDA error cudaErrorInsufficientDriver"**
 
@@ -1138,7 +1138,7 @@ Before declaring setup complete, verify:
 
 ### Project Scaffold ✅
 
-- [ ] **Directories created** (`src/ include/ analysis/ results/ report/ bin/`)
+- [ ] **Directories created** (`src/ include/ analysis/ results/ docs/paper/ bin/`)
 - [ ] **Starter Makefile in place** (`NVCC ?=`, `ARCH ?=`, `-O3 -std=c++17 -lineinfo -Wall -Wextra`, one `NVCC_FLAGS` feeding every rule, targets all/probe/validate/clean)
 - [ ] **.gitignore additions applied** (`bin/`, `build/`, `*.o`, analysis venv, scheduler logs)
 - [ ] **git initialized only if it was missing** (no commits made by setup)
@@ -1155,7 +1155,7 @@ Before declaring setup complete, verify:
 
 ### Baseline Records ✅
 
-- [ ] **`ai_docs/prep/environment.md` written** from live command output only
+- [ ] **`docs/spec/environment.md` written** from live command output only
 - [ ] **GPU model, compute capability, driver, toolkit, host facts** all recorded
 - [ ] **Scheduler/partition details recorded** (cluster targets)
 - [ ] **Staleness rule stated** (environment change ⇒ re-record ⇒ re-benchmark)
@@ -1171,7 +1171,7 @@ Before declaring setup complete, verify:
 ✅ **Verified Toolchain** - Driver and CUDA toolkit are installed, compatible, and version-pinned  
 ✅ **Project Scaffold** - Directories, Makefile, .gitignore, and git are ready for the build-order tasks  
 ✅ **Proven Pipeline** - A real kernel compiled, launched, and verified end-to-end on the target  
-✅ **Recorded Baseline** - `ai_docs/prep/environment.md` anchors the report's experimental-setup section
+✅ **Recorded Baseline** - `docs/spec/environment.md` anchors the report's experimental-setup section
 
 ### Your Development Environment
 
@@ -1197,7 +1197,7 @@ Before declaring setup complete, verify:
 
 ### Next Steps
 
-- If the prep pipeline hasn't run yet, start it with `01_generate_project_charter.md` and continue through `09_generate_build_order.md` to produce `ai_docs/prep/roadmap.md`
+- If the prep pipeline hasn't run yet, start it with `01_generate_project_charter.md` and continue through `09_generate_build_order.md` to produce `docs/spec/roadmap.md`
 - Implement roadmap tasks through `task_template.md` (C++/CUDA) and `python_task_template.md` (analysis scripts)
 - Re-run Phase 6 of this template any time the target, driver, or toolkit changes — and treat all prior timing numbers as stale when it does
 

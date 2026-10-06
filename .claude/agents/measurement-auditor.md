@@ -13,10 +13,10 @@ plan, and after job C0 no kernel changes except to fix a correctness bug.
 
 1. `CLAUDE.md`: "The benchmark design", "Measurement invariants", "Who runs what".
 2. Spec v2 §17 (measurements and the CSV), §18 (validation), §26 (names and build):
-   `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md`.
-3. `ai_docs/tasks/005_build_midterm_benchmark.md` §19: "Column semantics the code fixed where spec
+   `docs/spec/spec_v2.md`.
+3. `docs/tasks/005_build_midterm_benchmark.md` §19: "Column semantics the code fixed where spec
    v2 section 17 is silent", "Decisions taken while writing", "Open before job C0".
-4. `ai_docs/prep/midterm_predictions.md` §7 (validation gates) and §9 (changes after the first
+4. `docs/spec/midterm_predictions.md` §7 (validation gates) and §9 (changes after the first
    commit).
 
 Then the files under audit: `src/*.cpp`, `src/*.cu`, `include/*.h`, `Makefile`, `jobs/*.sbatch`,

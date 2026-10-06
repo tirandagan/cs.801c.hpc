@@ -16,11 +16,11 @@ and is superseded.
 
 | What | Where |
 |---|---|
-| The design, the arms, validation, data reduction, names and build | `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` §13 to §18, §22 to §24, §26 |
+| The design, the arms, validation, data reduction, names and build | `docs/spec/spec_v2.md` §13 to §18, §22 to §24, §26 |
 | Project rules, measurement invariants, "Who runs what" | `CLAUDE.md` |
-| Course principles mapped onto this benchmark | `ai_docs/docs/course_slides/course_knowledge_base.md` |
-| How the code is laid out, what each arm does, column semantics, what is still open | `ai_docs/tasks/005_build_midterm_benchmark.md` §7 to §10 and §19 |
-| The cluster | `ai_docs/docs/jarvis/README.md` |
+| Course principles mapped onto this benchmark | `docs/course/course_knowledge_base.md` |
+| How the code is laid out, what each arm does, column semantics, what is still open | `docs/tasks/005_build_midterm_benchmark.md` §7 to §10 and §19 |
+| The cluster | `docs/jarvis/README.md` |
 
 When this file and spec v2 disagree, spec v2 wins. Where the spec is silent, Task 005 §19 records
 the decisions the code took.
@@ -149,11 +149,11 @@ CPU arms
 
 Before any change to kernel logic, launch geometry, memory layout, compile flags or the timing
 harness: classify it, snapshot a baseline (a user-run sweep), write
-`ai_docs/experiments/NNN_name/rollback.md`, and only then edit. Route through
+`docs/experiments/NNN_name/rollback.md`, and only then edit. Route through
 `.claude/commands/improve_performance.md`; `refactor_cuda.md` is for performance-neutral moves
 only. Until job C1 has run there is no baseline to protect; after job C0 no kernel changes except
 to fix a correctness bug. Ideas such as `__dp4a`, a popcount scan, a `__constant__` query or a
-block-size sweep belong in `ai_docs/experiments/`, never inline in a task.
+block-size sweep belong in `docs/experiments/`, never inline in a task.
 
 ## Review checklist
 

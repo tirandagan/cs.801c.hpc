@@ -27,7 +27,7 @@
 #     other flags would fabricate them. Never add a per-file flag.
 #   - Every source goes through $(NVCC), .cpp files too.
 #   - No -G and no --use_fast_math. Either one is an experiment with a rollback
-#     plan (ai_docs/experiments/), never an edit here.
+#     plan (docs/experiments/), never an edit here.
 #   - Never hand-compose an nvcc line to build the project. The one exception
 #     is a syntax check of a single file while editing:
 #         nvcc -O3 -std=c++17 -Iinclude -Ibuild -c src/gpu_warp.cu -o /dev/null

@@ -16,9 +16,9 @@ superseded.
 | What | Where |
 |---|---|
 | Paths, sizes, seeds, file kinds, the schema, the model constants | `analysis/config.py`, the single source; nothing else hard-codes a path or a size |
-| The results pipeline and the paper's macro | `ai_docs/tasks/006_create_midterm_paper_draft.md` §9 and Phase 4 |
-| Statistics rules, hypotheses, thresholds | `ai_docs/prep/midterm_predictions.md` §1, §3, §4 |
-| What the offline study found | `ai_docs/tasks/004_build_offline_fidelity_study.md` §12, `results/offline/VERDICT.md` |
+| The results pipeline and the paper's macro | `docs/tasks/006_create_midterm_paper_draft.md` §9 and Phase 4 |
+| Statistics rules, hypotheses, thresholds | `docs/spec/midterm_predictions.md` §1, §3, §4 |
+| What the offline study found | `docs/tasks/004_build_offline_fidelity_study.md` §12, `results/offline/VERDICT.md` |
 | Spec: sweep and scopes, measurements, data reduction, offline study | spec v2 §15, §17, §22, §25 |
 | Project rules for Python, figures and results | `CLAUDE.md`, "Results, CSV, and figures" and the Python rules under "Build and run" |
 
@@ -41,8 +41,8 @@ Never `pip install`, never bare `python`, `ruff` or `mypy`. Dependencies go into
 | `load_results.py` | typed readers of `bin/vecsim`'s results and calibration files; `newest()`, `same_job()`; raises on a missing column, a bad value or a bound violation; `NotMeasured` for a value a well-formed file does not hold |
 | `analyze.py` | per configuration: median, order-statistic 95% interval, minimum of each derived quantity (`kernel`, `resident`, `streamed`, `composed`, `wall`); holds the shared interval and bootstrap functions |
 | `predict_times.py` | the bytes model; prints the predictions file's §8 rows from a calibration file; reads no results file |
-| `make_results_tex.py` | the only writer of `report/midterm/generated/results.tex`: one `\defresult{key}{value}` per line, sorted, byte-deterministic; `--check` lists keys the paper uses that nothing defines |
-| `plot_paper.py` | the paper's data figures, vector PDF at column width, into `report/midterm/figures/results-<n>-<slug>.pdf` |
+| `make_results_tex.py` | the only writer of `docs/paper/midterm/generated/results.tex`: one `\defresult{key}{value}` per line, sorted, byte-deterministic; `--check` lists keys the paper uses that nothing defines |
+| `plot_paper.py` | the paper's data figures, vector PDF at column width, into `docs/paper/midterm/figures/results-<n>-<slug>.pdf` |
 | `offline_tables.py` | typed readers of the offline study's tables in `results/offline/` |
 | `quantize.py`, `oracle.py`, `data_real.py` | the reference 8-bit code, the FP64 ranking, the real-embedding shards |
 | `study_error.py`, `study_window.py`, `study_compress.py`, `study_sz.py` | H3, H4, H5 on real embeddings; each refuses to overwrite an existing results file |
@@ -100,7 +100,7 @@ revision. When an API detail matters, look it up through the context7 server ins
 Analysis of an already-recorded CSV, the offline study on the laptop, ruff and mypy: run freely.
 Never run `bin/vecsim` sweeps, `nsys`, `ncu`, `sbatch` or `srun`; the analysis consumes timing
 data and never produces it. Before running a study step or a download, check
-`ai_docs/tasks/004_build_offline_fidelity_study.md` and `results/offline/` for what already exists:
+`docs/tasks/004_build_offline_fidelity_study.md` and `results/offline/` for what already exists:
 the dataset is downloaded and sharded under `data/`, and the 10^6 steps take hours.
 
 ## Review checklist

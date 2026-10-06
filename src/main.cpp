@@ -50,7 +50,7 @@ namespace {
 // Defaults
 // ---------------------------------------------------------------------------
 // The single eps the GPU runs: Task 004's committed, range-fitted value
-// (ai_docs/prep/midterm_predictions.md, section 8).
+// (docs/spec/midterm_predictions.md, section 8).
 constexpr double      kDefaultEps     = 0.0006991303342533862;
 // Window widths from the million-row offline run at K = 10 are 12, 38 and 101.
 constexpr std::size_t kDefaultWindow  = 101;

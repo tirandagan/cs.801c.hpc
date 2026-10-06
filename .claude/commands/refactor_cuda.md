@@ -138,7 +138,7 @@ Present the plan and STOP.
 
 **Do not edit any file until the user explicitly approves.**
 
-**Large-refactor escalation:** If the plan touches all three implementations plus the harness, or spans more than ~3 modules, offer to create a numbered task document in `ai_docs/tasks/` using `task_template.md` so the refactor gets phased execution, its own checklists, and review gates. Analysis-script refactors (`analysis/`) route to `python_task_template.md` instead.
+**Large-refactor escalation:** If the plan touches all three implementations plus the harness, or spans more than ~3 modules, offer to create a numbered task document in `docs/tasks/` using `task_template.md` so the refactor gets phased execution, its own checklists, and review gates. Analysis-script refactors (`analysis/`) route to `python_task_template.md` instead.
 
 ---
 
@@ -157,7 +157,7 @@ Present the plan and STOP.
 ## Step 5: Re-Validate 🤖 AI TASK (sweep is 👤 USER)
 
 1. **Full clean rebuild:** `make clean && make` — zero errors, no new warnings.
-2. **Numerical parity:** run the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`) in quick validate mode:
+2. **Numerical parity:** run the benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`) in quick validate mode:
 
    ```bash
    ./bin/vecsim --validate

@@ -196,12 +196,12 @@ AI Agent: Analyze the project to fill this out.
 - Check `include/` for existing headers (`cuda_utils.h`, `timing.h`, `data_gen.h`, `validation.h`).
 - Check `analysis/` for the uv project that consumes `results/*.csv`.
 - Check `results/` for the current CSV schema.
-- Check `ai_docs/prep/system_architecture.md` and `ai_docs/prep/roadmap.md` for the intended design, if present.
+- Check `docs/spec/system_architecture.md` and `docs/spec/roadmap.md` for the intended design, if present.
 - If the project is not yet scaffolded (no `src/`, no `Makefile`), record that as the current state - it is a normal state early in this project.
 -->
 - **Toolchain & Versions:** [e.g., CUDA Toolkit 12.x (`nvcc`) on the remote GPU machine, g++ host compiler, GNU Make]
 - **Language:** [e.g., C++17 host code, CUDA C++ device code]
-- **Build System:** [e.g., Makefile with `NVCCFLAGS = -O3 -arch=$(ARCH)`; binaries in `bin/` (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`)]
+- **Build System:** [e.g., Makefile with `NVCCFLAGS = -O3 -arch=$(ARCH)`; binaries in `bin/` (default `vecsim`, or as chosen in `docs/spec/project_name.md`)]
 - **GPU Target:** [e.g., `ARCH=sm_86` per Makefile; confirm against `nvidia-smi` on the GPU machine]
 - **Key Architectural Patterns:** [e.g., three interchangeable implementations behind common launcher functions; two-kernel reduction (block-level shared-memory tree, then cross-block); seeded data generation shared by all implementations; CSV results consumed by `analysis/`]
 - **Relevant Existing Headers:** [e.g., `include/cuda_utils.h` for the `CUDA_CHECK` macro, `include/timing.h` for cudaEvent wrappers]
@@ -251,7 +251,7 @@ AI Agent: MANDATORY - Analyze existing helpers before planning any new ones. Reu
 ### Development Mode Context
 - **🚨 IMPORTANT: This is an academic benchmark in active development**
 - **No backwards compatibility concerns** - feel free to make breaking changes
-- **Old timing data is regenerable** - `results/` CSVs can be wiped and re-measured (snapshot a baseline into `ai_docs/experiments/` first whenever a comparison matters)
+- **Old timing data is regenerable** - `results/` CSVs can be wiped and re-measured (snapshot a baseline into `docs/experiments/` first whenever a comparison matters)
 - **Users are the student and instructor** - not production users requiring careful migration
 - **Priority: Measurement correctness and clarity** over feature breadth
 - **Aggressive refactoring allowed** - delete/recreate translation units as needed
@@ -332,8 +332,8 @@ AI Agent: MANDATORY - Analyze existing helpers before planning any new ones. Reu
 **CRITICAL REQUIREMENT:** Before ANY performance-altering change (kernel logic, launch geometry, memory layout, compile flags, timing harness), you MUST create the corresponding rollback plan following the `experiment_rollback_plan.md` template process:
 
 - [ ] **Step 1: Classify the Change** - Confirm whether this task alters performance characteristics or measurement methodology
-- [ ] **Step 2: Snapshot Baseline Timings** - Capture the most recent trusted benchmark output (`results/*.csv`) - or ask the user to produce one - and copy it into `ai_docs/experiments/[NNN_experiment]/baseline.csv`
-- [ ] **Step 3: Create Experiment Journal Entry** - Create `ai_docs/experiments/[NNN_experiment]/` with the hypothesis, the exact planned change, and the machine/GPU/driver used for the baseline
+- [ ] **Step 2: Snapshot Baseline Timings** - Capture the most recent trusted benchmark output (`results/*.csv`) - or ask the user to produce one - and copy it into `docs/experiments/[NNN_experiment]/baseline.csv`
+- [ ] **Step 3: Create Experiment Journal Entry** - Create `docs/experiments/[NNN_experiment]/` with the hypothesis, the exact planned change, and the machine/GPU/driver used for the baseline
 - [ ] **Step 4: Write the Revert Plan** - Record the exact rollback method (git commit hash to revert to, or saved copies of the files being modified) in the journal entry
 - [ ] **Step 5: Verify Plan Completeness** - Confirm the baseline CSV, hypothesis, and revert method are all recorded and that the revert method actually restores the pre-change state
 - [ ] **Step 6: Apply the Change** - Only after the rollback plan exists, modify the code
@@ -427,7 +427,7 @@ AI Agent: MANDATORY - Analyze existing helpers before planning any new ones. Reu
 ## 9. CLI & Output Changes
 
 ### New CLI Flags
-<!-- Flags to add to the benchmark binary (default `vecsim`, or as chosen in ai_docs/prep/project_name.md) -->
+<!-- Flags to add to the benchmark binary (default `vecsim`, or as chosen in docs/spec/project_name.md) -->
 - [ ] **`--validate`** - [Correctness-only mode: run all three implementations once, report parity vs the CPU reference, record no timings]
 - [ ] **`--n LIST`** - [Candidate count(s) to run, e.g., `--n 100` or `--n 100,1000,10000,100000`; default is the full sweep (spec §15)]
 - [ ] **`--runs R`** - [Number of timed repetitions per sweep point, default ≥ 5, reported as median (spec §17)]
@@ -574,7 +574,7 @@ void write_gpu_run_row(std::FILE* csv, const GpuRunResult& r) {
   - Files: this task document
   - Details: Confirm whether kernels, launch geometry, memory layout, compile flags, or the timing harness are affected
 - [ ] **Task 1.2:** Create Rollback Plan (MANDATORY if performance-altering)
-  - Files: `ai_docs/experiments/[NNN_experiment]/` (baseline.csv, journal entry, revert method)
+  - Files: `docs/experiments/[NNN_experiment]/` (baseline.csv, journal entry, revert method)
   - Details: Follow `experiment_rollback_plan.md` to snapshot baseline timings and record the revert plan
 - [ ] **Task 1.3:** Confirm Baseline Provenance
   - Details: Record machine/GPU/driver and seed for the baseline run; if no trustworthy baseline exists, ask the user for a fresh 👤 baseline run first
@@ -802,7 +802,7 @@ uv add "pandas>=2.2"
 ARCH      ?= sm_86            # GPU target architecture - confirm on the GPU machine (nvidia-smi / deviceQuery)
 NVCC      ?= nvcc
 NVCCFLAGS ?= -O3 -arch=$(ARCH)
-BIN       ?= bin/vecsim       # benchmark binary (default `vecsim`, or as chosen in ai_docs/prep/project_name.md)
+BIN       ?= bin/vecsim       # benchmark binary (default `vecsim`, or as chosen in docs/spec/project_name.md)
 ```
 
 ### Run Configuration (Remote GPU Machine)
@@ -821,7 +821,7 @@ When a user requests any new feature, improvement, or significant change, your *
 
 1. **EVALUATE STRATEGIC NEED** - Determine if multiple solutions exist or if it's straightforward
 2. **STRATEGIC ANALYSIS** (if needed) - Present solution options with pros/cons and get user direction
-3. **CREATE A TASK DOCUMENT** in `ai_docs/tasks/` using this template
+3. **CREATE A TASK DOCUMENT** in `docs/tasks/` using this template
 4. **GET USER APPROVAL** of the task document  
 5. **IMPLEMENT THE FEATURE** only after approval
 
@@ -851,10 +851,10 @@ When a user requests any new feature, improvement, or significant change, your *
    - [ ] **Document approved strategy** for inclusion in task document
 
 3. **CREATE TASK DOCUMENT THIRD (Required)**
-   - [ ] **Create a new task document** in the `ai_docs/tasks/` directory using this template
+   - [ ] **Create a new task document** in the `docs/tasks/` directory using this template
    - [ ] **Fill out all sections** appropriate to the complexity level (see triage at top)
    - [ ] **Include strategic analysis** (if conducted) in the appropriate section
-   - [ ] **🔢 FIND LATEST TASK NUMBER**: Use `list_dir` to examine ai_docs/tasks/ directory and find the highest numbered task file (e.g., if highest is 028, use 029)
+   - [ ] **🔢 FIND LATEST TASK NUMBER**: Use `list_dir` to examine docs/tasks/ directory and find the highest numbered task file (e.g., if highest is 028, use 029)
    - [ ] **Name the file** using the pattern `XXX_feature_name.md` (where XXX is the next incremental number)
    - [ ] **🚨 MANDATORY: POPULATE CODE CHANGES OVERVIEW**: Always read existing files and show before/after code snippets in section 10
    - [ ] **Present a summary** of the task document to the user for review
@@ -917,7 +917,7 @@ When a user requests any new feature, improvement, or significant change, your *
   - [ ] **Run a compile check on each modified translation unit** during the phase (`make` / `nvcc -c` only - no benchmark sweeps, profiling, or cluster jobs)
    - [ ] **🚨 MANDATORY: For ANY performance-altering change, create the rollback plan BEFORE modifying the code**
      - [ ] Follow `experiment_rollback_plan.md` template process
-     - [ ] Snapshot baseline timings into `ai_docs/experiments/[NNN_experiment]/baseline.csv`
+     - [ ] Snapshot baseline timings into `docs/experiments/[NNN_experiment]/baseline.csv`
      - [ ] Record the exact revert method (git ref or file copies)
      - [ ] Only then modify kernels, geometry, layout, flags, or the harness
      - [ ] **For any new translation unit, add it to the Makefile object list and verify a clean `make`**
@@ -1138,8 +1138,8 @@ Benchmark runs must be controlled by the user for machine-state consistency (the
 ## 17. Notes & Additional Context
 
 ### Research Links
-- [Project spec: `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` - especially §5-§13 (CUDA mapping, reductions, memory model), §15 (candidate-count sweep and crossover analysis), and §17-§18 (measurements, validation)]
-- [Prep docs, if present: `ai_docs/prep/system_architecture.md`, `ai_docs/prep/data_design.md`]
+- [Project spec: `docs/spec/spec_v1.md` - especially §5-§13 (CUDA mapping, reductions, memory model), §15 (candidate-count sweep and crossover analysis), and §17-§18 (measurements, validation)]
+- [Prep docs, if present: `docs/spec/system_architecture.md`, `docs/spec/data_design.md`]
 - [CUDA C++ Programming Guide - shared memory, synchronization, reductions]
 - [CUDA C++ Best Practices Guide - event timing, coalesced access]
 
@@ -1182,7 +1182,7 @@ Before implementing any changes, the AI must systematically analyze potential se
 - [ ] **Numerical-Accuracy Ripple:** Does a changed summation order, FMA contraction, or math flag shift results? ANY arithmetic change requires re-validating all three implementations against the CPU reference (1e-5 relative)
 - [ ] **Timing-Comparability Ripple:** Does moving a timer boundary (what counts as H2D vs kernel vs D2H) invalidate comparisons with previously recorded runs - including previously derived crossover points (spec §15.2)? If the harness changes, ALL THREE implementations must be re-measured across the sweep in the same session
 - [ ] **Data-Layout Ripple:** Does a layout change (padding, transposition, interleaving) require lockstep updates in data generation, all three implementations, and validation?
-- [ ] **Report Ripple:** Do figures or tables already in `report/` quote numbers this change invalidates?
+- [ ] **Report Ripple:** Do figures or tables already in `docs/paper/` quote numbers this change invalidates?
 
 #### 3. **Performance Implications**
 - [ ] **Occupancy Impact:** Do shared-memory or register changes reduce resident blocks per SM?
@@ -1229,7 +1229,7 @@ These issues should be discussed but may not block implementation:
 ### Mitigation Strategies
 
 #### Performance-Altering Changes
-- [ ] **Baseline Snapshot:** Capture current timings into `ai_docs/experiments/` before the change (follow `experiment_rollback_plan.md`)
+- [ ] **Baseline Snapshot:** Capture current timings into `docs/experiments/` before the change (follow `experiment_rollback_plan.md`)
 - [ ] **Revert Plan:** Record the exact rollback method before modifying code
 - [ ] **Re-validate:** Confirm parity with the CPU reference after the change
 - [ ] **Journal:** Record hypothesis, change, and outcome in the experiment journal

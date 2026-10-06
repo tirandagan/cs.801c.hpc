@@ -1,6 +1,6 @@
 """H3: does the error bound hold, and is the error as large as rounding predicts?
 
-For every eps of the pre-registered grid (ai_docs/prep/midterm_predictions.md,
+For every eps of the pre-registered grid (docs/spec/midterm_predictions.md,
 section 6) the corpus is encoded and every (query, candidate) pair is scored
 exactly and coarsely. Per query the script records the largest and the
 root-mean-square error and the number of pairs outside the bound eps * |q|_1.

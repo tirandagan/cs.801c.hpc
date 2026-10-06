@@ -1,0 +1,395 @@
+# Midterm predictions and refutation rules
+
+**Status:** first version, written 2026-10-04 before any benchmark code or job exists.
+**Belongs to:** spec v2 §16, §17 (`spec_v2.md`); H8 belongs to spec v3 §16, §25 (`spec_v3_delta.md`).
+**Task:** `../tasks/003_create_spec_v2_midterm_scope.md`, Phase 2.
+
+This file is the pre-registration. It is committed twice, and the order of those commits in
+`git log` relative to the results files is the evidence that predictions came first.
+
+| Commit | When | Adds |
+|---|---|---|
+| First | before job C0 and before the offline study computes any statistic (Task 004, Phase 2). Setting up the project, downloading the data and computing the exact reference ranking may precede it | everything below except section 8 |
+| Second | after C0 and after the offline study at 10^4 and 10^5; before job C1 and before the offline run at 10^6 | section 8: calibrated constants, predicted times, predicted window widths, the chosen ε |
+| Third | 2026-10-05 or later, before any index is built on any slice of the corpus | H8 in section 4 and its entry in section 9 |
+
+No number in this file comes from the smoke test or from the 4,000-row pilot. Both exist; neither
+is an input.
+
+---
+
+## 1. Rules
+
+1. **Nothing is fitted to the sweep.** The model's constants come from the calibration step of the
+   same binary. The ratio of model to measurement is reported; it is never absorbed into a constant.
+2. **One summary per configuration.** The median of the timed repetitions, with a 95% interval
+   from order statistics: for n repetitions, the narrowest symmetric pair of order statistics whose
+   coverage under Binomial(n, ½) is at least 95% (for n = 30, the 10th and 21st smallest).
+3. **Ratios** are ratios of medians. Their 95% interval is a percentile bootstrap over
+   repetitions: 10,000 resamples, seed 810.
+4. **C1 runs the sweep twice.** Each run is analysed on its own. A hypothesis is confirmed or
+   refuted only if both runs give the same verdict; otherwise it is reported as unresolved, with
+   both sets of numbers.
+5. **Faster than the bound is a calibration failure, not support.** If a measured time is more
+   than 20% below the model, the calibration is re-examined and that comparison is reported as
+   invalid.
+6. **A missing measurement is "not tested".** It is never filled from the literature or from an
+   estimate.
+7. **Changes after the first commit** are listed in section 9 with the date and the reason. A
+   threshold is never changed after the data it judges has been seen.
+
+---
+
+## 2. Constants the model needs
+
+Measured inside every job by the `--calibrate` step, each with at least 30 repetitions:
+
+| Symbol | Meaning | How it is measured |
+|---|---|---|
+| t0 | launch constant | one empty kernel, event pair around the launch |
+| B_h2d, B_d2h | pinned copy rates, bytes per second | copies of 256 MiB and 1 GiB in each direction |
+| B_read | read bandwidth from device memory, bytes per second | a read-only sum kernel with the scan's access pattern over at least 4 GiB, far above the L2 cache |
+
+B_read is one number for both formats: the model's claim is that a byte costs the same to read
+whatever it encodes.
+
+## 3. The model
+
+For N candidates, `DIMS = 1536`, b bytes per element (4 for `fp32`, 1 for `int8`):
+
+```
+T_kernel(N, b)   = t0 + N · DIMS · b / B_read
+T_resident(N, b) = T_kernel(N, b) + 4N / B_d2h
+T_streamed(N, b) = T_resident(N, b) + N · DIMS · b / B_h2d
+```
+
+Deviation of a measurement from the model: D = (T_measured − T_model) / T_model.
+
+---
+
+## 4. Hypotheses
+
+### H1: the bytes model predicts scan time, and 8-bit codes cost a quarter
+
+- **Data:** `gpu_warp`, both formats, N ∈ {10^5, 3×10^5, 10^6, 3×10^6}, scopes `kernel` and `resident`.
+- **Prediction (time):** |D| ≤ 0.20 at every one of those points.
+- **Prediction (ratio):** R(N) = T_kernel(N, fp32) / T_kernel(N, int8) approaches 4. The model's own
+  value, (t0 + 4x)/(t0 + x) with x = N·DIMS/B_read, is written in section 8 for each N.
+- **Refuted if** D > 0.20 at any of those points, or the upper end of the interval of R(N) is
+  below 3.0 at any N ≥ 10^5.
+- **Also registered, not a refutation rule:** R(N) ≤ 1.5 at N ≤ 10^3, where the launch constant
+  dominates.
+- **What a refutation would mean:** the 8-bit kernel is bound by instructions (unpacking and
+  converting four codes per word), not by bytes. The fraction of the bound reached is then the
+  result, and the paper says so.
+
+### H2: fed over PCIe, the GPU does not beat a fair CPU at one query
+
+- **Data:** `streamed` scope of `gpu_warp` against `cpu_simd_omp` at 16 threads bound to the
+  GPU's NUMA node; both formats; every N of the sweep.
+- **Prediction:** at no N and in neither format is the GPU's interval entirely below the CPU's.
+- **Refuted if** it is, at any N in either format.
+- **Unresolved if** the CPU threads could not be bound to GPU-local cores; the placement is then
+  reported and no verdict is given.
+- **Wording:** consistent with the offload-threshold literature and extending it to a problem
+  shape and hardware that literature does not cover. Not a replication.
+- **Not estimated at the midterm:** the thread count at which the CPU overtakes the GPU. Two
+  thread counts cannot locate it.
+
+### H3: the error bound holds, and the error is as large as uniform rounding predicts
+
+- **Data:** offline study, at least 10^5 real rows, the chosen ε, every held-out query.
+- **Prediction:** zero pairs with |coarse − exact| > ε‖q‖₁; the root-mean-square of
+  (coarse − exact) over all pairs within 10% of ε/√3.
+- **Refuted if** any violation occurs (that would be a bug or a wrong bound), or the RMS is
+  outside 10%.
+
+### H4: a guaranteed-exact answer needs only a small window
+
+- **Data:** offline study at N = 10^6, K = 10, the chosen ε, the 8-bit code.
+- **Prediction:** median certified window W_cert ≤ 100·K = 1,000; the window that sufficed for
+  99% of queries, W_99, ≤ 8·K = 80.
+- **Refuted if** either is larger.
+- **Secondary, registered:** the widths predicted in section 8 from the smaller corpora
+  (procedure in section 5) are within a factor of 2 of the widths observed at 10^6.
+- **If refuted:** the switch rule of section 6 applies.
+
+### H5: beyond fixed-rate 8-bit codes, the rest of the SZ pipeline gains little here
+
+- **Data:** offline study, the 8-bit codes at the chosen ε.
+- **Prediction (entropy):** let H be the smallest Shannon entropy, in bits per element, over three
+  predictors: none beyond the per-dimension centre, the previous dimension, the previous row.
+  Then 8/H < 1.3. The same codes through bitshuffle + zstd also compress by less than 1.3×.
+- **Prediction (SZ family):** SZ3 and SZx at the same absolute ε compress the FP32 matrix by less
+  than 6×.
+- **Refuted if** 8/H ≥ 1.3, or either compressor reaches 6×.
+- **Not tested** for the SZ-family clause if SZ3 and SZx are not run. The one published ratio on
+  embeddings is at zero error and is not a substitute.
+- **Mechanism measured alongside:** lag-1 autocorrelation along dimensions and along rows. The
+  expectation is near zero along dimensions, which is why a previous-value predictor cannot help.
+
+### H6: the two-stage time is the sum of its parts
+
+- **Data:** `two_stage` at N ∈ {10^6, 3×10^6}, with the window widths of section 8.
+- **Prediction:** |T_executed − T_composed| / T_composed ≤ 0.20 at every point, where T_composed
+  is the sum of the seven timed phases.
+- **Refuted if** any point exceeds 0.20.
+- **Reported, no threshold:** the window width at which the two-stage pipeline stops being faster
+  than a single full-precision scan in the `resident` scope.
+
+### H7: four GPUs scan four shards as fast as one scans one
+
+- **Data:** `gpu_shard`, strong scaling at a total of 4×10^6 vectors, g ∈ {1, 2, 4}, both formats,
+  `resident` scope.
+- **Prediction:** efficiency E(4) = T₁ / (4 · T₄) ≥ 0.8 in both formats.
+- **Refuted if** the upper end of the interval of E(4) is below 0.8 in either format.
+- **Secondary, registered:** weak scaling at 10^6 per device: T₄(4×10^6) / T₁(10^6) ≤ 1.25.
+- **Reported, no threshold:** the 8-bit scan at 10^7 per device (4×10^7 on the node), and the
+  number of vectors that fit per device in each format.
+
+### H8: an index at widely used default settings misses neighbours that the certified scan returns
+
+- **Data:** offline study, the 10^6 corpus (999,000 rows), the 1,000 held-out queries, K = 10. An
+  HNSW index built with one pinned release of FAISS (`IndexHNSWFlat`, inner product), M = 16,
+  efConstruction = 64: the values pgvector documents as its defaults, in another library's
+  implementation. efSearch ∈ {10, 20, 40, 80, 160, 320, 640}; 40 is pgvector's default and is the
+  headline cell. Build A adds the corpus in stored order; build B adds it in a permutation drawn
+  with seed 810. Each query is searched alone.
+- **Scoring:** a returned row is a hit if its FP64 score is at least s10 − τ, where s10 is the
+  oracle's tenth score and τ = 1e-6 + 1,536 · 2⁻²⁴ = 9.26e-5, the lossless tolerance of section 7
+  at its largest for unit-norm vectors. A query *misses* if it has fewer than ten hits. Recall by
+  row identity is reported beside it and decides nothing.
+- **Gate (no index number is read before it passes):** an exhaustive search of the vectors the
+  index itself stores has ten hits for every query, and its FP32 scores agree with the oracle's
+  within the section 7 tolerance. For the count of vectors read: an IVF search of every list
+  counts exactly the corpus size.
+- **Prediction (a), default effort:** at efSearch = 40, at least 10% of the queries miss.
+- **Refuted if** the upper end of the 95% Wilson interval of that share is below 10%. A share
+  below 10% whose interval still reaches 10% is reported as unresolved.
+- **Prediction (b), no effort on the grid is exact:** at every efSearch, 640 included, at least
+  one query misses.
+- **Refuted if** some efSearch on the grid has no miss.
+- **Both builds must give the same verdict** (rule 4, applied to builds). Otherwise the clause is
+  unresolved and both sets of numbers are printed. If only build A is run, the verdicts are
+  reported as coming from one build.
+- **Too bad is an instrument failure, not support** (rule 5, applied to recall). If mean recall at
+  efSearch = 40 is below 0.90 in either build, the build is re-examined (metric, parameters, row
+  mapping) and (a) is reported as invalid.
+- **Reported, no threshold:** full-precision vectors read per query (median, 99th percentile,
+  largest) at each effort, as a count and as a share of the corpus; the smallest efSearch whose
+  mean recall reaches 0.999, or "not reached"; the score shortfall at rank 10 for the queries that
+  miss; an IVF-Flat index with 1,000 lists (pgvector's guidance of rows/1,000; its default is 100)
+  at nprobe ∈ {1, 2, 4, 8, 16, 32, 64, 128}, 1 being pgvector's default. That an index reads fewer
+  vectors than a scan is true by design, so no threshold is set on it.
+- **Not tested:** pgvector itself, any other product, any query from outside the corpus, any time.
+- **If the gate fails, or (a) is refuted or invalid:** the paper carries one sentence in its
+  threats and no result paragraph.
+- **Wording:** "an HNSW index built with FAISS at pgvector's default parameter values". The index
+  is not a baseline that the scan beats: the comparator for exactness is the plain `fp32` scan.
+  The held-out queries are corpus rows, usually the easy case for an index, so the share is not
+  generalised to other queries in either direction.
+
+---
+
+## 5. How the window width is predicted before it is measured
+
+Done on the 10^4 and 10^5 corpora; written into section 8 before the 10^6 run.
+
+1. For each held-out query, sort the exact scores. Over ranks K to 20·K, regress ln(rank) on
+   score. The slope magnitude λ_q says how many times more candidates appear per unit of score
+   just below the K-th best.
+2. Take the median λ over queries at each corpus size. Extrapolate to 10^6 as a straight line in
+   ln N through the two sizes. Two points make a line and no more; that is the stated assumption.
+3. Predicted median certified window: W_cert ≈ K · exp(2δ · λ), with δ = ε · median ‖q‖₁.
+4. Predicted W_99: K · exp(λ · 2.33 · √2 · ε/√3). The window a query needs is set by how far
+   rounding can reorder two scores; √2 · ε/√3 is the RMS of a difference of two score errors and
+   2.33 its 99th-percentile multiple. This is a heuristic, registered as one.
+5. Both predictions carry the factor-of-2 criterion of H4.
+
+## 6. The single ε the GPU runs, and the switch rule
+
+- **ε:** on the 10^5 slice, sweep ε over a fixed grid of clip multiples c of the pooled
+  per-dimension standard deviation σ: the code range ±127 bins of width 2ε is set to reach c·σ,
+  so ε = c·σ/254, for c ∈ {3, 4, 5, 6, 7, 8}, with the range-fitted value (zero exceptions) as
+  the last point. The chosen ε is the one with the smallest
+  median W_cert, with every exception row counted as rescored. Ties go to the larger ε.
+- **Primary code:** per-dimension centre, one global bin width. The per-dimension-scale variant is
+  swept offline and reported; it is not what the GPU runs.
+- **Switch rule:** the 8-bit code carries the word "certified" if H4's first clause holds at
+  N = 10^6. If it does not, a 16-bit code takes the certified role, the 8-bit code is reported with
+  the probabilistic window W_99, and the paper states that the 8-bit certificate was too loose.
+- A result is called certified only if recall against the exact ranking is 1.000 on every query.
+
+## 7. Validation gates (no timing is read before these pass)
+
+- Lossless arms: |ref − got| ≤ 1e-6 + DIMS · 2⁻²⁴ · Σ|q_d c_d| per candidate, against the FP64
+  oracle, at N ∈ {100, 1,000, 4,097}.
+- 8-bit arm: zero bound violations at the same sizes.
+- The C++ encoder reproduces the reference encoder's codes bit for bit on the golden sample.
+
+---
+
+## 8. Second commit: numbers (all pending)
+
+Filled after C0 and the offline study at 10^4 and 10^5. Until then every cell reads PENDING.
+
+**Calibrated constants (from the C0 calibration file, named here when it exists)**
+
+| Constant | Median | 95% interval |
+|---|---|---|
+| t0 | PENDING | PENDING |
+| B_h2d | PENDING | PENDING |
+| B_d2h | PENDING | PENDING |
+| B_read | PENDING | PENDING |
+
+**Predicted times and ratio**
+
+| N | T_kernel fp32 | T_kernel int8 | R(N) | T_resident fp32 | T_resident int8 | T_streamed fp32 | T_streamed int8 |
+|---|---|---|---|---|---|---|---|
+| 10^5 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| 3×10^5 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| 10^6 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| 3×10^6 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+
+**Offline inputs and window predictions**
+
+Written 2026-10-04 from the grid runs on the 10^4 and 10^5 corpora (9,897 and 99,000 rows after the
+1,000 queries are removed), before any run on the 10^6 corpus. Source files:
+`results/offline/window_rows0010000_grid_summary.csv`, `window_rows0100000_grid_summary.csv`, and the
+two `window_rows*_tail.json`.
+
+| Quantity | Value |
+|---|---|
+| Chosen ε and its clip multiple | ε = 0.0006991303342533862, the range-fitted value on the 99,000-row corpus (7.28 pooled σ; σ = 0.024396). Clip 7 and range-fitted tied at a median of 31.0; the rule sends ties to the larger ε |
+| Exception rate at that ε | 0 rows on the 99,000-row corpus, by construction. The same ε *value* is used at 10^6, where a few elements may fall outside the range and take the exception path |
+| Median λ at 10^4, at 10^5, extrapolated to 10^6 | K = 10: 26.29, 26.59, **26.89**. K = 100: 23.55, 26.78, **30.02** |
+| Predicted median W_cert at 10^6 (999,000 rows) | K = 10: **31.9**. K = 100: **365.2**. (δ = ε · median ‖q‖₁ = 0.021574; median ‖q‖₁ = 30.858) |
+| Predicted W_99 at 10^6 | K = 10: **10.4**. K = 100: **104.1** |
+| Window widths passed to `two_stage` | Set 2026-10-04 from the 10^6 run, K = 10: **12** (the largest window any of the 1,000 queries needed), **38** (median certified window, exception rows counted), **101** (largest certified window, exception rows counted: the fixed width that certifies every query in the sample; the default). For the break-even report of H6, which has no threshold, also 1,000, 10,000 and 100,000 at N = 10^6 |
+
+For orientation only, not part of the registered test: the same formulas give 31.5 and 317.6 for the
+median W_cert at 99,000 rows, where 31 and 318.5 were observed, and 10.4 and 103.6 for W_99, where
+11 and 105 were observed. A W_99 below K is a formula value; an observed window cannot be below K.
+
+**Observed at 10^6, added 2026-10-04 after the run.** The predictions above were committed first
+(`ba72765`). Corpus of 999,000 rows, 1,000 queries, the 8-bit code at the chosen ε. Sources:
+`results/offline/window_rows1000000_chosen_summary.csv`, `window_rows1000000_tail.json`,
+`error_rows1000000_chosen_summary.csv`.
+
+| Quantity | Predicted | Observed | Observed / predicted |
+|---|---|---|---|
+| Median W_cert, K = 10 | 31.9 | 31 | 0.97 |
+| Median W_cert, K = 100 | 365.2 | 331.5 | 0.91 |
+| W_99, K = 10 | 10.4 | 11 | 1.06 |
+| W_99, K = 100 | 104.1 | 105 | 1.01 |
+| Median λ, K = 10 | 26.89 | 27.00 | 1.00 |
+| Median λ, K = 100 | 30.02 | 27.05 | 0.90 |
+
+Also observed: 7 elements in 7 rows fell outside the code range and took the exception path, as
+section 8 anticipated. With those rows counted as rescored the median certified window is 38
+(K = 10) and 338.5 (K = 100). The largest certified window over the 1,000 queries was 94 (101
+counted) and 765 (772 counted); the largest window any query needed was 12 and 107. The certificate
+held for every query. H3 at this size: zero violations in 999 million pairs, RMS error 1.00005 of
+ε/√3, largest error 11.3% of the bound.
+
+## 9. Changes after the first commit
+
+- **2026-10-04. The second commit is split in two.** Section 8's offline inputs and window
+  predictions are committed now, before the offline run at 10^6; its calibrated constants and
+  predicted times are committed after job C0, before job C1, as planned. Reason: the offline study
+  does not depend on C0, and waiting for C0 would have delayed it for nothing. No threshold changed.
+- **2026-10-04. First-commit wording tightened before that commit was made:** it must precede any
+  offline statistic, not only the 10^6 run (it did: commit `636869a` precedes every file in
+  `results/offline/` except the exact reference rankings).
+- **2026-10-04. H5: how it is run, written before any H5 number was computed.** No threshold
+  changed. Each point below makes the hypothesis easier to refute, not harder.
+  - *Corpus.* H5 names "the 8-bit codes at the chosen ε" and no corpus size. It is measured on the
+    10^5 corpus (99,000 rows), where ε was chosen, and again on the 10^6 corpus. The thresholds
+    apply at both, and the clause is refuted if either reaches its threshold.
+  - *Lossless control.* "bitshuffle + zstd" is run on the codes as stored (two's complement) and
+    with the sign folded into the low bit, at zstd levels 3 and 19, on the first 20,000 rows.
+    Refuted if any of the four ratios reaches 1.3.
+  - *One unregistered extra, reported with no threshold:* the entropy with a separate code table
+    for each dimension, which is what a coder conditioned on the dimension index could reach.
+  - *Expectation noted before the run.* At the committed ε the pooled σ spans 17.4 bins. A Gaussian
+    that wide has an entropy of 6.17 bits, and no distribution of the same variance has more, so
+    8/H is expected at about 1.30 or above: at the threshold or just over it. The cause is the
+    wide clip range (7.28σ) that the section 6 rule selected for the smallest certified window; it
+    leaves the outer codes nearly unused. The threshold stays at 1.3, and a refutation is reported
+    as one.
+  - These lines were written before the first run of `analysis/study_compress.py` but not yet
+    committed when it ran; `git log` shows the actual order.
+- **2026-10-05. Which calibration row is "B_read", fixed before any calibration has run.** Section 2
+  registers one read bandwidth for both formats. The benchmark's calibration step, as written,
+  records two rows: `B_read_fp32` and `B_read_int8`, the same read-only kernel with the access
+  pattern of each format's scan. The model uses **`B_read_fp32` for both formats**. `B_read_int8`
+  is reported beside it, and the two agreeing is a check of section 2's claim that a byte costs the
+  same to read whatever it encodes; it is not a registered test. Using each format's own row would
+  let a difference between the two access patterns be absorbed into the constant, when section 2
+  says there is none. No threshold changed. The author may replace this choice until job C0 is submitted, not after.
+- **2026-10-05. Two corrections from the code review of the offline study, made after the H4 and H5
+  data had been seen.** No threshold changed and no verdict changes; both are logged because they
+  alter how a registered quantity is computed.
+  - *W_99.* The study computed "the window that sufficed for 99% of queries" as the 991st smallest
+    of 1,000 per-query widths. The smallest window that covers 99% is the 990th. The summary files
+    written on 2026-10-04 keep the earlier, conservative value. The paper and section 8's
+    observation use the 990th, recomputed from the per-query files. For the 8-bit code the two are
+    the same at every corpus size (11 for K = 10, 105 for K = 100), so H4 is unaffected; fourteen
+    of the other 94 rows differ by one or more (the 1-bit code at 10^6: 54 where 55 was recorded).
+  - *bitshuffle + zstd.* The first run transposed the bits of the whole 30.7 MB sample at once,
+    which puts the eight bit planes 3.8 MB apart, beyond the reach of zstd level 3. Its level-3
+    ratio of 1.000 on the codes as stored is therefore an artifact and is not quoted. The second
+    run (`compress_rows*_r2.csv`) adds the transposition in 8,192-element blocks, which is what the
+    bitshuffle library does, and repeats every earlier row. The registered test is applied to
+    every variant in the second file.
+- **2026-10-05. Two more choices the registered text left open, fixed before any calibration has
+  run.** No threshold changed.
+  - *Which copy rate.* Section 2 registers copies of 256 MiB and 1 GiB in each direction and does
+    not say which one the model uses. The model uses the **1 GiB rows** (`B_h2d_1GiB`,
+    `B_d2h_1GiB`), the larger copy being the closer to a steady rate. Known limit of the model as
+    registered: the copy of the scores is 0.4 to 12 MB, far smaller than either calibrated size,
+    and a rate alone carries no fixed cost per copy. If that cost matters it will show as a
+    positive D in the `resident` scope at the smaller N, and it is reported as such, not absorbed.
+  - *Which job's constants judge H1.* D is computed with the constants measured by the
+    calibration step of the **same job as the sweep** (job C1's own calibration file), in line
+    with rule 1. The table of section 8, computed from job C0, is the prediction published before
+    C1, and the drift of each constant between the two jobs is reported. Reason: the two jobs may
+    run on different nodes.
+  - The author may replace any choice in this entry until job C0 is submitted, not after. C0
+    shows the calibration and timings at sizes H1 is judged on, so no choice stays open past it.
+  - *The four constants, by name.* The model reads `t0`, `B_read_fp32`, `B_h2d_1GiB` and
+    `B_d2h_1GiB` from the calibration file, each as the median over its timed repetitions on device
+    0. The 256 MiB rows, `B_read_int8`, `t0_host`, `t0_batched` and `event_floor` are reported
+    beside them and enter no registered test.
+  - *What is seen before the second commit.* Job C0 ends with a five-repetition pilot of eleven
+    configurations (`jobs/c0_pilot.txt`), and several of them fall on points a hypothesis is judged
+    at: `gpu_warp` at N = 3×10^6 in both formats (H1, and the GPU side of H2); `cpu_simd_omp` at
+    16 threads requested at N = 3×10^6 in both formats (the CPU side of H2, so the whole H2
+    comparison at that N is seen; C0 asks for 16 cores and its rows record the thread count that
+    ran); `gpu_warp` at N = 1,000 in both formats (the registered ratio at small N); `two_stage`
+    at N = 10^6 with windows 101 and 100,000 and at N = 3×10^6 with window 101 (H6; its
+    `kernel1_ms` is the `int8` scan of `gpu_warp`, so H1's `int8` kernel time at 10^6 is seen as
+    well); also `cpu_simd_omp` at one thread at N = 10^6 in `fp32` and `gpu_tree` at N = 10^5,
+    which enter no registered test. The calibration file of the same job is seen too: it is the
+    input to section 8, and its two read rates, `B_read_fp32` and `B_read_int8`, bear on H1's
+    ratio clause. The pilot rows exist to show that the largest allocations and the four
+    implementations job C1 times work on the node. They are seen before section 8 is filled,
+    every threshold they bear on is in the first commit, they are in a file named `c0pilot`, and
+    no number in the paper is taken from them.
+- **2026-10-05. H8 added, before any index was built on any slice of this corpus.** Spec v3,
+  change C13 (`spec_changelog.md`). The literature check behind it is section 8 of
+  `../literature/related_work.md`: returning the exact top K is not new, and H8 does not say
+  it is. H8 is context for H4. No earlier threshold changed. Written knowing:
+  - the recorded exact scores: the tenth and the eleventh are within τ for 31 of the 1,000
+    queries, within 1e-6 for one (4.8e-7 apart), and never equal; the smallest gap between the
+    tenth and the hundredth is 0.043, so the saved top 100 always holds every row the tie rule
+    accepts;
+  - the recorded 8-bit result: the scan alone misses, by row identity, on 49 of the 1,000 queries
+    (recall 0.995), and the certified window on none;
+  - one published figure for pgvector's own HNSW: recall 0.968 at ef_search 40 with m = 16 and
+    ef_construction = 256 on the ANN-Benchmarks set `dbpedia-openai-1000k-angular` (a blog post of
+    2024-03-18; another build parameter, another implementation, another dataset).
+  - No index library was installed in `analysis/` when this was written. The pilot on the 10^5
+    corpus (build time, build determinism, the counters, the gate) runs after this entry is
+    committed, and its recall changes nothing above.
+  - The author may change the two thresholds until this entry is committed, not after.

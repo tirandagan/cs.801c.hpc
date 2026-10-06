@@ -90,7 +90,7 @@ Map out the complete flow including:
 
 <!--
 AI Agent: Automatically detect the next diagram number.
-1. List all files in `ai_docs/diagrams/`
+1. List all files in `docs/diagrams/`
 2. Find files matching pattern `XXX_*.md` where XXX is a 3-digit number
 3. Determine the highest number and increment by 1
 4. Format as 3-digit number (e.g., 001, 012, 103)
@@ -107,8 +107,8 @@ Format: `XXX_descriptive_name.md`
 - descriptive_name = snake_case version of diagram title
 -->
 
-**Diagram File:** `ai_docs/diagrams/[XXX_snake_case_name].md`
-**Analysis File:** `ai_docs/diagrams/[XXX_snake_case_name]_analysis.md`
+**Diagram File:** `docs/diagrams/[XXX_snake_case_name].md`
+**Analysis File:** `docs/diagrams/[XXX_snake_case_name]_analysis.md`
 
 ### Mermaid Diagram Code
 
@@ -234,7 +234,7 @@ AI Agent: Create separate analysis file with detailed explanations:
 
 <!--
 AI Agent: Follow these steps to create the diagram files:
-1. Detect next diagram number by listing `ai_docs/diagrams/` directory
+1. Detect next diagram number by listing `docs/diagrams/` directory
 2. Create the main diagram file with proper naming
 3. Create the analysis file with `_analysis` suffix
 4. Ensure both files follow the documented structure
@@ -246,8 +246,8 @@ AI Agent: Follow these steps to create the diagram files:
 - [ ] Analyze specified code/systems thoroughly
 - [ ] Auto-detect next diagram number (XXX format)
 - [ ] Generate Mermaid diagram based on analysis
-- [ ] Create main diagram file: `ai_docs/diagrams/XXX_name.md`
-- [ ] Create analysis file: `ai_docs/diagrams/XXX_name_analysis.md`
+- [ ] Create main diagram file: `docs/diagrams/XXX_name.md`
+- [ ] Create analysis file: `docs/diagrams/XXX_name_analysis.md`
 - [ ] Validate Mermaid syntax
 - [ ] Include comprehensive explanations and recommendations
 
@@ -278,7 +278,7 @@ how the shared-memory tree reduction produces per-block partials, how the second
 kernel combines them into cosine scores, and how results return to the host (D2H)."
 ```
 
-Expected output for this request: `ai_docs/diagrams/001_gpu_parallel_execution_flow.md` plus `ai_docs/diagrams/001_gpu_parallel_execution_flow_analysis.md` (assuming 001 is the next free number).
+Expected output for this request: `docs/diagrams/001_gpu_parallel_execution_flow.md` plus `docs/diagrams/001_gpu_parallel_execution_flow_analysis.md` (assuming 001 is the next free number).
 
 ### Example Diagram Types by Use Case
 

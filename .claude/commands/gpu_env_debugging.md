@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide provides comprehensive troubleshooting steps and CLI commands for debugging the CUDA development environment and runtime failures for the vector similarity benchmark — on a remote Linux GPU host or a university cluster reached over SSH from your Mac. Use it after (or during) `setup_environment.md`, and any time `make`, the benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`), or a cluster job misbehaves.
+This guide provides comprehensive troubleshooting steps and CLI commands for debugging the CUDA development environment and runtime failures for the vector similarity benchmark — on a remote Linux GPU host or a university cluster reached over SSH from your Mac. Use it after (or during) `setup_environment.md`, and any time `make`, the benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`), or a cluster job misbehaves.
 
 **Execution note:** All diagnostic commands below are safe to run at any time (the AI assistant may run them directly, or via `ssh <host> '<command>'`). Long benchmark sweeps, profiling sessions (`nsys`, `ncu`), and anything submitted to a cluster scheduler (`sbatch`/`srun`) remain 👤 user-run steps — benchmark runs must be controlled by the user for machine-state consistency (thermal state, contention) and cluster etiquette.
 
@@ -333,7 +333,7 @@ sudo apt-get install --reinstall cuda-drivers && sudo reboot
 unset CUDA_VISIBLE_DEVICES
 ```
 
-**Why `-arch` matters for the benchmark:** the wrong value doesn't only cause error 209 — an older-than-necessary arch silently runs through JIT-compiled PTX, distorting the first timed repetition. Set `ARCH=sm_XY` to the exact value the probe prints, and record it in `ai_docs/prep/environment.md` so every run of the three implementations (CPU serial, GPU serial, GPU parallel) is compiled identically.
+**Why `-arch` matters for the benchmark:** the wrong value doesn't only cause error 209 — an older-than-necessary arch silently runs through JIT-compiled PTX, distorting the first timed repetition. Set `ARCH=sm_XY` to the exact value the probe prints, and record it in `docs/spec/environment.md` so every run of the three implementations (CPU serial, GPU serial, GPU parallel) is compiled identically.
 
 ### 4. Remote-Access & Cluster Issues
 
@@ -608,7 +608,7 @@ chmod +x check_env.sh
 ### 2. Pin Toolkit Versions
 
 ```bash
-# Record the versions once (setup_environment.md Phase 6 writes them to ai_docs/prep/environment.md)
+# Record the versions once (setup_environment.md Phase 6 writes them to docs/spec/environment.md)
 nvcc --version | grep release
 nvidia-smi --query-gpu=driver_version --format=csv,noheader
 

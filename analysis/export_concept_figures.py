@@ -2,11 +2,11 @@
 
 The figures are drawn on a design canvas as absolutely positioned HTML, at
 twice print size. A snapshot of each artboard is kept beside the paper in
-report/midterm/figures/src/. This module wraps each snapshot in a page of the
+docs/paper/midterm/figures/src/. This module wraps each snapshot in a page of the
 artboard's exact size, prints it with headless Chrome, and converts the text
 to outlines with Ghostscript, so the PDF carries no Type 3 font into the paper.
 
-Output: report/midterm/figures/concept-<n>-<slug>.pdf, one page each.
+Output: docs/paper/midterm/figures/concept-<n>-<slug>.pdf, one page each.
 
 Needs Google Chrome (or Chromium), Ghostscript, and a network connection for
 the web fonts the artboards name. When ``pdffonts`` is installed the fonts

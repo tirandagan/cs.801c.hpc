@@ -26,7 +26,7 @@
 #
 # 👤 Submitted by the author only, from the repository root:
 #     sbatch jobs/c1_sweep.sbatch
-# NOT BEFORE the second commit of ai_docs/prep/midterm_predictions.md, which
+# NOT BEFORE the second commit of docs/spec/midterm_predictions.md, which
 # holds the times predicted from job C0's calibration.
 #
 # Cores. H2 compares the GPU with cpu_simd_omp at 16 threads on the GPU's NUMA

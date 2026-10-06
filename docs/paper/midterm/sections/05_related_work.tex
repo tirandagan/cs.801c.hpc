@@ -1,0 +1,45 @@
+% V. Related Work (budget: 0.9 columns). Placed late, as the course lists it.
+% Source: docs/literature/related_work.md. Cite only entries it marks VERIFIED,
+% and only for what their read depth supports ([F] full text, [A] abstract, [M] record).
+\section{Related Work}
+\label{sec:related}
+
+Our method is an instance of filter and refine with bounds. The
+VA-file~\cite{weber1998vafile} scans compact approximations of all vectors, bounds the
+true distance from each approximation and computes exact distances only for the vectors
+that survive. FEXIPRO~\cite{li2017fexipro} builds integer approximations whose inner
+products give upper bounds, and uses them to prune candidates in exact top-$k$ retrieval
+on a CPU. RaBitQ~\cite{gao2024rabitq} chooses the vectors to re-rank from a
+probabilistic error bound, and its authors point out that re-ranking by a bound is not a
+new idea. Exact inner-product retrieval with pruning has also been done on GPUs, using
+norm bounds~\cite{xiang2019ipr}. What we add is a measurement of the window that a
+deterministic quantization bound certifies on text embeddings, next to the window the
+data needed.
+
+The closest system in structure is that of Das~et~al.~\cite{das2026gpuretrieval}, a
+production pipeline that keeps an 8-bit floating-point matrix in GPU memory, returns
+candidate identifiers to the host, gathers 16-bit vectors there and sends only those
+back for re-ranking. It over-fetches by a factor of eight. The authors report recall
+against window depth and describe their first stage as an empirical candidate generator
+that does not preserve recall by a bound. Our \code{two\_stage} pipeline has the same
+structure, adds a certificate and times each phase separately.
+
+For exact search on GPUs the standard formulation is a matrix product from an optimized
+library followed by $k$-selection, tiled over a batch of
+queries~\cite{johnson2021billion}. We use a hand-written scan because our hypotheses
+concern the bytes per link at a single query, and because it can read packed codes in
+place.
+
+Wilkinson~et~al.~\cite{wilkinson2024offload} ask at what problem size it pays to
+offload matrix-vector and matrix-matrix products to a GPU. For a single iteration with
+the data transferred every time, they find no threshold for square matrix-vector
+products. H2 asks the same question for a different problem shape, number format and
+GPU. Our result is consistent with their work and extends it. It is not a replication,
+because their systems include no discrete NVIDIA GPU and no shape close to
+$N \times 1{,}536$. They also caution that a missing threshold does not mean the CPU
+wins at every size.
+
+Our quantizer is the one used in SZ~\cite{tao2017sz}, and SZ3~\cite{liang2023sz3} and
+SZx~\cite{yu2022szx} are our comparators. At zero error, SZ3 and general-purpose
+compressors were reported to gain about a tenth on embeddings~\cite{xiao2026spherical}.
+We add the lossy case at a stated bound and explain why prediction fails there.

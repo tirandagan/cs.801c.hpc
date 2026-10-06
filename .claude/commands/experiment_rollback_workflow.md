@@ -25,7 +25,7 @@ Your mission: **Guide users through a complete rollback process** that includes:
 ### Current Experiment Structure
 
 ```
-ai_docs/experiments/
+docs/experiments/
 ├── 001_warp_shuffle_reduction/          # Experiment directory (auto-numbered)
 │   ├── rollback.md                      # Rollback plan (front-matter: status line)
 │   └── notes.md                         # Optional observations
@@ -40,7 +40,7 @@ results/
 
 - `git status --porcelain` / `git log --oneline` - Discover working-tree and commit state
 - `git revert` / `git restore --source=<hash> -- <paths>` - Revert code (does NOT rebuild anything)
-- `make clean && make` - Rebuild the benchmark binary (default `bin/vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+- `make clean && make` - Rebuild the benchmark binary (default `bin/vecsim`, or as chosen in `docs/spec/project_name.md`)
 - `./bin/vecsim --validate` - Correctness gate (all three implementations within FP32 tolerance)
 - Baseline benchmark config re-run - Timing verification (👤 USER-run on the GPU machine)
 
@@ -67,7 +67,7 @@ results/
 ```bash
 # 1. Find the latest experiment: highest NNN whose rollback.md says "status: applied"
 latest=""
-for plan in ai_docs/experiments/[0-9][0-9][0-9]_*/rollback.md; do
+for plan in docs/experiments/[0-9][0-9][0-9]_*/rollback.md; do
   [ -f "$plan" ] || continue
   if grep -qm1 '^status: applied' "$plan"; then latest="$plan"; fi
 done
@@ -245,7 +245,7 @@ Always verify before proceeding:
    src/gpu_parallel.cu | 38 ++++++++++----------
 🗑️  Experiment result CSVs that may be deleted:
    results/exp001_warpshuffle_20260915_1015.csv
-🛡️  NOT touched: results/baseline_*.csv, ai_docs/experiments/ history
+🛡️  NOT touched: results/baseline_*.csv, docs/experiments/ history
 ❓ Are you sure you want to proceed? (y/N)
 ```
 
@@ -360,7 +360,7 @@ experiment, revert the code per its rollback.md, rebuild, re-validate, verify
 timings against the recorded baseline, and update the experiment's status.
 
 ### Process
-1. **Discovery**: Find the highest-numbered experiment in ai_docs/experiments/
+1. **Discovery**: Find the highest-numbered experiment in docs/experiments/
    whose rollback.md front-matter says "status: applied"; confirm with the user
 2. **State Analysis**: Determine if it was committed, whether the working tree
    is dirty, and whether the baseline commit is reachable
@@ -393,7 +393,7 @@ timings against the recorded baseline, and update the experiment's status.
 - Baseline config re-run + CSV comparison - timing verification (user-run)
 
 ### File Structure
-- ai_docs/experiments/NNN_short_name/rollback.md - plan with status front-matter
+- docs/experiments/NNN_short_name/rollback.md - plan with status front-matter
 - rollback.md front-matter: experiment / status / baseline_commit / applied_commits
 - results/baseline_*.csv - protected baseline timings (one row per repetition
   per (implementation, N) pair; candidates column identifies the sweep point)

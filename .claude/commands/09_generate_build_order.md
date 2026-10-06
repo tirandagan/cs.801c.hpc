@@ -11,7 +11,7 @@ Your role is to analyze the current repository state, understand the learner's d
 - **PRESENT high-level summary** of the planned build before diving into roadmap details
 - **ASK "does this sound good?"** for validation before proceeding
 - **FOLLOW established patterns**: Reference → Port → Parallelize → Measure → Sweep → Analyze
-- **LEVERAGE the recorded architecture decisions** in `ai_docs/prep/system_architecture.md` instead of re-deciding them
+- **LEVERAGE the recorded architecture decisions** in `docs/spec/system_architecture.md` instead of re-deciding them
 - **DEFER optimization experiments** to post-roadmap work via `improve_performance.md` (focus on the three honest measurements across the full candidate sweep first; the spec §19 pre-normalized-vector variant is the canonical later optimization, never roadmap work)
 - **Only ask specific technical questions** if truly uncertain after complete analysis
 
@@ -44,9 +44,9 @@ Your role is to analyze the current repository state, understand the learner's d
 
 ### **Greenfield Benchmark Context**
 
-- **The repository starts nearly EMPTY** - today it contains only `ai_docs/` and `.claude/`; there is no `src/`, no `include/`, no `Makefile`, no `analysis/`
+- **The repository starts nearly EMPTY** - today it contains only `docs/` and `.claude/`; there is no `src/`, no `include/`, no `Makefile`, no `analysis/`
 - **Nothing to preserve** - scaffolding every directory and file from scratch is the normal, expected state
-- **The spec + prep documents are the requirements** - `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` fixes the problem; prep docs fix the design decisions
+- **The spec + prep documents are the requirements** - `docs/spec/spec_v1.md` fixes the problem; prep docs fix the design decisions
 - **Creating structure is safe and expected** - there is no legacy code to protect
 - **Focus on building forward** rather than migration or refactoring strategies
 
@@ -81,9 +81,9 @@ Your role is to analyze the current repository state, understand the learner's d
 
 ---
 
-## 🎯 **Your Deliverable: ai_docs/prep/roadmap.md**
+## 🎯 **Your Deliverable: docs/spec/roadmap.md**
 
-Generate a complete `roadmap.md` file saved in **ai_docs/prep/** folder specifically that provides concrete, actionable tasks following the **correctness-first development approach**. Create the file if it doesn't already exist.
+Generate a complete `roadmap.md` file saved in **docs/spec/** folder specifically that provides concrete, actionable tasks following the **correctness-first development approach**. Create the file if it doesn't already exist.
 
 ---
 
@@ -109,32 +109,32 @@ Generate a complete `roadmap.md` file saved in **ai_docs/prep/** folder specific
 
 - `analysis/` - Python `uv` project with `plot_results.py`, `analyze.py`, `benchmark.mplstyle` (**expected TODAY: does not exist**)
 - `results/` - CSV timing outputs (**expected TODAY: does not exist**)
-- `report/` - Final report and figures (**expected TODAY: does not exist**)
-- `bin/` - Built binaries, gitignored; default binary name `vecsim` or as chosen in `ai_docs/prep/project_name.md` (**expected TODAY: does not exist**)
+- `docs/paper/` - Final report and figures (**expected TODAY: does not exist**)
+- `bin/` - Built binaries, gitignored; default binary name `vecsim` or as chosen in `docs/spec/project_name.md` (**expected TODAY: does not exist**)
 
 **Planning Assets (SHOULD exist before this command runs):**
 
-- `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` - The governing spec
-- `ai_docs/prep/` - The 01-08 pipeline outputs
+- `docs/spec/spec_v1.md` - The governing spec
+- `docs/spec/` - The 01-08 pipeline outputs
 - `.claude/commands/setup_environment.md` - Environment workflow the learner completes separately
 
 **🔒 IMPORTANT**: Record what ACTUALLY exists versus what is missing. If the project is partially built (a re-run mid-project), mark completed phases as done and adapt the roadmap to the real state instead of regenerating finished work.
 
 ### **Step 2: Prep Document Analysis**
 
-**🚨 MANDATORY: Analyze ALL prep documents in ai_docs/prep/ folder AND the spec AND the environment command**
+**🚨 MANDATORY: Analyze ALL prep documents in docs/spec/ folder AND the spec AND the environment command**
 
 Read and cross-reference these core documents:
 
-- **`ai_docs/prep/project_charter.md`** → Core goals, hypothesis framing, success criteria
-- **`ai_docs/prep/project_name.md`** → Benchmark name and binary name (default `vecsim`)
-- **`ai_docs/prep/visualization_theme.md`** → Plot styling rules and `analysis/benchmark.mplstyle`
-- **`ai_docs/prep/presentation_visuals.md`** → Report and presentation asset plans
-- **`ai_docs/prep/cli_and_functionality.md`** → Complete CLI mode and flag inventory
-- **`ai_docs/prep/output_design.md`** → Terminal output, CSV, and figure structure
-- **`ai_docs/prep/data_design.md`** → Seed handling, distributions, memory layout, file formats
-- **`ai_docs/prep/system_architecture.md`** → Recorded architecture decisions (launch shape, reduction, query placement, timing)
-- **`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`** → The fixed problem definition (§5-§6 CUDA mapping, §7 per-thread work, §8 block reduction, §9 why a second reduction, §10 kernel 2, §11 query norm, §12 full execution, §13 memory model, §14 the three implementations, §15 sweep and crossover analysis, §16 hypotheses, §17 measurements, §18 validation, §19 optional pre-normalization, §20 scope limits, §21 core question)
+- **`docs/spec/project_charter.md`** → Core goals, hypothesis framing, success criteria
+- **`docs/spec/project_name.md`** → Benchmark name and binary name (default `vecsim`)
+- **`docs/spec/visualization_theme.md`** → Plot styling rules and `analysis/benchmark.mplstyle`
+- **`docs/spec/presentation_visuals.md`** → Report and presentation asset plans
+- **`docs/spec/cli_and_functionality.md`** → Complete CLI mode and flag inventory
+- **`docs/spec/output_design.md`** → Terminal output, CSV, and figure structure
+- **`docs/spec/data_design.md`** → Seed handling, distributions, memory layout, file formats
+- **`docs/spec/system_architecture.md`** → Recorded architecture decisions (launch shape, reduction, query placement, timing)
+- **`docs/spec/spec_v1.md`** → The fixed problem definition (§5-§6 CUDA mapping, §7 per-thread work, §8 block reduction, §9 why a second reduction, §10 kernel 2, §11 query norm, §12 full execution, §13 memory model, §14 the three implementations, §15 sweep and crossover analysis, §16 hypotheses, §17 measurements, §18 validation, §19 optional pre-normalization, §20 scope limits, §21 core question)
 - **`.claude/commands/setup_environment.md`** → Environment setup the learner completes separately (CRITICAL: avoid duplicating setup tasks in roadmap)
 
 ### **Step 3: Gap Analysis**
@@ -161,17 +161,17 @@ Create explicit list of learner-visible capabilities from prep documents:
 ```
 📋 **FEATURE IDENTIFICATION**
 
-**From ai_docs/prep/cli_and_functionality.md:**
+**From docs/spec/cli_and_functionality.md:**
 - Feature 1: [Name] - [Brief description, e.g., "CPU serial mode with ranked score output"]
 - Feature 2: [Name] - [Brief description, e.g., "`validate` mode parity check against the reference"]
 - [Continue for all modes and flags...]
 
-**From ai_docs/prep/project_charter.md and the spec:**
+**From docs/spec/project_charter.md and the spec:**
 - Additional Feature: [Name] - [e.g., "Speedup measurement answering the §16 decomposition hypothesis"]
 - Additional Feature: [Name] - [e.g., "Candidate-count sweep over N ∈ {100, 1,000, 10,000, 100,000} answering the §16 crossover hypothesis"]
 - [Continue...]
 
-**From ai_docs/prep/output_design.md and data_design.md:**
+**From docs/spec/output_design.md and data_design.md:**
 - Output Feature: [Name] - [e.g., "CSV export matching the results schema", "Time-breakdown figure", "Log-log time-vs-N figure with both crossover points marked"]
 - [Continue...]
 ```
@@ -198,7 +198,7 @@ Create explicit list of learner-visible capabilities from prep documents:
 - [Feature Name] → Pattern: Reference Scores → Comparison → Tolerance Report → Gate Status
 
 **Analysis/Plotting Features** (Turning CSVs into figures):
-- [Feature Name] → Pattern: Load CSV → Derived Metrics → Styled Figures → Save to report/figures
+- [Feature Name] → Pattern: Load CSV → Derived Metrics → Styled Figures → Save to docs/paper/figures
 
 **Experiment Features** (Post-v1 optimization work):
 - [Feature Name] → Pattern: Journal → Baseline → Single-Variable Change → Measure → Rollback Plan
@@ -454,7 +454,7 @@ Does this feature analysis and build sequence make sense before I generate the d
 **DYNAMIC PHASES (Based on Feature Analysis & Dependencies):**
 
 - **Task Detail Within Phases**: The specific tasks per phase come from the prep docs (CLI flags, CSV schema, figure list), not from a fixed script
-- **Optimization Experiments**: Recorded experiments from `system_architecture.md` (warp-shuffle reduction, `__constant__` query, the spec §19 pre-normalized-vector variant) become OPTIONAL post-Phase-7 phases run through `improve_performance.md` with journals in `ai_docs/experiments/` - the §15 sweep is NEVER one of these
+- **Optimization Experiments**: Recorded experiments from `system_architecture.md` (warp-shuffle reduction, `__constant__` query, the spec §19 pre-normalized-vector variant) become OPTIONAL post-Phase-7 phases run through `improve_performance.md` with journals in `docs/experiments/` - the §15 sweep is NEVER one of these
 - **Final Sweep**: A catch-all phase ensuring every prep-doc requirement is covered
 
 **Feature Analysis Process:**
@@ -589,9 +589,9 @@ Does this feature analysis and build sequence make sense before I generate the d
    - Are data structures specified with exact shapes and layouts (query 1,536 FP32; candidates N × 1,536 row-contiguous FP32; partials 6N dots + 6N norms in global memory)?
 
 5. **🎯 Prep Document Coverage**
-   - Are all modes and flags from `ai_docs/prep/cli_and_functionality.md` included?
-   - Does naming match `ai_docs/prep/project_name.md` (binary name, default `vecsim`)?
-   - Are dataset, seed, and CSV decisions aligned with `ai_docs/prep/data_design.md` (core columns `impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`)?
+   - Are all modes and flags from `docs/spec/cli_and_functionality.md` included?
+   - Does naming match `docs/spec/project_name.md` (binary name, default `vecsim`)?
+   - Are dataset, seed, and CSV decisions aligned with `docs/spec/data_design.md` (core columns `impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`)?
    - Are architecture decisions from `system_architecture.md` honored (6N × 256 launch shape, two-kernel reduction, query-norm placement, timing methodology)?
    - Are all four sweep points from spec §15 present, with the GPU-serial cap documented if it was capped at the largest N?
    - Are figures and terminal output aligned with `output_design.md` and `visualization_theme.md`?
@@ -805,16 +805,16 @@ After generating your roadmap, you MUST immediately present it like this:
 **🔍 AI ANALYSIS REQUIRED (DO BEFORE GENERATING ROADMAP TASKS):**
 
 - **Inspect the ACTUAL repository state** - which directories and files exist today (expected: none of src/, include/, Makefile)
-- **Read `ai_docs/prep/system_architecture.md`** for the recorded build decisions (single binary, shared flags)
-- **Read `ai_docs/prep/cli_and_functionality.md`** for the binary's mode/flag contract
-- **Read `ai_docs/prep/project_name.md`** for the binary name (default `vecsim`)
+- **Read `docs/spec/system_architecture.md`** for the recorded build decisions (single binary, shared flags)
+- **Read `docs/spec/cli_and_functionality.md`** for the binary's mode/flag contract
+- **Read `docs/spec/project_name.md`** for the binary name (default `vecsim`)
 - **Read `.claude/commands/setup_environment.md`** to know what environment work is already covered
 - **Determine the Makefile targets** needed (all, clean, and later sanitize/bench helpers)
 - **Identify the smoke-test shape** - a minimal kernel launch plus device query that proves nvcc, driver, and `-arch` agree
 
 **🚨 THEN CREATE SPECIFIC IMPLEMENTATION TASKS:**
 
-- If scaffold needed: "Create `src/`, `include/`, `analysis/`, `results/`, `report/`, `bin/` directories and gitignore `bin/`, `build/`, and `*.o` only - `results/*.csv` stays TRACKED so every number in the report is traceable to a committed file"
+- If scaffold needed: "Create `src/`, `include/`, `analysis/`, `results/`, `docs/paper/`, `bin/` directories and gitignore `bin/`, `build/`, and `*.o` only - `results/*.csv` stays TRACKED so every number in the report is traceable to a committed file"
 - If build system needed: "Create `Makefile` building `bin/vecsim` with `nvcc -O3` and a configurable `-arch=sm_XX` variable used by ALL translation units"
 - If error-checking foundation needed: "Create `include/cuda_utils.h` with the `CUDA_CHECK` macro that reports file, line, and `cudaGetErrorString` on failure"
 - If smoke test needed: "Implement a minimal smoke path that queries the device with `cudaGetDeviceProperties` and launches a trivial kernel guarded by `CUDA_CHECK`"
@@ -826,10 +826,10 @@ After generating your roadmap, you MUST immediately present it like this:
 
 **🔍 AI ANALYSIS REQUIRED (DO BEFORE GENERATING ROADMAP TASKS):**
 
-- **Read `ai_docs/prep/data_design.md`** for seed handling, value distribution, and the row-contiguous N × 1,536 layout across all four sweep points
+- **Read `docs/spec/data_design.md`** for seed handling, value distribution, and the row-contiguous N × 1,536 layout across all four sweep points
 - **Read the spec** for the cosine mathematics (§3) and the query-norm-computed-once requirement (§11)
-- **Read `ai_docs/prep/cli_and_functionality.md`** for the positional modes and the `--impl` / `--candidates` / `--dims` / `--seed` flags
-- **Read `ai_docs/prep/output_design.md`** for the ranked terminal output format
+- **Read `docs/spec/cli_and_functionality.md`** for the positional modes and the `--impl` / `--candidates` / `--dims` / `--seed` flags
+- **Read `docs/spec/output_design.md`** for the ranked terminal output format
 - **Determine determinism requirements** - identical scores across runs with the same seed is the phase outcome
 - **Identify which headers this phase creates** (`data_gen.h`, and the score-output helpers)
 
@@ -909,7 +909,7 @@ After generating your roadmap, you MUST immediately present it like this:
 1. **Environment**: `uv` project in `analysis/` with pandas + matplotlib
 2. **Loading & Metrics**: Read the CSVs, compute means, spreads, and speedups (vs CPU serial and vs GPU serial)
 3. **Figures**: Speedup chart and H2D/kernel/D2H time-breakdown chart styled with `analysis/benchmark.mplstyle`
-4. **Output Integration**: Save figures into `report/figures/` at the sizes `output_design.md` specifies
+4. **Output Integration**: Save figures into `docs/paper/figures/` at the sizes `output_design.md` specifies
 5. **Quality**: `uv run ruff check` and `uv run mypy` clean on `analysis/`
 
 **Files Pattern:**
@@ -924,7 +924,7 @@ After generating your roadmap, you MUST immediately present it like this:
 **When to use:** Recorded optimization ideas (warp shuffle, `__constant__` query, block-size sweep) AFTER Phase 6
 **Sequential Steps:**
 
-1. **Journal**: Open an experiment journal in `ai_docs/experiments/` stating the hypothesis and baseline numbers
+1. **Journal**: Open an experiment journal in `docs/experiments/` stating the hypothesis and baseline numbers
 2. **Baseline**: Capture current validated results before touching anything
 3. **Single Variable**: Change exactly one thing; keep the validation gate in force
 4. **Measure**: Same protocol, same seed, same flags as the baseline
@@ -988,8 +988,8 @@ After generating your roadmap, you MUST immediately present it like this:
 [Goal: Create the directory and build skeleton every later phase assumes]
 
 - [ ] **REQUIRED**: Run `setup_environment.md` first if the remote GPU environment is not yet configured
-- [ ] Create `src/`, `include/`, `analysis/`, `results/`, `report/`, `bin/` directories
-- [ ] Create `Makefile` building `bin/vecsim` (or the name from `ai_docs/prep/project_name.md`) with `nvcc -O3` and a configurable `-arch=sm_XX` variable shared by all translation units
+- [ ] Create `src/`, `include/`, `analysis/`, `results/`, `docs/paper/`, `bin/` directories
+- [ ] Create `Makefile` building `bin/vecsim` (or the name from `docs/spec/project_name.md`) with `nvcc -O3` and a configurable `-arch=sm_XX` variable shared by all translation units
 - [ ] Add `bin/` and `results/*.csv` to `.gitignore`
 
 ### CUDA Utilities Foundation
@@ -1157,12 +1157,12 @@ After generating your roadmap, you MUST immediately present it like this:
 [Goal: Figures that answer the hypothesis, not decorate it]
 
 - [ ] Implement `analysis/analyze.py` loading `results/*.csv` and computing mean/min/max per split plus both speedups
-- [ ] Implement `analysis/plot_results.py` producing the speedup figure and the H2D/kernel/D2H time-breakdown figure into `report/figures/`
+- [ ] Implement `analysis/plot_results.py` producing the speedup figure and the H2D/kernel/D2H time-breakdown figure into `docs/paper/figures/`
 - [ ] Apply `benchmark.mplstyle` to every figure
 - [ ] Run `uv run ruff check` and `uv run mypy` on `analysis/` and fix findings
 - [ ] **Use Task Template**: Run `python_task_template.md` for any substantial analysis-script work
 
-- [ ] **🎯 PHASE COMPLETE**: Speedup and time-breakdown figures generated from real CSV data into `report/figures/`
+- [ ] **🎯 PHASE COMPLETE**: Speedup and time-breakdown figures generated from real CSV data into `docs/paper/figures/`
 
 ---
 
@@ -1174,11 +1174,11 @@ After generating your roadmap, you MUST immediately present it like this:
 
 [Goal: Tell the hypothesis story - hardware move vs parallel decomposition - with figures and numbers]
 
-- [ ] Run `generate_report.md` to draft `report/report.md` from results, figures, and the prep documents
+- [ ] Run `generate_report.md` to draft `docs/paper/report.md` from results, figures, and the prep documents
 - [ ] Incorporate `presentation_visuals.md` assets where the report and presentation need them
 - [ ] Embed the speedup and time-breakdown figures with captions tied to the spec §14 measurements
 
-- [ ] **🎯 PHASE COMPLETE**: `report/report.md` draft exists with figures embedded and the hypothesis verdict stated
+- [ ] **🎯 PHASE COMPLETE**: `docs/paper/report.md` draft exists with figures embedded and the hypothesis verdict stated
 
 ---
 
@@ -1192,7 +1192,7 @@ After generating your roadmap, you MUST immediately present it like this:
 
 - [ ] Review ALL prep documents for any unaddressed requirements (flags, outputs, figures, naming)
 - [ ] Implement any remaining minor features or adjustments
-- [ ] Route optimization ideas into `ai_docs/experiments/` journals via `improve_performance.md` instead of expanding this roadmap
+- [ ] Route optimization ideas into `docs/experiments/` journals via `improve_performance.md` instead of expanding this roadmap
 ```
 
 **🎯 Remember: Use this Concrete Implementation Guide as reference for ALL generation rounds. Each task should be specific, actionable, and reference exact files to modify.**

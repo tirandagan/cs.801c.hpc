@@ -21,27 +21,30 @@ The repo also holds the specification, the research record behind it, task docum
 Code workflow toolchain (`.claude/commands/`, `.claude/agents/`, `.claude/skills/`). `smoke/` is a
 JARVIS toolchain check, not the benchmark.
 
-`ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` is the single source of
-truth (adopted 2026-10-04), read together with spec v3 (`…_spec_v3.md`, change C13, approved
-2026-10-05). v3 is a delta: it changes §1, §16, §20 and §25 only, to add one offline index recall
-comparator and hypothesis H8, and it touches nothing in the GPU benchmark. Spec v1
-(`…_spec_final.md`) sits beside them unchanged as the record of
-the original design, and `ai_docs/docs/spec_changelog.md` lists what changed and why. When a
+`docs/spec/spec_v2.md` is the single source of
+truth (adopted 2026-10-04), read together with spec v3 (`docs/spec/spec_v3_delta.md`, change C13,
+approved 2026-10-05). v3 is a delta: it changes §1, §16, §20 and §25 only, to add one offline index
+recall comparator and hypothesis H8, and it touches nothing in the GPU benchmark. Spec v1
+(`docs/spec/spec_v1.md`, named `…_spec_final.md` until 2026-10-06) sits beside them unchanged as
+the record of the original design, and `docs/spec/spec_changelog.md` lists what changed and why. When a
 `.claude/` document disagrees with spec v2, spec v2 wins, and most of them do disagree because they
 were written against v1 (see "Known stale content" at the bottom).
 
-**Start here:** section 0 of `ai_docs/tasks/006_create_midterm_paper_draft.md` is the task map. It
+**Start here:** section 0 of `docs/tasks/006_create_midterm_paper_draft.md` is the task map. It
 says which task files to implement and in what order, lists every deviation from the original
 proposal, and indexes the research files. Midterm report is due about 2026-10-17; the talk is
-2026-10-20.
+2026-10-20. `README.md` (root) and `docs/README.md` are the human-facing maps of the repository,
+written for the co-author, Stephane Morcos Douaihy; `docs/README.md` also holds the old→new path
+table for the 2026-10-06 reorganization (`ai_docs/` became `docs/`, `report/midterm/` became
+`docs/paper/midterm/`), which is how to read the old paths still inside `results/` and git history.
 
 ## Course requirements and taught principles
 
-**Read `ai_docs/docs/course_slides/course_knowledge_base.md` before implementing any arm, designing
+**Read `docs/course/course_knowledge_base.md` before implementing any arm, designing
 an experiment, or writing the report.** It condenses every CS 810-C lecture (HPC intro, GPU
 architecture + CUDA, GPU performance, OpenMP, compression) plus the syllabus and the course's
 grading requirements, and maps each taught principle onto this benchmark. Never open the
-`.pptx`/`.pdf` files in that folder; the Markdown replaces them. When a new deck is added, fold it
+`.pptx`/`.pdf` files in `docs/course/slides/`; the Markdown replaces them. When a new deck is added, fold it
 into that file.
 
 - **Midterm**: CUDA on JARVIS **plus an applied data-reduction (compression) technique**. IEEE paper
@@ -78,7 +81,7 @@ the benchmark starts with candidates already in hand.
   ±127, saturated elements kept exactly in a host side list, scored in the compressed domain with a
   host-prescaled query. Bound: |coarse − exact| ≤ ε‖q‖₁.
 - **Hypotheses H1 to H7** and their refutation thresholds live in
-  `ai_docs/prep/midterm_predictions.md`, which is committed before any timed job runs.
+  `docs/spec/midterm_predictions.md`, which is committed before any timed job runs.
   **H8** (spec v3) is there too: what a library-built index returns on the offline study's queries.
   It is context for H4, runs on the laptop only, and is committed before any index is built.
 - **`gpu_tree` only:** 6 blocks per candidate × 256 threads, one dimension per thread; indexing
@@ -114,7 +117,10 @@ jobs/       validate.sbatch, c0_calibrate.sbatch, c1_sweep.sbatch, c2_multigpu.s
 analysis/   uv project: pyproject.toml, benchmark.mplstyle, config.py, offline study, readers, paper pipeline
 data/       real embeddings for the offline study (gitignored)
 results/    CSV timing outputs: lab records, immutable; results/offline/ for the laptop study
-report/     midterm/: LaTeX IEEEtran paper, figures/ (PDF), generated/results.tex
+docs/       everything to read: course, spec, proposal, paper, literature, research, jarvis, tasks
+            (map: docs/README.md); the paper is docs/paper/midterm/ (LaTeX IEEEtran, figures/ as
+            PDF, generated/results.tex)
+README.md   the repository's front page, for a reader new to it
 bin/        built binaries (gitignored); default binary bin/vecsim
 Makefile    nvcc; one flags definition shared by all targets
 smoke/      JARVIS toolchain check (Task 002); not the benchmark
@@ -124,17 +130,26 @@ smoke/      JARVIS toolchain check (Task 002); not the benchmark
 through `include/`. Device code (`__global__`, `<<< >>>`, `__shared__`) never appears in a `.cpp`.
 Shared headers guard device-only sections with `#ifdef __CUDACC__`.
 
-`ai_docs/`:
+`docs/` (renamed from `ai_docs/` on 2026-10-06; `docs/README.md` is its map and says which documents
+are current, which are frozen records and which are stale). **When a document is added, moved or
+retired, update its row in `docs/README.md` in the same change.**
 
-- `docs/tiran_project/` — the specs, v1, v2 and the v3 delta **side by side, never overwritten**, with the change
-  log in `docs/spec_changelog.md`; the proposal decks; `proposal_deck_v2_extract/` (the v2 deck's
-  text, speaker notes and figures, since the deck itself is a packed file that cannot be read).
-- `docs/course_slides/` — lecture decks (binary, don't read) and `course_knowledge_base.md`, the
-  token-cheap summary of course principles, the syllabus and deliverables to read instead.
-- `docs/literature/` — `related_work.md` (every reference checked at source, with a read depth) and
+- `course/` — `course_knowledge_base.md`, the token-cheap summary of course principles, the
+  syllabus and deliverables, and `slides/`, the lecture decks it replaces (binary, don't read).
+- `spec/` — `spec_v1.md`, `spec_v2.md` and `spec_v3_delta.md` **side by side, never overwritten**;
+  `spec_changelog.md`; and `midterm_predictions.md`, the pre-registered predictions. The 01–08
+  pipeline would write its outputs here too (`project_charter.md`, `cli_and_functionality.md`,
+  `roadmap.md`, …); they do not exist, and for the midterm spec v2 and the task documents stand in
+  for them.
+- `proposal/` — `proposal_deck_v2.html`, the September proposal deck, and `proposal_deck_v2_extract/`
+  (its text, speaker notes and figures, since the deck itself is a packed file that cannot be read).
+  Task 007 saves deck v3 here.
+- `paper/midterm/` — the midterm paper (LaTeX IEEEtran: `main.tex`, `sections/`, `figures/`,
+  `generated/results.tex`), the talk script `talking_track.tex`, and `draft_2026-10-05.pdf`, a
+  compiled snapshot. `paper/final/` comes later.
+- `literature/` — `related_work.md` (every reference checked at source, with a read depth) and
   `verified_refs.bib`. **Cite only entries marked VERIFIED, and only for what their read depth
   supports.**
-- `docs/jarvis/` — the JARVIS cluster knowledge base.
 - `research/2026-10-04_midterm_debate/` — the record behind spec v2: five position papers, four
   debate rounds, the verdict, the approved plan, and a list of corrections found afterwards. A
   record, not instructions; where it disagrees with spec v2 or the dossier, they win.
@@ -142,13 +157,10 @@ Shared headers guard device-only sections with `#ifdef __CUDACC__`.
   is novel and why an IEEE venue might accept the paper; `README.md`, per-claim verdicts, wording
   fixes, venues and the IEEE papers still to read; six agent reports. Later than the debate record
   and wins where they disagree.
-- `prep/` — `midterm_predictions.md`, the pre-registered predictions. The 01–08 pipeline's outputs
-  (`project_charter.md`, `cli_and_functionality.md`, `roadmap.md`, …) do not exist; for the midterm
-  spec v2 and the task documents stand in for them.
+- `jarvis/` — the JARVIS cluster knowledge base.
 - `tasks/` — numbered task docs, `NNN_snake_case.md`. Task 006 §0 is the task map.
 - `experiments/` — one dir per experiment, `NNN_short_name/` with a mandatory `rollback.md`,
   `baseline.csv`, optional `notes.md`.
-- `diagrams/`.
 
 ## Build and run
 
@@ -160,7 +172,7 @@ for quoted timings; it needs a CUDA toolkit of version 11 or later (`-std=c++17`
 offline study.
 The `jarvis-sync` skill (`.claude/skills/jarvis-sync/`) owns the rsync-push / remote-`make` /
 rsync-pull loop and never submits a job; `setup_environment.md`'s Phase 4 is its v1 predecessor.
-The cluster knowledge base is `ai_docs/docs/jarvis/README.md` (partitions, job scripts, verified
+The cluster knowledge base is `docs/jarvis/README.md` (partitions, job scripts, verified
 module names); read it before touching anything remote.
 
 JARVIS essentials (verified 2026-09-29): `ssh tdagan@jarvis.stevens.edu` works with the user's SSH
@@ -192,7 +204,7 @@ Target architecture is **discovered, not assumed**: `nvidia-smi --query-gpu=comp
 (9.0 → `sm_90`, expected for both H100 partitions), cross-checked against `bin/device_probe`. Every
 GPU model, hostname, and CUDA version appearing in `.claude/` (`gpubox`, `sm_75`, `RTX 3080`,
 `cuda/12.4`) is a placeholder; the real target is JARVIS as described above and in
-`ai_docs/docs/jarvis/`.
+`docs/jarvis/`.
 
 Flags, one variable for every translation unit, CPU arms included: `-O3`, `-std=c++17`,
 `-arch=$(ARCH)`, `-lineinfo`, `-Xcompiler -Wall,-Wextra,-march=sapphirerapids,-fopenmp`; link with
@@ -258,7 +270,7 @@ Violating these invalidates the experiment, not just the code.
 - **Calibrate in the binary.** Every job measures the launch constant, the pinned copy rates and the
   read bandwidth itself. Nothing is fitted to the sweep. The smoke test's constants are plumbing
   checks and never appear in the report.
-- **Predictions first.** `ai_docs/prep/midterm_predictions.md` is committed before job C0 and again,
+- **Predictions first.** `docs/spec/midterm_predictions.md` is committed before job C0 and again,
   with numbers computed from calibration, before job C1. A threshold is never changed after the data
   it judges has been seen; any change is logged in that file.
 - **Correctness gates interpretation.** No timing is read before every arm validates. Predicates live
@@ -303,8 +315,8 @@ Violating these invalidates the experiment, not just the code.
 
 ## Results, CSV, and figures
 
-Flow is `bin/vecsim` → `results/*.csv` → `analysis/` → `report/midterm/generated/results.tex` and
-`report/midterm/figures/*.pdf` → `report/midterm/main.tex`. The CSV is the single source of truth;
+Flow is `bin/vecsim` → `results/*.csv` → `analysis/` → `docs/paper/midterm/generated/results.tex` and
+`docs/paper/midterm/figures/*.pdf` → `docs/paper/midterm/main.tex`. The CSV is the single source of truth;
 the paper and every plot derive from it, never from copy-pasted console numbers. A number enters the
 paper only through a `\result{key}` macro generated from a CSV; an undefined key prints a visible
 PENDING marker. Results sections are placeholders while `results/` is empty — never fabricated
@@ -322,7 +334,7 @@ Results files are immutable lab records. Every job writes a **new**, chronologic
 `results/baseline_<gpu>.csv` and are write-once. Never delete or rewrite a results file to "clean
 up" — superseded files stay. The offline study writes to `results/offline/`.
 
-Data figures go to `report/midterm/figures/` as PDF, named `[section]-[number]-[slug].pdf`. All
+Data figures go to `docs/paper/midterm/figures/` as PDF, named `[section]-[number]-[slug].pdf`. All
 styling comes from a single `plt.style.use(config.STYLE_PATH)` against `analysis/benchmark.mplstyle`
 — per-figure `plt.rcParams` edits are banned, style gaps get fixed in the style file so every figure
 inherits the fix. `plt.show()` is banned (analysis runs headless); save via `fig.savefig(path,
@@ -345,7 +357,7 @@ charter and roadmap, and the pipeline's kernel design and numbers are stale (see
 Task titles use implementation verbs (Create, Implement, Build, Add, Configure), never QA verbs
 (Test, Verify, Ensure, Validate).
 
-**Tasks.** Say "create task" and the `task-creator` skill numbers the next file in `ai_docs/tasks/`
+**Tasks.** Say "create task" and the `task-creator` skill numbers the next file in `docs/tasks/`
 and picks the template: `task_template.md` for C++/CUDA (including the CSV writer),
 `python_task_template.md` for `analysis/`. Both triage complexity (🟢 simple / 🟡 standard /
 🔴 complex) and enforce an approval sequence: create the numbered doc → present **A/B/C** options
@@ -363,7 +375,7 @@ session can carry it out from the file and the files it links.
 
 **Performance changes require a rollback plan.** Before *any* change to kernel logic, launch
 geometry, memory layout, compile flags, or the timing harness: classify the change, snapshot baseline
-timings to `ai_docs/experiments/NNN_name/baseline.csv` (a 👤 user-run full sweep — "no baseline, no
+timings to `docs/experiments/NNN_name/baseline.csv` (a 👤 user-run full sweep — "no baseline, no
 transformation"), write `rollback.md` with the front-matter status hook
 (`planned → applied → rolled-back`, `baseline_commit`, `applied_commits`), verify the baseline commit
 exists and the tree is clean, and only then modify code. Revert in reverse order of application, and
@@ -414,7 +426,7 @@ query batches and the tiled kernel, device-side selection, a library ceiling suc
 link probe, retrieval-quality evaluation with relevance judgements, N = 10^7 on one device, an index
 comparator timed on a JARVIS CPU node, queries from outside the corpus. Other
 ideas (a packed-integer `__dp4a` scan, a 1-bit popcount scan, a `__constant__` query, a block-size
-sweep) belong in `ai_docs/experiments/`, never inline in a task.
+sweep) belong in `docs/experiments/`, never inline in a task.
 
 ## Known stale content in `.claude/`
 
@@ -427,7 +439,7 @@ against spec v2 before trusting any of it:
   were rewritten for v2 on 2026-10-05; `measurement-auditor`, `jarvis-sync` and `results-ingest`
   were written against v2): three arms (CPU serial, GPU serial, GPU parallel), the 6×256 two-kernel
   design as *the* GPU implementation, N up to 100,000, a relative tolerance against a CPU-serial
-  reference, two crossovers, `report/report.md`. Under v2 those are, respectively: six arms,
+  reference, two crossovers, `docs/paper/report.md`. Under v2 those are, respectively: six arms,
   `gpu_tree` as an ablation row, N up to 3×10^6, an FP64 oracle with a derived tolerance plus an
   error-bound check, three scopes, and a LaTeX paper.
 - The `task-creator` skill and both task templates cite the v1 spec path and v1's constants and
@@ -443,7 +455,7 @@ against spec v2 before trusting any of it:
 - **Three CLI flag vocabularies** exist across `task_template.md` (`--n`, `--reps`),
   `05_generate_cli_and_functionality.md` (`--impl`, `--sweep`, `--runs`, `--warmup`), and
   `09_generate_build_order.md` (`--mode`, `--runs`). Task 005 §9 is the authority until
-  `ai_docs/prep/cli_and_functionality.md` exists. Unknown flags must fail fast.
+  `docs/spec/cli_and_functionality.md` exists. Unknown flags must fail fast.
 - **Default seed** is 42 in the CLI docs and in Task 005. **Default reps** is 5 in the CLI docs;
   spec v2 requires at least 30 where a repetition is cheap.
 - **Is `results/*.csv` tracked?** `09_generate_build_order.md` says gitignore it;

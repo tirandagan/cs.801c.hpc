@@ -1,19 +1,19 @@
 ---
 name: results-ingest
-description: Ingest the files a JARVIS measurement job (C0, C1 or C2) left in results/. Reads the job log for the validation and placement lines, runs the typed readers on every new CSV, regenerates report/midterm/generated/results.tex and the data figures, rebuilds the paper and lists the \result keys still PENDING. Use after pull results, the job finished, or when a new results/*_h100.csv appears. Never edits a results file.
+description: Ingest the files a JARVIS measurement job (C0, C1 or C2) left in results/. Reads the job log for the validation and placement lines, runs the typed readers on every new CSV, regenerates docs/paper/midterm/generated/results.tex and the data figures, rebuilds the paper and lists the \result keys still PENDING. Use after pull results, the job finished, or when a new results/*_h100.csv appears. Never edits a results file.
 ---
 
 # Results ingest
 
 Numbers reach the paper along one path only: `bin/vecsim` writes `results/*.csv`, `analysis/`
-reads them, `report/midterm/generated/results.tex` and `report/midterm/figures/results-*.pdf` are
+reads them, `docs/paper/midterm/generated/results.tex` and `docs/paper/midterm/figures/results-*.pdf` are
 regenerated, and `main.tex` includes them through `\result{key}`. This skill runs that path once
 for the files one job produced and reports what is now defined and what is still PENDING. It
 writes nothing under `results/`.
 
-The pipeline is defined in `ai_docs/tasks/006_create_midterm_paper_draft.md` §9 and Phase 4; the
+The pipeline is defined in `docs/tasks/006_create_midterm_paper_draft.md` §9 and Phase 4; the
 file kinds and the schema in `analysis/config.py`; the meaning of every column in
-`ai_docs/tasks/005_build_midterm_benchmark.md` §19 ("Column semantics the code fixed").
+`docs/tasks/005_build_midterm_benchmark.md` §19 ("Column semantics the code fixed").
 
 ## What a job leaves
 
@@ -69,8 +69,8 @@ edit the predictions file unless asked.
     uv run --project analysis python -m analysis.make_results_tex
     uv run --project analysis python -m analysis.make_results_tex --check
     uv run --project analysis python -m analysis.plot_paper
-    make -C report/midterm pdf
-    grep -o 'Output written on main.pdf ([0-9]* pages' report/midterm/main.log
+    make -C docs/paper/midterm pdf
+    grep -o 'Output written on main.pdf ([0-9]* pages' docs/paper/midterm/main.log
 
 `--check` lists every key the paper uses that nothing defines; those print as red PENDING markers
 in the PDF. The page target is 6 to 7 double-column pages; 5 is the course minimum.

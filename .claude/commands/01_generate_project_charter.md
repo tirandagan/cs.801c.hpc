@@ -22,7 +22,7 @@ The richer and clearer this document, the smoother every subsequent step (naming
 
 🤖 **AI TASK:** Before your first message to the learner, silently read the full project specification:
 
-`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`
+`docs/spec/spec_v1.md`
 
 Every AI Draft below must be grounded in that spec. Key anchors:
 
@@ -111,7 +111,7 @@ Next step coming up…
 
 Hey! Let’s shape your CUDA benchmark charter clearly in nine structured steps.
 
-I have already read the project spec (`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`), so I know the workload: one 1,536-dimensional query vector scored against N candidate vectors (N swept from 100 to 100,000), three ways.
+I have already read the project spec (`docs/spec/spec_v1.md`), so I know the workload: one 1,536-dimensional query vector scored against N candidate vectors (N swept from 100 to 100,000), three ways.
 
 First, please quickly fill in these blanks to get us started:
 
@@ -314,8 +314,8 @@ _Example_
 **Mini-Tips**
 
 - Work backward from {deadline}; leave slack for cluster queue time and re-runs after bug fixes.
-- Each deliverable maps to a directory in the project layout: `src/` + `Makefile` → `bin/`, `results/`, `analysis/`, `report/`.
-- The benchmark binary (default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`) is one deliverable; the evidence it produces is the rest.
+- Each deliverable maps to a directory in the project layout: `src/` + `Makefile` → `bin/`, `results/`, `analysis/`, `docs/paper/`.
+- The benchmark binary (default `vecsim`, or as chosen in `docs/spec/project_name.md`) is one deliverable; the evidence it produces is the rest.
 
 **AI Draft (editable)**
 
@@ -323,7 +323,7 @@ _Example_
 1. **Code:** `src/` (main.cpp, cpu_serial.cpp, gpu_serial.cu, gpu_parallel.cu) + `include/` headers, built by the `Makefile` into the benchmark binary.
 2. **Results:** timing CSVs in `results/` covering every measurement from Step 5 at every sweep point.
 3. **Plots:** Python analysis scripts in `analysis/` (managed with `uv`) producing log-log time-vs-N, speedup-vs-N (both crossover definitions), transfer-fraction, and timing-breakdown figures, with both crossover points marked.
-4. **Report:** `report/report.md` presenting method, results, and the verdict on both hypotheses.
+4. **Report:** `docs/paper/report.md` presenting method, results, and the verdict on both hypotheses.
 5. **Presentation:** slide deck summarizing the experiment for the class.
 
 **Timeline (working back from {deadline}):**
@@ -354,7 +354,7 @@ Type “all aligned” or list any final adjustments needed.
 
 ## ✅ **Final Assembly – Project Charter**
 
-When learner types **all aligned**, save the following content to `ai_docs/prep/project_charter.md`:
+When learner types **all aligned**, save the following content to `docs/spec/project_charter.md`:
 
 ```markdown
 ## Project Charter – CUDA Vector Similarity Benchmark
@@ -420,7 +420,7 @@ When learner types **all aligned**, save the following content to `ai_docs/prep/
 ```
 
 **Close:**
-Great work! I've saved the Project Charter to `ai_docs/prep/project_charter.md`. You can now proceed confidently to **`02_generate_project_name.md`** to name the benchmark suite, binary, and report.
+Great work! I've saved the Project Charter to `docs/spec/project_charter.md`. You can now proceed confidently to **`02_generate_project_name.md`** to name the benchmark suite, binary, and report.
 
 ---
 

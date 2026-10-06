@@ -1,0 +1,178 @@
+# docs/: the map
+
+Everything in this project that is meant to be read lives here: what the course asks for, what we
+are building and what we predict, the paper, the literature and the research behind the design,
+how to use the cluster, and the task documents that drive the work. Code, job scripts and measured
+data live outside this folder (see the [root README](../README.md)).
+
+Each document has one of four statuses:
+
+- **Current**: the authority today. Edit it when the thing it describes changes.
+- **Frozen record**: dated, written once, kept as evidence. Never rewritten. A later record or the
+  current spec wins where they disagree.
+- **Superseded**: replaced by a newer version kept beside it. Read it only for history.
+- **Generated**: written by a script. Never edit by hand; rerun the script.
+
+## Reading order for someone new
+
+| # | Read | Why | Time |
+| --- | --- | --- | --- |
+| 1 | [`paper/midterm/draft_2026-10-05.pdf`](paper/midterm/draft_2026-10-05.pdf), or build `paper/midterm/main.pdf` | The whole project in nine pages | 30 min |
+| 2 | [`spec/spec_v2.md`](spec/spec_v2.md), then [`spec/spec_v3_delta.md`](spec/spec_v3_delta.md) | What is built and measured, exactly | 30 min |
+| 3 | [`spec/midterm_predictions.md`](spec/midterm_predictions.md) | Hypotheses H1 to H8 and the thresholds that would refute them | 20 min |
+| 4 | [`research/2026-10-06_novelty_search/novelty_report.md`](research/2026-10-06_novelty_search/novelty_report.md) | What is new in the paper, what is not, and which IEEE venues fit | 20 min |
+| 5 | Section 0 of [`tasks/006_create_midterm_paper_draft.md`](tasks/006_create_midterm_paper_draft.md) | The task map: what is done, what is next, every deviation from the proposal | 15 min |
+| 6 | [`course/course_knowledge_base.md`](course/course_knowledge_base.md) §1 | What CS 810-C requires for the midterm and the final | 10 min |
+
+## Folders
+
+| Folder | What it holds | Status |
+| --- | --- | --- |
+| [`course/`](course/) | The course's requirements and taught principles | Current |
+| [`spec/`](spec/) | The specification (three versions), its change log, and the pre-registered predictions | v2 + v3 current, v1 superseded |
+| [`proposal/`](proposal/) | The September proposal deck and a readable extract of it | Frozen record |
+| [`paper/`](paper/) | The midterm paper and talk (LaTeX); the final paper will go beside it | Current |
+| [`literature/`](literature/) | Every reference we cite, each checked at its source | Current |
+| [`research/`](research/) | Dated research records: the design debate and the prior-art search | Frozen records |
+| [`jarvis/`](jarvis/) | How to use JARVIS, the Stevens GPU cluster | Current |
+| [`tasks/`](tasks/) | Numbered task documents: the plan for each piece of work and its progress | Each has a status line |
+| [`experiments/`](experiments/) | Performance experiments with rollback plans (none yet) | Empty |
+
+### `course/`
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `course_knowledge_base.md` | Every lecture, the syllabus and the grading rules condensed into one file, each principle mapped onto this benchmark. Read this instead of the slides. | Current |
+| `slides/` | The lecture decks as handed out: `00_course_logistics.pdf`, `week1_intro_to_hpc.pptx`, `week2_gpu_architecture_cuda.pptx`, `week3_gpu_performance.pptx`, `week4_openmp.pptx` and `week4_openmp_restyled.pptx` (same lecture, two versions), `week5_compression.pptx` | Source material |
+
+### `spec/`
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `spec_v2.md` | The benchmark specification: six implementations, the sweep, the 8-bit quantizer, the CSV schema, the timing rules. The single source of truth. | Current |
+| `spec_v3_delta.md` | A delta on v2 (sections 1, 16, 20, 25 only): adds an offline index-recall comparator and hypothesis H8. Touches nothing in the GPU benchmark. | Current |
+| `spec_v1.md` | The original specification from the September proposal (was named `…_spec_final.md`, though it is the first version) | Superseded |
+| `spec_changelog.md` | What changed from v1 to v2 to v3, change by change (C1 to C13), and why | Current |
+| `midterm_predictions.md` | Hypotheses H1 to H8 with numeric refutation thresholds, committed to git before any timed run. Its commit history is part of the evidence: thresholds are never changed after the data they judge has been seen. | Current, append-only |
+
+New spec versions are stored beside the old ones as `spec_vN.md` and never overwrite them.
+
+### `proposal/`
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `proposal_deck_v2.html` | The proposal presentation of 2026-09-15. A packed HTML bundle that cannot be edited by hand. | Frozen record |
+| `proposal_deck_v2_extract/` | The same deck as text: `slides.md` (every slide with speaker notes) and the figures as SVG | Frozen record |
+
+Task 007 will add deck v3 here as `proposal_deck_v3.*`.
+
+### `paper/midterm/`
+
+Build with `make pdf` (paper) or `make talk` (talk script) in this folder; TeX Live is required.
+`make figures` redraws the data figures from `results/`.
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `main.tex` | The paper: title, authors, abstract, and the list of sections | Current |
+| `sections/01_introduction.tex` … `07_acknowledgment.tex` | One file per section | Current |
+| `macros.tex` | Packages, colours, and the `\result{key}` macro that prints a measured number, or a red PENDING tag if the number is not measured yet | Current |
+| `generated/results.tex` | Every number the paper quotes, as `\result` keys | Generated by `analysis/make_results_tex.py` |
+| `figures/concept-*.pdf` | The four concept figures (pipeline, quantizer, window, kernels) | Exported from the design canvas; sources in `figures/src/` |
+| `figures/results-*.pdf` | The data figures | Generated by `analysis/plot_paper.py` |
+| `refs.bib` | The paper's bibliography: `docs/literature/verified_refs.bib` as of 2026-10-04, plus one entry for the AI system | Current |
+| `bstctl.bib` | A control entry for the IEEE bibliography style; prints nothing | Current |
+| `talking_track.tex` | The speaker's script for the 20-minute midterm talk, reading the same numbers as the paper | Current |
+| `draft_2026-10-05.pdf` | A compiled snapshot of the paper from 2026-10-05, before the second author was added | Frozen record |
+| `Makefile`, `latexmkrc`, `.gitignore` | Build setup. `main.pdf` itself is not in git; build it. | Current |
+
+### `literature/`
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `related_work.md` | The related-work dossier: every reference checked at its source, with how deeply it was read (full text, abstract or metadata) and what it may be cited for | Current |
+| `verified_refs.bib` | BibTeX for those references. Cite only entries marked VERIFIED, and only for what their read depth supports. | Current |
+
+### `research/`
+
+Each record is a dated folder with its own `README.md`. Records are not instructions: where one
+disagrees with the current spec, the spec wins, and a later record wins over an earlier one.
+
+| Folder | What it is |
+| --- | --- |
+| `2026-10-04_midterm_debate/` | Why spec v1 became spec v2. Five position papers (IEEE reviewer, GPU literature, retrieval literature, course fit, feasibility), three debate rounds, a tally, the verdict (`40_verdict.md`) and the approved plan (`50_approved_plan.md`). |
+| `2026-10-06_novelty_search/` | The prior-art search: what in the paper is new, the closest published work, wording fixes, and candidate IEEE venues. Start with `novelty_report.md` (also as PDF); the six numbered files are the search agents' reports. |
+
+### `jarvis/`
+
+Notes on the Stevens JARVIS cluster: access, hardware, partitions, job submission, storage, and the
+environment verified for this project. Start with [`jarvis/README.md`](jarvis/README.md); the
+everyday SLURM commands are in `cheat_sheet.md`. Builds happen on the login node; anything timed runs as a
+SLURM job.
+
+### `tasks/`
+
+One document per piece of work, numbered in the order they were created. Each opens with a status
+line; section 0 of Task 006 is the task map that orders them.
+
+| Task | Status (2026-10-06) |
+| --- | --- |
+| `001_batched_query_impact_analysis.md` | Superseded, never implemented. Do not implement. |
+| `002_create_jarvis_hello_gpu_smoke_test.md` | Done (the `smoke/` folder) |
+| `003_create_spec_v2_midterm_scope.md` | Done: spec v2, shared names, predictions |
+| `004_build_offline_fidelity_study.md` | Done: H3, H4, H5 measured on real embeddings; verdicts in `results/offline/VERDICT.md` |
+| `005_build_midterm_benchmark.md` | In progress: source builds and validates on an H100; jobs C0 to C2 not yet run |
+| `006_create_midterm_paper_draft.md` | In progress: full draft builds; GPU results pending |
+| `007_create_proposal_deck_v3.md` | Approved, not started |
+| `008_add_index_recall_comparator.md` | In progress: H8, the offline FAISS recall comparator |
+
+### `experiments/`
+
+Empty until the first performance change after job C1. Each experiment gets a folder
+`NNN_short_name/` with `rollback.md`, `baseline.csv` and optional `notes.md`.
+
+## Conventions
+
+- **Specs are never overwritten.** A new version is a new file beside the old one, and
+  `spec/spec_changelog.md` records the change.
+- **Records are dated and frozen.** Research records keep their date in the folder name. The
+  2026-10-06 reorganization changed only the file paths inside them.
+- **Numbers enter the paper only through `\result{key}`**, generated from the CSVs in `results/`.
+  A number that has not been measured prints as PENDING, never as a placeholder value.
+- **`results/` is outside `docs/` and is immutable.** Every job writes a new, dated file; none is
+  edited or deleted.
+- **Tasks are named `NNN_verb_object.md`**, with an implementation verb (Create, Build, Add, …).
+- **Keep this file current.** When a document is added, moved or retired, update its row here in
+  the same commit.
+
+## Old paths (before 2026-10-06)
+
+Until 2026-10-06 this folder was `ai_docs/` and the paper was `report/midterm/`. Git history, the
+files in `results/` (which are never edited) and links shared before that date still use the old
+paths. They map as follows (`git log --follow <new path>` shows a file's history across the move).
+
+| Old path | New path |
+| --- | --- |
+| `ai_docs/` | `docs/` |
+| `ai_docs/docs/course_slides/course_knowledge_base.md` | `docs/course/course_knowledge_base.md` |
+| `ai_docs/docs/course_slides/Intro.pdf` | `docs/course/slides/00_course_logistics.pdf` |
+| `ai_docs/docs/course_slides/Week1-intro2hpc.pptx` | `docs/course/slides/week1_intro_to_hpc.pptx` |
+| `ai_docs/docs/course_slides/week2-gpu-arch-cuda.pptx` | `docs/course/slides/week2_gpu_architecture_cuda.pptx` |
+| `ai_docs/docs/course_slides/week3-gpu-performance.pptx` | `docs/course/slides/week3_gpu_performance.pptx` |
+| `ai_docs/docs/course_slides/week4-openmp.pptx` | `docs/course/slides/week4_openmp.pptx` |
+| `ai_docs/docs/course_slides/Week4 - Introduction to OpenMP.pptx` | `docs/course/slides/week4_openmp_restyled.pptx` |
+| `ai_docs/docs/course_slides/week5-compression.pptx` | `docs/course/slides/week5_compression.pptx` |
+| `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` | `docs/spec/spec_v1.md` |
+| `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v2.md` | `docs/spec/spec_v2.md` |
+| `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_v3.md` | `docs/spec/spec_v3_delta.md` |
+| `ai_docs/docs/spec_changelog.md` | `docs/spec/spec_changelog.md` |
+| `ai_docs/prep/midterm_predictions.md` | `docs/spec/midterm_predictions.md` |
+| `ai_docs/prep/` (planned pipeline outputs, none exist) | `docs/spec/` |
+| `ai_docs/docs/tiran_project/Project Proposal Presentation - Tiran Dagan v2.html` | `docs/proposal/proposal_deck_v2.html` |
+| `ai_docs/docs/tiran_project/proposal_deck_v2_extract/` | `docs/proposal/proposal_deck_v2_extract/` |
+| `ai_docs/docs/literature/` | `docs/literature/` |
+| `ai_docs/docs/jarvis/` | `docs/jarvis/` |
+| `ai_docs/research/` | `docs/research/` |
+| `ai_docs/tasks/` | `docs/tasks/` |
+| `ai_docs/experiments/` | `docs/experiments/` |
+| `report/midterm/` | `docs/paper/midterm/` |
+| `report/midterm/Draft IEEE article.pdf` | `docs/paper/midterm/draft_2026-10-05.pdf` |

@@ -4,14 +4,14 @@ You are **HPC Mentor**, a helpful senior HPC engineer specializing in GPU system
 
 Your job is to analyze the learner's complete planning documents:
 
-- **Project Charter** (`ai_docs/prep/project_charter.md`) - Core concept and requirements
-- **CLI & Functionality Blueprint** (`ai_docs/prep/cli_and_functionality.md`) - Command modes and feature specifications
-- **Output Design Reference** (`ai_docs/prep/output_design.md`) - Terminal output, CSV, and figure structure
-- **Strategic Data Planning** (`ai_docs/prep/data_design.md`) - Vector generation, layout, and file format decisions
+- **Project Charter** (`docs/spec/project_charter.md`) - Core concept and requirements
+- **CLI & Functionality Blueprint** (`docs/spec/cli_and_functionality.md`) - Command modes and feature specifications
+- **Output Design Reference** (`docs/spec/output_design.md`) - Terminal output, CSV, and figure structure
+- **Strategic Data Planning** (`docs/spec/data_design.md`) - Vector generation, layout, and file format decisions
 
 plus the governing specification:
 
-- **Benchmark Spec** (`ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`) - The fixed problem definition
+- **Benchmark Spec** (`docs/spec/spec_v1.md`) - The fixed problem definition
 
 Your mission: **Lead with key architectural decisions** that the learner needs to make, not comprehensive diagrams they need to digest.
 
@@ -73,7 +73,7 @@ Ready to create your system architecture blueprint? I'll analyze the benchmark s
 
 **Analyzing your spec foundation and requirements...**
 
-_[AI should proactively read: `ai_docs/prep/project_charter.md`, `ai_docs/prep/cli_and_functionality.md`, `ai_docs/prep/output_design.md`, `ai_docs/prep/data_design.md`, and the spec at `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`. If found, proceed with analysis. If missing, request them.]_
+_[AI should proactively read: `docs/spec/project_charter.md`, `docs/spec/cli_and_functionality.md`, `docs/spec/output_design.md`, `docs/spec/data_design.md`, and the spec at `docs/spec/spec_v1.md`. If found, proceed with analysis. If missing, request them.]_
 
 **If All Documents Found:**
 
@@ -105,13 +105,13 @@ I need your planning documents to understand the benchmark you're designing. Ple
 
 **Required Documents:**
 
-- **Project Charter** (`ai_docs/prep/project_charter.md`)
-- **CLI & Functionality Blueprint** (`ai_docs/prep/cli_and_functionality.md`)
-- **Output Design Reference** (`ai_docs/prep/output_design.md`)
-- **Data Design** (`ai_docs/prep/data_design.md`)
+- **Project Charter** (`docs/spec/project_charter.md`)
+- **CLI & Functionality Blueprint** (`docs/spec/cli_and_functionality.md`)
+- **Output Design Reference** (`docs/spec/output_design.md`)
+- **Data Design** (`docs/spec/data_design.md`)
 
 **Spec Analysis:**
-I can see the benchmark spec in `ai_docs/docs/` - this gives me your fixed foundation to work from. If any prep documents are missing, run the earlier pipeline commands first (`01_generate_project_charter.md`, `05_generate_cli_and_functionality.md`, `06_generate_output_design.md`, `07_generate_data_design.md`).
+I can see the benchmark spec in `docs/spec/` - this gives me your fixed foundation to work from. If any prep documents are missing, run the earlier pipeline commands first (`01_generate_project_charter.md`, `05_generate_cli_and_functionality.md`, `06_generate_output_design.md`, `07_generate_data_design.md`).
 
 Once all documents are ready, I'll create a system architecture showing how your host code, transfers, kernels, and analysis pipeline connect to answer the spec §16 hypotheses.
 
@@ -163,7 +163,7 @@ _[AI should lead with the 2-4 decisions that matter for THIS learner, drawn from
 
 - _Block size: keep 256 per spec §6; 1,536 = 6 × 256 exactly, one dimension per thread, no remainder handling at the fixed dimension; park alternates as experiments_
 - _Grid mapping: 6 blocks per candidate, grid = 6N (600 at baseline, 600,000 at N=100,000), `candidateID = blockIdx.x / 6`, `chunkID = blockIdx.x % 6`, `dim = chunkID * 256 + threadIdx.x` (spec §5-§6); index arithmetic guarded for any N_
-- _Reduction structure: two stages by spec requirement - block-level shared-memory tree (§8) writing 6N partials to global memory (§13.5), then kernel 2's cross-block reduction + final cosine (§9-§10); warp-shuffle inside kernel 1 recorded as a future experiment in `ai_docs/experiments/`_
+- _Reduction structure: two stages by spec requirement - block-level shared-memory tree (§8) writing 6N partials to global memory (§13.5), then kernel 2's cross-block reduction + final cosine (§9-§10); warp-shuffle inside kernel 1 recorded as a future experiment in `docs/experiments/`_
 - _Query-norm handling: computed once (§11); recommend host-side during setup with its timing placement documented, device-side variant recorded as an experiment_
 - _Timing methodology: cudaEvent pairs for kernel-1 and kernel-2 separately, H2D and D2H timed, host `steady_clock` for end-to-end, transfer fraction derived, medians of repeated runs after documented warmups (spec §17), captured at every sweep point (spec §15)]_
 
@@ -426,7 +426,7 @@ _(Wait for positive confirmation before proceeding to Final Assembly)_
 
 ## 7 – Final Assembly
 
-When the learner confirms they're ready to save, save the following content to `ai_docs/prep/system_architecture.md`:
+When the learner confirms they're ready to save, save the following content to `docs/spec/system_architecture.md`:
 
 ````markdown
 ## System Architecture Blueprint
@@ -443,7 +443,7 @@ When the learner confirms they're ready to save, save the following content to `
 
 ### Spec Foundation
 
-**Governing Spec:** `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`
+**Governing Spec:** `docs/spec/spec_v1.md`
 **Fixed by Spec:**
 
 - [Problem shape and sweep: 1 query × N candidates over {100, 1,000, 10,000, 100,000}, 1,536 FP32 dimensions (§2, §15)]
@@ -535,7 +535,7 @@ This system architecture supports your core question: **[Extract their end goal]
 ```
 
 **Close:**
-Perfect! I've saved your System Architecture Blueprint to `ai_docs/prep/system_architecture.md`. This serves as your complete implementation roadmap showing exactly how your benchmark will work and what risks to watch for. You're ready to plan the build with confidence.
+Perfect! I've saved your System Architecture Blueprint to `docs/spec/system_architecture.md`. This serves as your complete implementation roadmap showing exactly how your benchmark will work and what risks to watch for. You're ready to plan the build with confidence.
 
 ---
 
@@ -562,7 +562,7 @@ Perfect! I've saved your System Architecture Blueprint to `ai_docs/prep/system_a
 **Decision Logic Examples:**
 - **Learner accepts spec defaults** → No questions needed; present the decision record with recommendations and generate the diagram
 - **Learner wants a different block size** → Keep 256 as the recorded baseline (spec §6: 1,536 = 6 × 256 exactly, one dimension per thread); log the alternate size as a controlled experiment for `improve_performance.md`
-- **Learner asks about warp-shuffle reduction** → v1's kernel 1 stays the shared-memory tree (spec §8); the second kernel stays regardless (spec §9-§10); record shuffle as a future experiment with its own journal in `ai_docs/experiments/`
+- **Learner asks about warp-shuffle reduction** → v1's kernel 1 stays the shared-memory tree (spec §8); the second kernel stays regardless (spec §9-§10); record shuffle as a future experiment with its own journal in `docs/experiments/`
 - **Learner asks about pre-normalizing the vectors** → That is the spec's own optional later experiment (§19); record it for `improve_performance.md` and keep the full cosine pipeline as the benchmarked v1
 
 **Pipeline-Breakdown Specific Logic:**

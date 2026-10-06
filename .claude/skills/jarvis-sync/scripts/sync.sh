@@ -11,7 +11,7 @@
 # (CLAUDE.md, "Who runs what"). The one authorized exception, jobs/validate.sbatch, is
 # submitted by hand so that the authorization is visible in the transcript.
 #
-# Facts (ai_docs/docs/jarvis/README.md; ai_docs/tasks/005_build_midterm_benchmark.md section 19):
+# Facts (docs/jarvis/README.md; docs/tasks/005_build_midterm_benchmark.md section 19):
 #   host tdagan@jarvis.stevens.edu, SSH key, VPN off campus. The remote directory ~/cs801c is
 #   not a clone, so BUILD_INFO carries the commit into the binary's git_commit column. nvcc
 #   needs `module load cuda12.8/toolkit`. The Makefile defaults (ARCH=sm_90,

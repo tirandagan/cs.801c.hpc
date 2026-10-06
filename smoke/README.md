@@ -2,7 +2,7 @@
 
 A trivial CUDA program plus a SLURM job script that prove the build-and-run loop works on JARVIS
 and record a hardware census of the node. Its timings are plumbing checks and are never copied
-into `results/`. Design and telemetry rationale: `ai_docs/tasks/002_create_jarvis_hello_gpu_smoke_test.md`.
+into `results/`. Design and telemetry rationale: `docs/tasks/002_create_jarvis_hello_gpu_smoke_test.md`.
 
 ## Loop
 

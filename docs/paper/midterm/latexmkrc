@@ -1,0 +1,9 @@
+# latexmkrc for docs/paper/midterm (Task 006, Phase 1).
+# Build:  latexmk -pdf main.tex      (or: make pdf)
+# TeX Live 2026 on this machine is not on the default PATH:
+#   export PATH="/usr/local/texlive/2026/bin/universal-darwin:$PATH"
+
+$pdf_mode = 1;                       # pdflatex, straight to PDF
+$pdflatex = 'pdflatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
+$bibtex_use = 2;                     # run bibtex when needed; "latexmk -c" removes main.bbl
+@default_files = ('main.tex');

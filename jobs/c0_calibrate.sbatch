@@ -26,7 +26,7 @@
 #     sbatch jobs/c0_calibrate.sbatch
 #
 # The first results file this job writes freezes the CSV schema. The second
-# commit of ai_docs/prep/midterm_predictions.md (numbers computed from this
+# commit of docs/spec/midterm_predictions.md (numbers computed from this
 # job's calibration file) must precede job C1.
 #
 # The binary is run directly, not through srun: since Slurm 22.05 a step does

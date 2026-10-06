@@ -1,13 +1,13 @@
 ---
 name: task-creator
-description: Create numbered task documents in ai_docs/tasks/ from the project's task templates when the user says "create task", "new task", or "make task". Auto-numbers the file, picks task_template.md (C++/CUDA) or python_task_template.md (analysis/), triages complexity, and drives the template's approval workflow (A/B/C → phase-by-phase "proceed" → "Implementation Complete!" → code review → 👤 user benchmark testing) with chat-facing decisions written in plain benchmark terms.
+description: Create numbered task documents in docs/tasks/ from the project's task templates when the user says "create task", "new task", or "make task". Auto-numbers the file, picks task_template.md (C++/CUDA) or python_task_template.md (analysis/), triages complexity, and drives the template's approval workflow (A/B/C → phase-by-phase "proceed" → "Implementation Complete!" → code review → 👤 user benchmark testing) with chat-facing decisions written in plain benchmark terms.
 ---
 
 # Task Creator Skill
 
 ## Purpose
 
-Turn a request into a numbered, template-backed task document in `ai_docs/tasks/` and then run
+Turn a request into a numbered, template-backed task document in `docs/tasks/` and then run
 that document's workflow exactly. Nothing in this project is implemented from a plan that lives only
 in chat; the task document is the durable engineering record, the chat is where the user decides.
 
@@ -18,7 +18,7 @@ This skill is a thin front door. The heavy lifting lives in two templates:
 | C++/CUDA: `src/`, `include/`, `Makefile`, the timing harness, the **CSV writer**, job scripts, smoke tests | CUDA task template | `.claude/commands/task_template.md` |
 | Python: anything under `analysis/` (CSV readers, stats, plots, `pyproject.toml`) | Python task template | `.claude/commands/python_task_template.md` |
 
-Spec is `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md`. When a template, this skill,
+Spec is `docs/spec/spec_v1.md`. When a template, this skill,
 and the spec disagree, the order of authority is **spec → `CLAUDE.md` → template → this skill**.
 See "Where the templates are stale" at the end before trusting any number in them.
 
@@ -31,7 +31,7 @@ Any of these, case-insensitive:
 - "task this", "let's make this a task", "write up a task for …"
 - Another command hands off to a task: `bugfix.md`, `cleanup.md`, `cleanup_python.md`,
   `pr_review.md`, `refactor_cuda.md`, `update_spec_workflow.md` (🔴 changes), `generate_report.md`,
-  and the roadmap in `ai_docs/prep/roadmap.md` all escalate here.
+  and the roadmap in `docs/spec/roadmap.md` all escalate here.
 
 Also activate on your own initiative when the user asks for a feature, change, or multi-file fix
 without saying "task": the templates' Standard Operating Procedure says the default for any
@@ -43,11 +43,11 @@ non-trivial change is *task document first, implementation after approval*. Say 
 | The request is really… | Route to | Why |
 |---|---|---|
 | A one-line fix with an obvious cause and no design choice | just fix it, or `bugfix.md` | A task doc for a typo is overhead |
-| A **performance experiment** on existing, baselined code (kernel change, geometry, memory layout, flags, harness) | `improve_performance.md` + `experiment_rollback_plan.md` first; a task doc only if the change is large | Experiments live in `ai_docs/experiments/NNN_name/` with a rollback plan, not only in `tasks/` |
+| A **performance experiment** on existing, baselined code (kernel change, geometry, memory layout, flags, harness) | `improve_performance.md` + `experiment_rollback_plan.md` first; a task doc only if the change is large | Experiments live in `docs/experiments/NNN_name/` with a rollback plan, not only in `tasks/` |
 | A performance-neutral move of code | `refactor_cuda.md` | Refactors must not change what is computed or measured |
 | A change to the spec itself | `update_spec_workflow.md` | Side-by-side versions, C1/C2 change inventory, one commit per change |
 | A prep document (charter, CLI blueprint, data design, roadmap) | `01_…`–`09_…` in `.claude/commands/` | Those are interactive coaching prompts, not tasks |
-| Environment / SSH / module / SLURM trouble | `gpu_env_debugging.md`, `setup_environment.md`, `ai_docs/docs/jarvis/README.md` | Not a code task until the environment is ruled out |
+| Environment / SSH / module / SLURM trouble | `gpu_env_debugging.md`, `setup_environment.md`, `docs/jarvis/README.md` | Not a code task until the environment is ruled out |
 
 Post-v1 ideas (warp shuffle, `__constant__` query, block-size sweep, spec §19 pre-normalized
 variant) are experiments, never roadmap tasks (spec §20, `CLAUDE.md` "Out of scope").
@@ -64,11 +64,11 @@ with a Python phase, because the CSV writer owns the schema.
 ### Step 1: Find the next task number
 
 ```bash
-ls ai_docs/tasks/ | grep -E '^[0-9]{3}_' | sort | tail -1
+ls docs/tasks/ | grep -E '^[0-9]{3}_' | sort | tail -1
 ```
 
 Take the highest `NNN`, add 1, zero-pad to three digits. Empty directory → `001`.
-`ai_docs/experiments/` is numbered **independently**; never share a counter between them.
+`docs/experiments/` is numbered **independently**; never share a counter between them.
 Never reuse or renumber an existing task, even an abandoned one.
 
 ### Step 2: Name the file
@@ -109,14 +109,14 @@ Every task in this repo opens with the same header (tasks 001 and 002 set the co
 **Complexity:** 🟢 SIMPLE | 🟡 STANDARD | 🔴 COMPLEX (sections used: …)
 **Created:** YYYY-MM-DD
 **Status:** Awaiting approval (A/B/C)
-**Spec baseline:** `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md` (commit `<hash>`)
-**Roadmap phase:** <0–6 and phase name from ai_docs/prep/roadmap.md, or "roadmap not yet generated">
-**Cluster baseline:** `ai_docs/docs/jarvis/09_verified_environment.md` (only if anything runs on JARVIS)
+**Spec baseline:** `docs/spec/spec_v1.md` (commit `<hash>`)
+**Roadmap phase:** <0–6 and phase name from docs/spec/roadmap.md, or "roadmap not yet generated">
+**Cluster baseline:** `docs/jarvis/09_verified_environment.md` (only if anything runs on JARVIS)
 ```
 
 - **Date:** use the `time` MCP tool if present, otherwise `date +%Y-%m-%d` in the shell. Never
   guess or reuse a date from another document.
-- **Spec commit:** `git log -1 --format=%h -- ai_docs/docs/<spec file>`.
+- **Spec commit:** `git log -1 --format=%h -- docs/spec/<spec file>`.
 - **Status** moves through `Awaiting approval (A/B/C)` → `Approved YYYY-MM-DD` → `In progress
   (Phase X)` → `Implementation complete, awaiting code review` → `Code review complete, awaiting
   👤 benchmark testing` → `Done YYYY-MM-DD`. Update it in the file at each transition.
@@ -132,12 +132,12 @@ The templates require codebase analysis; in this repo that means, at minimum:
   §8 reduction, §9–§10 second kernel, §11 query norm, §13 memory, §15 sweep and crossovers,
   §17 timing, §18 validation, §20 scope).
 - `CLAUDE.md` "Measurement invariants" and "Who runs what". Every task inherits them.
-- The prep documents that exist in `ai_docs/prep/` (`cli_and_functionality.md` is the authority for
+- The prep documents that exist in `docs/spec/` (`cli_and_functionality.md` is the authority for
   flag names; `data_design.md` for buffers; `output_design.md` for CSV/console). If a prep doc the
   task depends on does not exist yet, say so in the doc rather than inventing the contract.
 - The actual files you will modify, and the actual header of a `results/*.csv` if one exists.
   Section 10 (Code Changes Overview) must show real before/after snippets, never imagined ones.
-- `ai_docs/docs/jarvis/README.md` and `09_verified_environment.md` before writing anything that
+- `docs/jarvis/README.md` and `09_verified_environment.md` before writing anything that
   builds or runs remotely. Module names, partitions, and `-arch` come from there, not from the
   templates' placeholders.
 
@@ -236,7 +236,7 @@ nothing to compare against, so a speedup claim is unfalsifiable, and a regressio
 **Default posture:** the rollback plan exists **before** the first code edit.
 
 **Include in the task:** Phase 1 of the CUDA template — classify the change; create
-`ai_docs/experiments/NNN_name/` with `rollback.md` (front-matter `status: planned`,
+`docs/experiments/NNN_name/` with `rollback.md` (front-matter `status: planned`,
 `baseline_commit`, `applied_commits`), following `experiment_rollback_plan.md`; a
 👤 user-run full sweep captured to `baseline.csv`; confirm the baseline commit exists and the
 tree is clean. Coupled values revert atomically (block size ↔ shared-memory size ↔ blocks per
@@ -258,7 +258,7 @@ in `results/`. Known-missing values are written as `0.0` with a documented meani
 
 **Include in the task:** the writer change in `main.cpp`; every reader in `analysis/` that names
 columns (`config.py` expected-column list, `analyze.py`, `plot_results.py`); the schema table in
-`ai_docs/prep/output_design.md` if it exists. One task, one commit.
+`docs/spec/output_design.md` if it exists. One task, one commit.
 
 **Verify before done:** `uv run ruff check analysis/` and `uv run mypy analysis/` pass, and
 `uv run python analysis/analyze.py results/<existing>.csv` still runs on an **old** file (or the
@@ -337,7 +337,7 @@ compute never happens on the login node.
 ## Key Points
 
 - **Auto-numbering is mandatory.** Always scan and take the next number; `experiments/` counts separately.
-- **File location** is always `ai_docs/tasks/`.
+- **File location** is always `docs/tasks/`.
 - **The template does the heavy lifting.** Don't reinvent the workflow; run it.
 - **Triage first.** 🟢 by default; a bloated task doc is as much a defect as a missing one.
 - **Header block** with complexity, date, status, spec commit, roadmap phase.
@@ -352,16 +352,16 @@ compute never happens on the login node.
 1. Step 0: this is a kernel-logic change on the spec-fixed design → it is an **experiment**, not
    a roadmap task. Say so; route through `experiment_rollback_plan.md` and `improve_performance.md`,
    and ask (in chat, in outcome terms) whether the user wants it journaled under
-   `ai_docs/experiments/` instead. If a task doc is still wanted for phased execution, it is 🔴 and
+   `docs/experiments/` instead. If a task doc is still wanted for phased execution, it is 🔴 and
    Phase 1 is the rollback plan with a 👤 baseline sweep.
 
 **User says:** "create a task for the CSV writer with the two-kernel split"
 
-1. Scan `ai_docs/tasks/` → highest is 002 → next is **003**.
+1. Scan `docs/tasks/` → highest is 002 → next is **003**.
 2. CSV writer is C++ → `task_template.md`. Consumers in `analysis/` are touched too → same task,
    Python phase at the end (Safeguard 2).
 3. 🟡 Standard: sections 1, 2, 3, 4, 6, 9, 10, 11.
-4. Create `ai_docs/tasks/003_add_two_kernel_csv_writer.md` with the header block; read
+4. Create `docs/tasks/003_add_two_kernel_csv_writer.md` with the header block; read
    `05_generate_cli_and_functionality.md`'s schema and `performance-agent.md`'s provenance columns;
    strategic analysis presents the merged-superset schema as the recommendation, phrased in chat as
    "which columns will the report be able to cite later, and can old files still be read".
@@ -373,13 +373,13 @@ compute never happens on the login node.
 2. Only `analysis/` → `python_task_template.md`, 🟢 or 🟡 depending on whether `config.py` and the
    style file already exist.
 3. Read an actual `results/*.csv` header (or state none exists); name the figure
-   `report/figures/results-2-speedup-vs-n.png`; single `plt.style.use(config.STYLE_PATH)`,
+   `docs/paper/figures/results-2-speedup-vs-n.png`; single `plt.style.use(config.STYLE_PATH)`,
    no `plt.show()`, `fig.savefig(..., dpi=config.FIGURE_DPI, bbox_inches="tight")`.
 4. Gates are `uv run ruff check` and `uv run mypy`; no pytest exists.
 
 ## Success Criteria
 
-- ✅ Task file created with the correct sequential number in `ai_docs/tasks/`
+- ✅ Task file created with the correct sequential number in `docs/tasks/`
 - ✅ Correct template chosen (CUDA vs Python) and complexity triaged, with only the matching sections present
 - ✅ Header block complete: complexity, real date, status, spec commit, roadmap phase
 - ✅ Spec sections cited by number; no stale design (1,036 dims, strided loop, single kernel, hard-coded N)
@@ -394,10 +394,9 @@ compute never happens on the login node.
 Both templates were repurposed from another project and predate parts of the spec revision. Known
 issues to override when they surface in a task doc:
 
-- **Spec path.** `CLAUDE.md` and most `.claude/` files cite
-  `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md`; since commit `c38324a` the file
-  lives at `ai_docs/docs/tiran_project/cuda_vector_similarity_benchmark_spec_final.md`. Cite the
-  real path in the header block.
+- **Spec path.** The specs live in `docs/spec/` (`spec_v1.md`, `spec_v2.md`, `spec_v3_delta.md`)
+  since the 2026-10-06 reorganization; older files and git history use the paths in the old→new
+  table of `docs/README.md`. Cite the current spec (v2, with v3) in the header block.
 - Placeholder hardware: `sm_75`, `sm_86`, `RTX 4090`, `cuda/12.4`, "GPU box". The real target is
   JARVIS (`sm_90`, `cuda12.8/toolkit`, `gpu-h100sxm` / `gpu-h100`, `--gres=gpu:1`).
 - Tolerance stated as "1e-5 relative" only. The project's test also has the `1e-6` absolute floor.
@@ -405,7 +404,7 @@ issues to override when they surface in a task doc:
 - "At least 5 timed repetitions": default reps are undecided (5 in CLI docs, 10 in
   `performance-agent.md`); the task states which it uses and why.
 - CLI flag spelling: prefer `--impl`, `--sweep`, `--runs`, `--warmup`, `--seed`, `--csv`,
-  `--validate` (from `05_generate_cli_and_functionality.md`) until `ai_docs/prep/cli_and_functionality.md`
+  `--validate` (from `05_generate_cli_and_functionality.md`) until `docs/spec/cli_and_functionality.md`
   exists, then that file is the authority.
 - `09_generate_build_order.md` is stale throughout on numbers and kernel design; only its phase
   structure is trustworthy.

@@ -1,6 +1,6 @@
 # Task Review Checklist (CUDA Vector Similarity Benchmark)
 
-> **Note:** This checklist is tailored for the **CUDA Vector Similarity Benchmark**. All C++/CUDA code lives in `src/` with shared headers in `include/`, the Python analysis scripts live in `analysis/` (uv-managed), timing CSVs land in `results/`, and the built benchmark binary is `bin/vecsim` (default name `vecsim`, or as chosen in `ai_docs/prep/project_name.md`). Path references throughout this document reflect this structure.
+> **Note:** This checklist is tailored for the **CUDA Vector Similarity Benchmark**. All C++/CUDA code lives in `src/` with shared headers in `include/`, the Python analysis scripts live in `analysis/` (uv-managed), timing CSVs land in `results/`, and the built benchmark binary is `bin/vecsim` (default name `vecsim`, or as chosen in `docs/spec/project_name.md`). Path references throughout this document reflect this structure.
 
 Use this checklist to verify implementation quality before marking a task complete. Run through each section systematically. Build/run commands execute on the machine where the project builds (the GPU box or cluster — see `setup_environment.md`).
 
@@ -421,7 +421,7 @@ grep -rn "TODO\|FIXME\|XXX\|HACK" src/ include/ analysis/ --include="*.cu" --inc
 ```
 
 **Check for:**
-- [ ] No leftover markers in the changed files (open questions become tasks in `ai_docs/tasks/`, not comments)
+- [ ] No leftover markers in the changed files (open questions become tasks in `docs/tasks/`, not comments)
 
 ### 9.2 No Stray Debug Output
 ```cpp
@@ -463,13 +463,13 @@ __global__ void cosineKernel1(...) {
 ### 10.1 Results Regenerated After Changes
 **Check for:**
 - [ ] If any timed code path changed, `results/` CSVs were re-collected (👤 USER runs full sweeps — machine-state consistency and cluster etiquette; AI runs at most a quick single-run sanity check)
-- [ ] Figures and tables in `report/` regenerated from the fresh CSVs (`analysis/` scripts, Section 8.3)
+- [ ] Figures and tables in `docs/paper/` regenerated from the fresh CSVs (`analysis/` scripts, Section 8.3)
 - [ ] Stale numbers do not survive anywhere (report text, README examples)
 
 ### 10.2 Docs Current
 **Check for:**
 - [ ] README build/run instructions match the actual Makefile targets and CLI flags
-- [ ] `report/report.md` narrative matches the regenerated figures (both §16 hypotheses framed: parallel decomposition delivers the win, AND the CPU wins below a measurable crossover N)
+- [ ] `docs/paper/report.md` narrative matches the regenerated figures (both §16 hypotheses framed: parallel decomposition delivers the win, AND the CPU wins below a measurable crossover N)
 - [ ] Any design deviation from the spec is noted where the spec is referenced
 
 ---

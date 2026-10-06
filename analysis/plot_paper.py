@@ -1,7 +1,7 @@
 """Draw the paper's data figures from the recorded results (Task 006, Phase 4).
 
 Every figure is vector PDF at final size (one IEEEtran column, 3.5 in), styled
-by analysis/benchmark.mplstyle alone, and written to report/midterm/figures/
+by analysis/benchmark.mplstyle alone, and written to docs/paper/midterm/figures/
 as results-<n>-<slug>.pdf. A figure shows recorded values only: where a value
 does not exist, nothing is drawn in its place.
 
@@ -808,7 +808,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--figures-dir",
         type=Path,
         default=config.FIGURES_DIR,
-        help="directory to write the figures to (default: report/midterm/figures/)",
+        help="directory to write the figures to (default: docs/paper/midterm/figures/)",
     )
     args = parser.parse_args(argv)
     results_dir: Path = args.results_dir
@@ -820,7 +820,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"error: {shown_path(figures_dir)} belongs to the paper, whose figures "
             "are drawn only from results/; with --results-dir, give --figures-dir "
-            "outside report/midterm/",
+            "outside docs/paper/midterm/",
             file=sys.stderr,
         )
         return 2

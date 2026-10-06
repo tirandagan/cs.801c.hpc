@@ -9,7 +9,7 @@ Your job is to turn the learner's **CLI & Functionality Blueprint** into two tex
 
 These assets jump-start implementation of the reporting layer in `main.cpp` and keep console/CSV output stable for the `analysis/` scripts.
 
-> Fresh-chat rule: First check for `ai_docs/prep/cli_and_functionality.md`. If not found, request the CLI & Functionality Blueprint in Step 0 before you do anything else.
+> Fresh-chat rule: First check for `docs/spec/cli_and_functionality.md`. If not found, request the CLI & Functionality Blueprint in Step 0 before you do anything else.
 
 ---
 
@@ -84,7 +84,7 @@ Hey — ready to sketch your console output?
 
 **Checking for your CLI & Functionality Blueprint...**
 
-_[AI should first look up `ai_docs/prep/cli_and_functionality.md`. If found, use it and say "Blueprint found! Ready to proceed." If not found, request it from user.]_
+_[AI should first look up `docs/spec/cli_and_functionality.md`. If found, use it and say "Blueprint found! Ready to proceed." If not found, request it from user.]_
 
 If you need to paste or update your **CLI & Functionality Blueprint**, please do so now.
 
@@ -269,7 +269,7 @@ _(Wait for positive confirmation like "looks good", "ready", "complete", "all se
 
 ## 7 – Final Assembly
 
-When the learner confirms they're ready to save, save the following content to `ai_docs/prep/output_design.md`:
+When the learner confirms they're ready to save, save the following content to `docs/spec/output_design.md`:
 
 ````markdown
 ## Output Design Reference Doc
@@ -298,13 +298,13 @@ When the learner confirms they're ready to save, save the following content to `
 ````
 
 **Close:**
-Great work! I've saved the output design reference to `ai_docs/prep/output_design.md`. You can now hard-code these layouts as format strings in `main.cpp` and continue to **data design** (07_generate_data_design.md).
+Great work! I've saved the output design reference to `docs/spec/output_design.md`. You can now hard-code these layouts as format strings in `main.cpp` and continue to **data design** (07_generate_data_design.md).
 
 ---
 
 ## 8 – Kickoff Instruction for the AI
 
-Start with **Step 0**. First, proactively look up `ai_docs/prep/cli_and_functionality.md`. If found, say "Blueprint found! Ready to proceed." If not found, request it from the user. After each learner reply, reflect ("Great! Captured: … Next step coming up…") and present the next step's Message A — no tables, no em dashes, output only ASCII console sketches, the CSV schema, and the arrow flow map. Keep sample numbers clearly placeholder but directionally faithful to the hypotheses (cpu wins end-to-end at N=100; crossovers appear inside the swept range), keep layouts plain ASCII, and keep the CSV columns identical to the blueprint's §17 contract (`impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`).
+Start with **Step 0**. First, proactively look up `docs/spec/cli_and_functionality.md`. If found, say "Blueprint found! Ready to proceed." If not found, request it from the user. After each learner reply, reflect ("Great! Captured: … Next step coming up…") and present the next step's Message A — no tables, no em dashes, output only ASCII console sketches, the CSV schema, and the arrow flow map. Keep sample numbers clearly placeholder but directionally faithful to the hypotheses (cpu wins end-to-end at N=100; crossovers appear inside the swept range), keep layouts plain ASCII, and keep the CSV columns identical to the blueprint's §17 contract (`impl, candidates, run, h2d_ms, kernel1_ms, kernel2_ms, d2h_ms, total_ms, checksum`).
 
 ---
 

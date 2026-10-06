@@ -39,8 +39,8 @@ Transform a scary "new requirements document" into an **educational, incremental
 
 Instead of overwhelming the user with one giant diff:
 
-1. **Identify the current spec** in `ai_docs/docs/` (e.g., `cuda_vector_similarity_benchmark_spec_final.md`)
-2. **Obtain and store the new revision** alongside it (e.g., `cuda_vector_similarity_benchmark_spec_v2.md`)
+1. **Identify the current spec** in `docs/spec/` (e.g., `spec_v1.md`)
+2. **Obtain and store the new revision** alongside it (e.g., `spec_v2.md`; a delta revision may say so, as in `spec_v3_delta.md`)
 3. **Diff section by section** - build a numbered change inventory (C1, C2, ...)
 4. **Process incrementally** - apply, validate, and commit one change at a time
 5. **Smart categorization** - use the change's blast radius to predict its safety
@@ -53,7 +53,7 @@ Instead of overwhelming the user with one giant diff:
 
 Before any updates, ensure:
 
-1. **New revision in hand** - The revised spec (file, paste, or link from the professor) is stored in `ai_docs/docs/`
+1. **New revision in hand** - The revised spec (file, paste, or link from the professor) is stored in `docs/spec/`
 2. **Clean working directory** - All changes committed; no half-finished experiment in the tree
 3. **Main branch active** - Updates start from the latest main
 4. **Baseline protected** - Existing `results/*.csv` and report figures are committed; they are evidence, not scratch space
@@ -89,20 +89,20 @@ git revert <commit-of-that-change>
 
 ```bash
 # 1. Identify the current spec and any prior revisions
-ls ai_docs/docs/
-# cuda_vector_similarity_benchmark_spec_final.md   ← current requirements (v1)
+ls docs/spec/
+# spec_v1.md   ← current requirements (v1)
 
 # 2. Store the new revision alongside it (never overwrite the old one)
-cp <provided-file> ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
-git add ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+cp <provided-file> docs/spec/spec_v2.md
+git add docs/spec/spec_v2.md
 git commit -m "docs: store spec revision v2 (not yet applied)"
 
 # 3. Build a section map of both documents, then diff
-grep -n '^## ' ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md
-grep -n '^## ' ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+grep -n '^## ' docs/spec/spec_v1.md
+grep -n '^## ' docs/spec/spec_v2.md
 git diff --no-index --word-diff \
-  ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md \
-  ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+  docs/spec/spec_v1.md \
+  docs/spec/spec_v2.md
 ```
 
 ### Change Categorization
@@ -140,13 +140,13 @@ For each change in the inventory:
 ```bash
 # Show exactly what the revised section says (example: the §15 sweep design)
 diff <(sed -n '/^## 15\./,/^## 16\./p' \
-        ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md) \
+        docs/spec/spec_v1.md) \
      <(sed -n '/^## 15\./,/^## 16\./p' \
-        ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md)
+        docs/spec/spec_v2.md)
 
 # Find every project artifact the old value/requirement touches
-grep -rn '1536\|1,536' src/ include/ analysis/ Makefile ai_docs/prep/
-grep -rn '100000\|100,000' src/ include/ analysis/ ai_docs/prep/   # sweep list sites
+grep -rn '1536\|1,536' src/ include/ analysis/ Makefile docs/spec/
+grep -rn '100000\|100,000' src/ include/ analysis/ docs/spec/   # sweep list sites
 ```
 
 ---
@@ -208,10 +208,10 @@ The workflow needs these project conventions in place:
 ### Spec Version Management
 
 ```bash
-# Requirements live in ai_docs/docs/, versions side by side, never overwritten
-ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md   # v1 (current)
-ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md      # revision (new)
-ai_docs/docs/spec_changelog.md                                # applied-change log (§14)
+# Requirements live in docs/spec/, versions side by side, never overwritten
+docs/spec/spec_v1.md             # v1 (current)
+docs/spec/spec_v2.md             # revision (new)
+docs/spec/spec_changelog.md      # applied-change log (§14)
 ```
 
 ### Spec-Section → Artifact Mapping (AI Handles Automatically)
@@ -224,25 +224,25 @@ ai_docs/docs/spec_changelog.md                                # applied-change l
 # - §5–§13 CUDA mapping & memory model    → src/gpu_parallel.cu (6 blocks/candidate,
 #                                           two kernels, 6N-partials buffers §13.5),
 #                                           include/cuda_utils.h,
-#                                           ai_docs/prep/system_architecture.md
+#                                           docs/spec/system_architecture.md
 # - §14 Three implementations             → src/cpu_serial.cpp, src/gpu_serial.cu,
 #                                           src/gpu_parallel.cu
 # - §15 Sweep & crossover analysis        → sweep-list constant / --sweep CLI flag,
 #                                           GPU-serial cap documentation (§15.1),
 #                                           analysis/analyze.py (both crossover points),
 #                                           log-log time-vs-N + speedup-vs-N plots (§15.4)
-# - §16 Hypotheses (decomposition + crossover) → ai_docs/prep/project_charter.md,
-#                                           report/report.md framing
+# - §16 Hypotheses (decomposition + crossover) → docs/spec/project_charter.md,
+#                                           docs/paper/report.md framing
 # - §17 Benchmark measurements            → include/timing.h (median-of-reps,
 #                                           transfer fraction), results CSV schema,
 #                                           analysis/plot_results.py, analysis/analyze.py
 # - §18 Correctness validation            → include/validation.h (tolerance),
 #                                           the binary's --validate mode
-# - §19 Pre-normalized optimization       → experiment path (ai_docs/experiments/,
+# - §19 Pre-normalized optimization       → experiment path (docs/experiments/,
 #                                           via experiment_rollback_plan.md)
-# - §20 Scope & report expectations       → report/report.md,
-#                                           ai_docs/prep/project_charter.md,
-#                                           ai_docs/prep/roadmap.md
+# - §20 Scope & report expectations       → docs/paper/report.md,
+#                                           docs/spec/project_charter.md,
+#                                           docs/spec/roadmap.md
 ```
 
 ### Change Analysis (AI Handles Automatically)
@@ -251,7 +251,7 @@ ai_docs/docs/spec_changelog.md                                # applied-change l
 # AI will automatically run the analysis commands:
 git diff --no-index --word-diff <old-spec> <new-spec>   # Full delta
 grep -n '^## ' <old-spec> <new-spec>                    # Section maps
-grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
+grep -rn '<old value or term>' src/ include/ analysis/ Makefile docs/spec/
 
 # AI categorizes changes and presents user-friendly summaries
 # No extra tooling needed - all built into the AI workflow
@@ -264,7 +264,7 @@ grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
 ### Step 1 – Obtain & Store the New Revision
 
 1. **Receive** the revised spec from the user (file path, pasted text, or download)
-2. **Store** it in `ai_docs/docs/` with a versioned name (`*_v2.md`, `*_v3.md`, ...) — never overwrite the current spec
+2. **Store** it in `docs/spec/` with a versioned name (`spec_v2.md`, `spec_v3.md`, ...) — never overwrite the current spec
 3. **Commit** the stored revision on main as documentation ("stored, not yet applied")
 4. **Check git status** - ensure the working directory is otherwise clean
 5. **Explain the incremental process** to the user and get approval to proceed
@@ -275,7 +275,7 @@ grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
 2. **Diff section by section** - not one monolithic diff
 3. **Extract a numbered change inventory** (C1, C2, ...) with the exact old → new requirement text
 4. **Trace each change** to the artifacts it touches using the §6 mapping
-5. **Flag interactions** with applied experiments in `ai_docs/experiments/` (their baseline snapshots go stale if timing-relevant parameters change)
+5. **Flag interactions** with applied experiments in `docs/experiments/` (their baseline snapshots go stale if timing-relevant parameters change)
 
 ### Step 3 – Categorize & Present the Update Plan
 
@@ -301,13 +301,13 @@ grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
 4. **Apply the change** (constants/CLI defaults for 🟢; new code path for 🟡; for 🔴, create the task doc via `task_template.md` and implement through it)
 5. **Validate immediately** (see Step 6 gates) before moving on
 6. **Commit this change on its own** with a descriptive message — each commit is a rollback point
-7. **Record it** in `ai_docs/docs/spec_changelog.md` (change, date, commit)
+7. **Record it** in `docs/spec/spec_changelog.md` (change, date, commit)
 
 ### Step 6 – Per-Change Validation & Final Merge
 
 **After EVERY applied change:**
 
-1. **Rebuild**: `make clean && make` (the benchmark binary, default `bin/vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+1. **Rebuild**: `make clean && make` (the benchmark binary, default `bin/vecsim`, or as chosen in `docs/spec/project_name.md`)
 2. **Correctness gate**: `./bin/vecsim --validate` must PASS
 3. **Affected benchmarks**: 🤖 AI may run a quick single-run sanity check; 👤 USER re-runs the affected benchmark configurations for the record (new timestamped CSVs — never overwrite prior baselines)
 4. **Analysis scripts**: `uv run ruff check analysis/` (+ `uv run mypy analysis/`) if they were touched
@@ -317,7 +317,7 @@ grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
 1. **Review all applied changes** vs. the inventory (applied / deferred / skipped, each accounted for)
 2. **Show the final state** compared to the starting point (`git log --oneline main..`)
 3. 🛑 **Present merge vs. rollback options** with granular rollback to any change's commit
-4. **Guide the final merge** to main — then **sync the prep docs**: update `ai_docs/prep/project_charter.md` and `ai_docs/prep/roadmap.md` to match the new requirements (re-run `01_generate_project_charter.md` / `09_generate_build_order.md` in revision mode), and touch `ai_docs/prep/data_design.md` / `cli_and_functionality.md` if the changes altered data shapes or CLI flags
+4. **Guide the final merge** to main — then **sync the prep docs**: update `docs/spec/project_charter.md` and `docs/spec/roadmap.md` to match the new requirements (re-run `01_generate_project_charter.md` / `09_generate_build_order.md` in revision mode), and touch `docs/spec/data_design.md` / `cli_and_functionality.md` if the changes altered data shapes or CLI flags
 
 ---
 
@@ -328,8 +328,8 @@ grep -rn '<old value or term>' src/ include/ analysis/ Makefile ai_docs/prep/
 ```
 🔍 **Spec Update Analysis Complete**
 
-Current requirements: ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md (v1)
-New revision stored:  ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+Current requirements: docs/spec/spec_v1.md (v1)
+New revision stored:  docs/spec/spec_v2.md
 Found [5] changes across [4] sections of the spec:
 
 📈 **Change Inventory:**
@@ -380,7 +380,7 @@ Current status: [git status summary]
 4. You can easily return to your current state if anything goes wrong
 
 **Prerequisites:**
-✅ New spec revision stored in ai_docs/docs/
+✅ New spec revision stored in docs/spec/
 ✅ All changes committed (including baseline results CSVs)
 ✅ Currently on main branch
 ✅ Ready to proceed
@@ -409,7 +409,7 @@ limit that hypothesis 2 predicts]
 **Potential conflicts:**
 [Hard-coded four-point sweep arrays; plot axis limits; ~5.7 GiB of candidate
 data must fit device memory (feasibility check before benchmarking); experiment
-baseline snapshots in ai_docs/experiments/ cover N ≤ 100,000 only]
+baseline snapshots in docs/experiments/ cover N ≤ 100,000 only]
 
 **Change-specific risks:**
 [Sweep runtime grows ~10×; the GPU-serial cap decision must be documented in
@@ -445,7 +445,7 @@ Would you like to:
 ⏳ C4 · Tolerance statement: pending
 ⏳ C5 · Pre-normalized variant: pending (task doc to be created)
 
-**Spec coverage so far:** C1–C2 applied (logged in ai_docs/docs/spec_changelog.md)
+**Spec coverage so far:** C1–C2 applied (logged in docs/spec/spec_changelog.md)
 **Rollback available to:** pre-update main, after-C1, or after-C2
 
 Ready to continue with the next change?
@@ -469,16 +469,16 @@ git checkout -b spec-update/$(date +%Y-%m-%d)
 
 ```bash
 # Store the new revision next to the current spec (versioned, never overwriting)
-cp <provided-file> ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
-git add ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+cp <provided-file> docs/spec/spec_v2.md
+git add docs/spec/spec_v2.md
 git commit -m "docs: store spec revision v2 (not yet applied)"
 
 # Generate the structured diff and section maps
-echo "Sections (old): " && grep -n '^## ' ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md
-echo "Sections (new): " && grep -n '^## ' ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+echo "Sections (old): " && grep -n '^## ' docs/spec/spec_v1.md
+echo "Sections (new): " && grep -n '^## ' docs/spec/spec_v2.md
 git diff --no-index --word-diff \
-  ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md \
-  ai_docs/docs/cuda_vector_similarity_benchmark_spec_v2.md
+  docs/spec/spec_v1.md \
+  docs/spec/spec_v2.md
 ```
 
 ### Change-Specific Update Application
@@ -507,8 +507,8 @@ git commit -m "spec-v2 C1: extend sweep with N=1,000,000"
 
 # 5. Log it
 echo "- 2026-09-15 · C1 applied (commit $(git rev-parse --short HEAD)): sweep + N=1,000,000" \
-  >> ai_docs/docs/spec_changelog.md
-git add ai_docs/docs/spec_changelog.md && git commit -m "docs: log spec-v2 C1"
+  >> docs/spec/spec_changelog.md
+git add docs/spec/spec_changelog.md && git commit -m "docs: log spec-v2 C1"
 ```
 
 ### Change Rollback Capability
@@ -526,8 +526,8 @@ git reset --hard <commit-hash-from-output>    # branch-local only, never on main
 
 # Update the changelog to reflect the rollback
 echo "- 2026-09-15 · C3 rolled back: bandwidth column deferred" \
-  >> ai_docs/docs/spec_changelog.md
-git add ai_docs/docs/spec_changelog.md && git commit -m "docs: log spec-v2 C3 rollback"
+  >> docs/spec/spec_changelog.md
+git add docs/spec/spec_changelog.md && git commit -m "docs: log spec-v2 C3 rollback"
 ```
 
 ### Validation & Completion
@@ -550,8 +550,8 @@ echo "Ready to merge spec updates. To merge:    git merge spec-update/2026-09-15
 echo "                             To rollback: git branch -D spec-update/2026-09-15"
 
 # After the merge: sync the prep docs to the new requirements
-#   - ai_docs/prep/project_charter.md  (via 01_generate_project_charter.md)
-#   - ai_docs/prep/roadmap.md          (via 09_generate_build_order.md)
+#   - docs/spec/project_charter.md  (via 01_generate_project_charter.md)
+#   - docs/spec/roadmap.md          (via 09_generate_build_order.md)
 #   - data_design.md / cli_and_functionality.md if data shapes or flags changed
 ```
 
@@ -564,11 +564,11 @@ echo "                             To rollback: git branch -D spec-update/2026-0
 1. **User's optimizations touch the same code as a spec change**
    - Explain what the experiment changed vs. what the spec now requires
    - Offer strategies (keep the optimization and adapt it, revert the experiment first via `experiment_rollback_workflow.md`, or manual merge)
-   - ⚠️ Timing-relevant spec changes make experiment baseline snapshots in `ai_docs/experiments/` stale — record fresh baselines after the merge before running any new experiment
+   - ⚠️ Timing-relevant spec changes make experiment baseline snapshots in `docs/experiments/` stale — record fresh baselines after the merge before running any new experiment
 
 2. **Constants duplicated across files**
    - A dimension or count changed in one header but hard-coded elsewhere (kernel launch math, plot labels, report text)
-   - Sweep with `grep -rn` across `src/ include/ analysis/ report/`
+   - Sweep with `grep -rn` across `src/ include/ analysis/ docs/paper/`
    - Guide consolidation to a single source of truth so the next revision is a one-line change
 
 3. **Analysis-script and CSV-schema conflicts**
@@ -631,7 +631,7 @@ spec update process.
 - Any partially applied requirement changes
 
 **What was kept:**
-- The stored revision file in ai_docs/docs/ (it documents the professor's
+- The stored revision file in docs/spec/ (it documents the professor's
   requirements even while unapplied)
 - All baseline results CSVs, untouched
 
@@ -645,7 +645,7 @@ requirement change in more depth first.
 
 ### Before Starting Updates
 
-- [ ] New revision stored in `ai_docs/docs/` with a versioned name (old spec preserved)
+- [ ] New revision stored in `docs/spec/` with a versioned name (old spec preserved)
 - [ ] Working directory is clean (all changes committed)
 - [ ] Currently on main branch
 - [ ] Baseline results CSVs and report figures committed
@@ -658,7 +658,7 @@ requirement change in more depth first.
 - [ ] 🛑 User approval received before applying each change
 - [ ] `make clean && make` + `./bin/vecsim --validate` PASS after every change
 - [ ] Each change committed on its own as a rollback point
-- [ ] `ai_docs/docs/spec_changelog.md` updated per change
+- [ ] `docs/spec/spec_changelog.md` updated per change
 - [ ] Conflicts resolved with user guidance
 - [ ] 🔴 changes routed through `task_template.md` / `python_task_template.md`, not improvised inline
 
@@ -686,7 +686,7 @@ and ensuring granular rollback capabilities.
 
 ### Core Process - Change-Based Approach
 1. **Safety First:** Clean tree, on main, baselines committed
-2. **Revision Intake:** Store the new spec in ai_docs/docs/ as *_v2.md (never
+2. **Revision Intake:** Store the new spec in docs/spec/ as spec_vN.md (never
    overwrite the current spec); commit it as "stored, not yet applied"
 3. **Structured Diff:** Section-by-section old-vs-new comparison; build a
    numbered change inventory (C1, C2, ...)
@@ -696,7 +696,7 @@ and ensuring granular rollback capabilities.
    🛑 user approval, apply, validate, commit as a rollback point
 7. **Validate & Merge:** make clean && make + ./bin/vecsim --validate after every
    change; affected benchmarks re-run (👤 user, new timestamped CSVs); final
-   merge; then sync ai_docs/prep/ (charter, roadmap) to the new requirements
+   merge; then sync docs/spec/ (charter, roadmap) to the new requirements
 
 ### Communication Style
 - **Change-Aware:** Always reference specific inventory items (C1, C2, ...)
@@ -720,7 +720,7 @@ and ensuring granular rollback capabilities.
 ### Git Strategy - Change Incremental
 - Always work in a spec-update/<date> branch off main
 - One commit per applied change, message prefixed "spec-v2 C<n>:"
-- Log every applied change in ai_docs/docs/spec_changelog.md
+- Log every applied change in docs/spec/spec_changelog.md
 - Enable rollback to any specific change, not just the pre-update state
 - Never modify main directly; never rewrite history containing baselines
 
@@ -729,7 +729,7 @@ and ensuring granular rollback capabilities.
 - Process changes in the approved order (🟢 → 🟡 → 🔴 is the default)
 - Timing-relevant changes invalidate old baselines: record NEW timestamped
   CSVs and never overwrite results/baseline_*.csv
-- Flag stale experiment baselines in ai_docs/experiments/ when parameters change
+- Flag stale experiment baselines in docs/experiments/ when parameters change
 
 ### Validation Gates - Per Change
 - make clean && make (stale objects invalidate everything)
@@ -760,11 +760,11 @@ Ready to guide users through safe, educational, change-based incremental spec up
 For this workflow to work smoothly, keep spec documents organized:
 
 ```
-ai_docs/docs/
-├── cuda_vector_similarity_benchmark_spec_final.md   # Current requirements (v1)
-├── cuda_vector_similarity_benchmark_spec_v2.md      # Revision as received (verbatim)
-├── spec_changelog.md                                # Applied-change history
-└── [professor emails / clarifications...]           # Saved verbatim, dated
+docs/spec/
+├── spec_v1.md          # Current requirements (v1)
+├── spec_v2.md          # Revision as received (verbatim)
+├── spec_changelog.md   # Applied-change history
+└── [professor emails / clarifications...]   # Saved verbatim, dated
 ```
 
 ### spec_changelog.md Format
@@ -782,7 +782,7 @@ ai_docs/docs/
 - C3 · Effective bandwidth (GB/s) per kernel (applied 2026-09-16, commit 9a8b7c6)
 
 ### 🔴 Breaking
-- C5 · Pre-normalized variant (§19) now required (task: ai_docs/tasks/004_prenormalized_variant.md)
+- C5 · Pre-normalized variant (§19) now required (task: docs/tasks/004_prenormalized_variant.md)
 
 ### Impact Guide
 - Baselines for N ≤ 100,000 remain comparable; the N = 1,000,000 point and the

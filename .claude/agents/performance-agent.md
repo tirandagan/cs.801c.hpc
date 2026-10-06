@@ -17,12 +17,12 @@ dimensions, mean/min/stddev, a 12-column CSV) is in git history before that date
 | What | Where |
 |---|---|
 | Sweep, scopes, hypotheses, measurements, validation, the bytes model, the shard scan | spec v2 §15 to §18, §23, §24 |
-| Predictions, thresholds, statistics rules, the switch rule, changes log | `ai_docs/prep/midterm_predictions.md` |
+| Predictions, thresholds, statistics rules, the switch rule, changes log | `docs/spec/midterm_predictions.md` |
 | Measurement invariants and "Who runs what" | `CLAUDE.md` |
-| Column semantics the code fixed where the spec is silent; what is open before C0 | `ai_docs/tasks/005_build_midterm_benchmark.md` §19 |
+| Column semantics the code fixed where the spec is silent; what is open before C0 | `docs/tasks/005_build_midterm_benchmark.md` §19 |
 | The analysis side: columns, file kinds, model constants, statistics | `analysis/config.py`, `analysis/load_results.py`, `analysis/analyze.py`, `analysis/predict_times.py` |
 | The jobs | `jobs/c0_calibrate.sbatch`, `jobs/c1_sweep.sbatch`, `jobs/c2_multigpu.sbatch`, the `jobs/*.txt` orders |
-| Course principles on GPU performance and measurement | `ai_docs/docs/course_slides/course_knowledge_base.md` |
+| Course principles on GPU performance and measurement | `docs/course/course_knowledge_base.md` |
 
 ## Who runs what
 
@@ -77,7 +77,7 @@ fitted to the sweep. The smoke test's constants never appear in the report.
 
 ## Predictions first
 
-`ai_docs/prep/midterm_predictions.md` is committed before job C0 (formulae, thresholds, the
+`docs/spec/midterm_predictions.md` is committed before job C0 (formulae, thresholds, the
 window procedure) and again after C0 and before C1 with numbers computed from the calibration
 (`analysis.predict_times` prints the rows for its §8). A threshold is never changed after the data
 it judges has been seen; any change is logged in §9. A missing measurement is reported as not

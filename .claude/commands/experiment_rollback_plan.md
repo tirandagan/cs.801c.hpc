@@ -19,7 +19,7 @@ The plan you write here is executed later (if the experiment regresses or misbeh
 
 ### Experiment Structure
 
-Experiments are journaled in `ai_docs/experiments/`, auto-numbered exactly like `ai_docs/tasks/` (scan existing directories, take the highest `NNN`, add 1, zero-pad to three digits):
+Experiments are journaled in `docs/experiments/`, auto-numbered exactly like `docs/tasks/` (scan existing directories, take the highest `NNN`, add 1, zero-pad to three digits):
 
 - `NNN_short_name/` - One directory per experiment (e.g., `001_warp_shuffle_reduction/`)
 - `NNN_short_name/rollback.md` - The rollback plan (**you will create this**)
@@ -31,12 +31,12 @@ Experiments are journaled in `ai_docs/experiments/`, auto-numbered exactly like 
 - **DO NOT** rewrite git history containing the baseline commit (no rebase/force-push across it)
 - **ONLY** create new files: the experiment directory, its `rollback.md`, and fresh timestamped results files
 
-**Prerequisite state:** a rollback plan only makes sense once the benchmark binary (default `bin/vecsim`, or as chosen in `ai_docs/prep/project_name.md`) builds cleanly, a baseline results CSV exists in `results/`, and the pre-change code is committed. If any of these are missing, stop and complete the corresponding roadmap task (`task_template.md`) first — you cannot roll back to a baseline you never recorded.
+**Prerequisite state:** a rollback plan only makes sense once the benchmark binary (default `bin/vecsim`, or as chosen in `docs/spec/project_name.md`) builds cleanly, a baseline results CSV exists in `results/`, and the pre-change code is committed. If any of these are missing, stop and complete the corresponding roadmap task (`task_template.md`) first — you cannot roll back to a baseline you never recorded.
 
 ### Your Task
 
 1. **Analyze** the proposed change (files + functions to be touched — DO NOT APPLY IT YET)
-2. **Create** the directory `ai_docs/experiments/NNN_short_name/`
+2. **Create** the directory `docs/experiments/NNN_short_name/`
 3. **Generate** the rollback plan in `NNN_short_name/rollback.md` (hypothesis, change inventory, baseline snapshot, revert procedure, re-validation procedure)
 4. **Include** appropriate safety checks and results-overwrite warnings
 
@@ -287,7 +287,7 @@ Irreversible aspects, results-overwrite risks, coupled-value notes.
 
 1. **Verify** the working tree is clean and the pre-change state is committed (`git status --porcelain` empty); record the commit hash — this is the baseline commit
 2. **Copy** baseline timings from the newest `results/baseline_*.csv` into the plan — the median per sweep point (§17), recording which N values the snapshot covers — together with the exact run configuration and environment that produced them
-3. **Create** the directory: `mkdir -p ai_docs/experiments/NNN_short_name/` (next free `NNN`)
+3. **Create** the directory: `mkdir -p docs/experiments/NNN_short_name/` (next free `NNN`)
 4. **Write** `rollback.md` with revert operations in **reverse order** (last applied edit reverted first), grouped by operation type
 5. **Add** precondition checks (clean-tree check, baseline-commit-exists check) before every revert command
 6. **Include** comments explaining any non-obvious inverse
@@ -318,7 +318,7 @@ When generating a rollback plan, report using this format:
 ### Experiment Rollback Plan Analysis
 
 **Change Analyzed**
-- Experiment: `ai_docs/experiments/NNN_short_name/` (**NOT YET APPLIED**)
+- Experiment: `docs/experiments/NNN_short_name/` (**NOT YET APPLIED**)
 - Files/functions to be touched: [list]
 - Operations found: [number] ([kernel code / launch config / memory strategy / build flag / results schema] counts)
 - Complexity: [Simple/Medium/Complex]
@@ -337,7 +337,7 @@ When generating a rollback plan, report using this format:
 - [List any coupled values that must revert together]
 
 **Next Steps**
-1. Review `ai_docs/experiments/NNN_short_name/rollback.md`
+1. Review `docs/experiments/NNN_short_name/rollback.md`
 2. Apply the experiment (flip status to "applied", record applied commits)
 3. If the experiment regresses, execute the plan via `experiment_rollback_workflow.md`
 ```
@@ -366,7 +366,7 @@ for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
 }
 ```
 
-### Output (`ai_docs/experiments/001_warp_shuffle_reduction/rollback.md`)
+### Output (`docs/experiments/001_warp_shuffle_reduction/rollback.md`)
 
 ```markdown
 ---
@@ -473,7 +473,7 @@ and generate the corresponding rollback.md BEFORE the change is applied.
 
 ### Process
 1. Read every file the experiment will touch (**DO NOT APPLY THE CHANGE**)
-2. Create the directory: `ai_docs/experiments/NNN_short_name/` (auto-number, 3 digits)
+2. Create the directory: `docs/experiments/NNN_short_name/` (auto-number, 3 digits)
 3. Classify each operation and plan its exact inverse
 4. Verify the working tree is clean; record the baseline commit hash
 5. Copy baseline timings (median per sweep point, §17) + run config +

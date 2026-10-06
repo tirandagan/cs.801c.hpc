@@ -20,8 +20,8 @@ AI Agent: Analyze the project to fill this out.
 - Check `src/` for the three implementations: cpu_serial.cpp, gpu_serial.cu, gpu_parallel.cu (+ main.cpp).
 - Check `include/` for shared headers: cuda_utils.h (CUDA_CHECK macro), timing.h, data_gen.h, validation.h.
 - Check `bin/` for built binaries and `results/` for CSV outputs.
-- Check the spec at ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md for intended design.
-- If `src/` and `Makefile` do not exist yet, STOP: the project has not been scaffolded — there is nothing to clean (see ai_docs/prep/roadmap.md).
+- Check the spec at docs/spec/spec_v1.md for intended design.
+- If `src/` and `Makefile` do not exist yet, STOP: the project has not been scaffolded — there is nothing to clean (see docs/spec/roadmap.md).
 -->
 
 - **Project Type:** [C++/CUDA benchmark - confirmed by presence of `Makefile`, `src/*.cu`, `src/*.cpp`]
@@ -37,7 +37,7 @@ AI Agent: Analyze the project to fill this out.
 
 ```
 # AI Agent: Run tree command or list_dir to understand project layout
-[Project structure overview: src/, include/, analysis/, results/, report/, bin/, Makefile]
+[Project structure overview: src/, include/, analysis/, results/, docs/paper/, bin/, Makefile]
 ```
 
 #### Existing Development Tooling
@@ -195,7 +195,7 @@ grep -rnE "^\s*//.*;\s*$|^\s*//.*<<<" src/ include/ | head -30
 # Object files outside expected locations, stale binaries
 find . -name "*.o" -not -path "./bin/*"
 ls -la bin/ 2>/dev/null      # binaries not matching current Makefile targets (default binary: vecsim,
-                             # or as chosen in ai_docs/prep/project_name.md)
+                             # or as chosen in docs/spec/project_name.md)
 
 # Artifacts that slipped past .gitignore
 git status --porcelain | grep -E "\.o$|^\?\? bin/" || echo "No stray artifacts tracked"
@@ -249,7 +249,7 @@ make -n all && make -n clean
 - Real compiler warnings pointing at real defects
 - Orphaned artifacts and includes nothing uses
 
-**Remember:** utility headers kept for planned experiments are intentional — a helper in `include/` with no current caller may exist for the pre-normalized-vectors variant or a block-size sweep (`ai_docs/experiments/`). Flag it, but default to KEEP.
+**Remember:** utility headers kept for planned experiments are intentional — a helper in `include/` with no current caller may exist for the pre-normalized-vectors variant or a block-size sweep (`docs/experiments/`). Flag it, but default to KEEP.
 
 ### 🔴 Critical Issues (Fix Immediately)
 

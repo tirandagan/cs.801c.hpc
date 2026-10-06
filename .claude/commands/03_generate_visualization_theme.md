@@ -19,9 +19,9 @@ You'll receive project context from existing prep documents to inform color choi
 
 **Required Context Sources:**
 
-- `ai_docs/prep/project_charter.md` - Benchmark purpose, hypothesis, audience, and deliverables
-- `ai_docs/prep/project_name.md` - Project identity and naming rationale (if available)
-- `ai_docs/docs/cuda_vector_similarity_benchmark_spec_final.md` - The three implementations and measured quantities the figures must encode
+- `docs/spec/project_charter.md` - Benchmark purpose, hypothesis, audience, and deliverables
+- `docs/spec/project_name.md` - Project identity and naming rationale (if available)
+- `docs/spec/spec_v1.md` - The three implementations and measured quantities the figures must encode
 
 Before generating themes:
 
@@ -818,7 +818,7 @@ _(Only execute this phase AFTER user has made clear palette selection from Phase
 1. **✅ User Selection Confirmed:** [User chose this direction from the visual preview]
 2. **🎨 Final Palette Values:** Based on user feedback and selection
 3. **💾 Style Applied:** Write `analysis/benchmark.mplstyle` with the chosen print-variant palette (creating `analysis/` if missing)
-4. **📄 Analysis Saved:** Write the full theme document to `ai_docs/prep/visualization_theme.md`
+4. **📄 Analysis Saved:** Write the full theme document to `docs/spec/visualization_theme.md`
 
 ### Automatic Style Implementation
 
@@ -841,7 +841,7 @@ The assistant will directly write `analysis/benchmark.mplstyle` (run `mkdir -p a
 
 ```
 # benchmark.mplstyle — visual identity for the CUDA vector similarity benchmark
-# Direction: [Chosen Direction]  |  Source of truth: ai_docs/prep/visualization_theme.md
+# Direction: [Chosen Direction]  |  Source of truth: docs/spec/visualization_theme.md
 # Usage: plt.style.use("analysis/benchmark.mplstyle")
 # NOTE: hex values have NO leading '#' in this file ('#' starts a comment).
 # prop_cycle order: cpu_serial, gpu_serial, gpu_parallel, h2d, kernel, d2h, emphasis
@@ -892,7 +892,7 @@ hatch.linewidth: 0.8
 axes.prop_cycle: cycler('color', ['0072B2', 'D55E00', '009E73', '56B4E9', '006B52', 'CC79A7', '1A1A1A'])
 ```
 
-**Dark-Slide Variant:** The style file carries the print variant (the report is the default consumer). The dark-variant hexes are documented in `ai_docs/prep/visualization_theme.md` as an rcParams override block that slide-export scripts apply on top of the base style - one identity, two renderings.
+**Dark-Slide Variant:** The style file carries the print variant (the report is the default consumer). The dark-variant hexes are documented in `docs/spec/visualization_theme.md` as an rcParams override block that slide-export scripts apply on top of the base style - one identity, two renderings.
 
 **🔍 CRITICAL: Implementation Review Required**
 After writing the chosen theme, the assistant MUST:
@@ -905,7 +905,7 @@ After writing the chosen theme, the assistant MUST:
    - Grid/annotation neutrals applied to `grid.color`, `axes.edgecolor`, tick colors
    - Typography sizes for titles, labels, ticks, legend
    - No stray `#` prefixes inside the style file's color values
-4. **Read the written `ai_docs/prep/visualization_theme.md`** to verify the dark-variant table and usage rules are complete
+4. **Read the written `docs/spec/visualization_theme.md`** to verify the dark-variant table and usage rules are complete
 5. **Fix any missing or incomplete entries** in either file by making additional edits
 6. **Confirm the complete theme system is implemented** in BOTH files before proceeding
 
@@ -929,13 +929,13 @@ After writing the chosen theme, the assistant MUST:
    - Assistant writes `analysis/benchmark.mplstyle` with your chosen palette
    - Every future plotting script starts with `plt.style.use("analysis/benchmark.mplstyle")`
    - Move to hero-visual generation with your selected palette
-   - Theme analysis saved to `ai_docs/prep/visualization_theme.md` for reference
+   - Theme analysis saved to `docs/spec/visualization_theme.md` for reference
 
 ## 📄 **REQUIRED: Save Complete Theme Analysis**
 
 **📅 Get Current Date First:** Use the web search tool to get today's date, then use it in the document generation.
 
-**Immediately save the COMPLETE theme analysis to `ai_docs/prep/visualization_theme.md`:**
+**Immediately save the COMPLETE theme analysis to `docs/spec/visualization_theme.md`:**
 
 ````markdown
 # Visualization Theme Analysis Report
@@ -1093,10 +1093,10 @@ DARK_SERIES = {"cpu_serial": "[hex]", "gpu_serial": "[hex]", "gpu_parallel": "[h
 
 ### Direct Style Implementation
 
-_The assistant will automatically write `analysis/benchmark.mplstyle` with the complete style for your selected palette and save the full analysis to `ai_docs/prep/visualization_theme.md`._
+_The assistant will automatically write `analysis/benchmark.mplstyle` with the complete style for your selected palette and save the full analysis to `docs/spec/visualization_theme.md`._
 
 **🔍 MANDATORY POST-IMPLEMENTATION REVIEW:**
-After writing both `analysis/benchmark.mplstyle` and `ai_docs/prep/visualization_theme.md`, the assistant MUST:
+After writing both `analysis/benchmark.mplstyle` and `docs/spec/visualization_theme.md`, the assistant MUST:
 
 1. **Read the entire `analysis/benchmark.mplstyle` file** to verify all style settings
 2. **Run the style-load validation** (`plt.style.use(...)` one-liner) and confirm the prop_cycle prints the expected hexes
@@ -1105,7 +1105,7 @@ After writing both `analysis/benchmark.mplstyle` and `ai_docs/prep/visualization
    - Segment colors and the emphasis color
    - Grid/annotation neutrals and typography sizes
    - No `#` prefixes inside style-file color values
-4. **Read the entire `ai_docs/prep/visualization_theme.md`** and confirm the palette table covers all ten roles in BOTH variants, plus the dark override block and usage rules
+4. **Read the entire `docs/spec/visualization_theme.md`** and confirm the palette table covers all ten roles in BOTH variants, plus the dark override block and usage rules
 5. **Fix any missing entries** in either file with additional edits
 6. **Only proceed once complete implementation is verified** in BOTH files
 
@@ -1145,7 +1145,7 @@ _Your selected palette will automatically inform the presentation-visual generat
 - ✅ Deuteranopia/protanopia simulation and grayscale check performed on the actual previews
 - ✅ `analysis/benchmark.mplstyle` written, style-load validated, series trio first in the prop_cycle
 - ✅ **Dark-slide override block documented** so one identity serves both media
-- ✅ Complete theme documentation saved to `ai_docs/prep/visualization_theme.md`
+- ✅ Complete theme documentation saved to `docs/spec/visualization_theme.md`
 - ✅ **Usage rules documented** including the two-encodings rule and the fixed series mapping
 - ✅ **Crossover marker convention defined** - emphasis color with dotted+open (kernel-only) vs dashed+filled (end-to-end) marks for the flagship sweep figure, and the preview renders it
 - ✅ Theme immediately ready for `analysis/` plotting scripts
@@ -1172,13 +1172,13 @@ _Your selected palette will automatically inform the presentation-visual generat
 7. **🛑 MANDATORY PAUSE** - Do not auto-proceed to Phase 5
 8. **Handle user feedback** - update palettes in `analysis/theme_preview.py`, re-render, iterate until satisfied
 9. **Only proceed to Phase 5** after clear user selection
-10. **Directly implement the chosen theme** by writing `analysis/benchmark.mplstyle` (print variant, series trio first in the prop_cycle) AND saving `ai_docs/prep/visualization_theme.md`
-11. **🔍 MANDATORY: Review implementation in BOTH files** - Read `analysis/benchmark.mplstyle` AND `ai_docs/prep/visualization_theme.md` to verify ALL roles were written:
+10. **Directly implement the chosen theme** by writing `analysis/benchmark.mplstyle` (print variant, series trio first in the prop_cycle) AND saving `docs/spec/visualization_theme.md`
+11. **🔍 MANDATORY: Review implementation in BOTH files** - Read `analysis/benchmark.mplstyle` AND `docs/spec/visualization_theme.md` to verify ALL roles were written:
     - Check segments, emphasis, neutrals, typography - not just the series trio
     - Run the style-load validation one-liner and confirm the prop_cycle
     - Confirm the theme document contains both variants for every role plus the dark override block
     - Fix any missing entries in either file with additional edits
-12. **Save final analysis** to `ai_docs/prep/visualization_theme.md` with the user's chosen direction and scores
+12. **Save final analysis** to `docs/spec/visualization_theme.md` with the user's chosen direction and scores
 13. **🎯 MANDATORY: Include the Background System and Usage Rules** - Every analysis must document:
     - Print background and dark background values with usage guidance
     - The fixed series mapping (one implementation, one color, everywhere)
@@ -1203,7 +1203,7 @@ _Your selected palette will automatically inform the presentation-visual generat
 - ✅ Preview images render both print and dark variants
 - ✅ Clear recommendation based on the /25 scoring framework
 - ✅ **User palette selection** - AI waits for the user decision
-- ✅ User-selected direction directly implemented in `analysis/benchmark.mplstyle` AND `ai_docs/prep/visualization_theme.md` (not AI auto-selected)
+- ✅ User-selected direction directly implemented in `analysis/benchmark.mplstyle` AND `docs/spec/visualization_theme.md` (not AI auto-selected)
 - ✅ **Background System and Usage Rules documented** - fixed series mapping with guidance
 - ✅ Complete theme system automatically applied and ready for the analysis toolchain
 

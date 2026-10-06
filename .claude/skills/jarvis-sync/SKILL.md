@@ -9,8 +9,8 @@ The Mac has no CUDA. Every build and every run happens on JARVIS, Stevens' SLURM
 loop is always the same: edit here, push, compile on the login node, the user submits a job, pull
 what the job wrote. This skill owns that loop. It replaced the Phase 4 sync instructions of
 `.claude/commands/setup_environment.md` on 2026-10-05. The cluster facts are in
-`ai_docs/docs/jarvis/README.md` and `07_project_playbook.md`; the current state of the build is in
-`ai_docs/tasks/005_build_midterm_benchmark.md` §19.
+`docs/jarvis/README.md` and `07_project_playbook.md`; the current state of the build is in
+`docs/tasks/005_build_midterm_benchmark.md` §19.
 
 ## Facts the script encodes
 
@@ -64,10 +64,10 @@ Run from anywhere inside the repository; the script finds the root itself.
 
 ## When something fails
 
-- `ssh` hangs or asks for a password: VPN, or the key. `ai_docs/docs/jarvis/01_access_and_login.md`.
+- `ssh` hangs or asks for a password: VPN, or the key. `docs/jarvis/01_access_and_login.md`.
 - `nvcc: command not found`: the module did not load; the script falls back to the toolkit path.
   If that path is gone, run `module avail cuda` on the login node and update the fallback here and
-  in `ai_docs/docs/jarvis/09_verified_environment.md`.
+  in `docs/jarvis/09_verified_environment.md`.
 - An intrinsics-header or `-march=sapphirerapids` error names the host compiler. `gcc --version`
   on the login node; `gcc11` and `gcc/12.1.0` modules exist. Record what was needed in Task 005 §19.
 - Anything else: `.claude/commands/gpu_env_debugging.md`, then the task document.

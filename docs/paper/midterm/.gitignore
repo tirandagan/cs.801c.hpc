@@ -1,0 +1,13 @@
+# LaTeX build products of docs/paper/midterm.
+# Tracked on purpose, because the paper is built from them:
+#   figures/*.pdf, generated/results.tex, refs.bib
+/main.pdf
+/talking_track.pdf
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz

@@ -70,7 +70,7 @@ Identify and flag these naive CUDA patterns for elimination:
 **🚨 MANDATORY: Baseline Capture (before ANY change):**
 
 - [ ] `make clean && make` succeeds on the current code
-- [ ] `./bin/vecsim --validate` reports PASS for all three implementations (🤖 AI may run — quick check; binary default `vecsim`, or as chosen in `ai_docs/prep/project_name.md`)
+- [ ] `./bin/vecsim --validate` reports PASS for all three implementations (🤖 AI may run — quick check; binary default `vecsim`, or as chosen in `docs/spec/project_name.md`)
 - [ ] One quick single-run sanity timing recorded (🤖 AI may run)
 - [ ] Full baseline benchmark sweep across N ∈ {100, 1,000, 10,000, 100,000} saved to a `results/` CSV, with per-phase columns (H2D, kernel 1, kernel 2, D2H, end-to-end, transfer fraction) (👤 USER-run on the GPU machine — full sweeps are never AI-run, for machine-state consistency and cluster etiquette)
 - [ ] Baseline kernel-only and end-to-end crossover points noted from that sweep (spec §15.2)
@@ -260,7 +260,7 @@ Apply ONE optimization at a time. After EACH individual change:
 1. `make` — clean compile, no new warnings (🤖 AI may run)
 2. `./bin/vecsim --validate` — PASS for all three implementations at 1e-5 relative (🤖 AI may run). **FAIL → stop, fix or revert before anything else**
 3. One quick sanity timing to catch gross regressions (🤖 AI may run; indicative only — full sweeps are 👤 USER)
-4. Journal the change, its validation result, and the sanity number in `ai_docs/experiments/` (create a rollback point first — see `experiment_rollback_plan.md`)
+4. Journal the change, its validation result, and the sanity number in `docs/experiments/` (create a rollback point first — see `experiment_rollback_plan.md`)
 5. Only then begin the next optimization
 
 **Implementation Standards:**
@@ -294,7 +294,7 @@ Apply ONE optimization at a time. After EACH individual change:
 - ✅ **Control Preserved**: GPU-serial implementation still intentionally naive
 - ✅ **Interfaces Stable**: Harness, CLI, CSV schema, and flags unchanged
 - ✅ **Readability Preserved**: Every non-obvious pattern commented — no new obscurity without explanation
-- ✅ **Experiment Journal Updated**: Each step logged in `ai_docs/experiments/` with its validation and sanity numbers
+- ✅ **Experiment Journal Updated**: Each step logged in `docs/experiments/` with its validation and sanity numbers
 
 ### 7. **Post-Implementation Phase**
 
@@ -568,7 +568,7 @@ A successful naive-to-optimized CUDA transformation should:
 - ✅ **Control Integrity**: GPU-serial implementation untouched — the experiment's logic intact
 - ✅ **Interface Stability**: Timing harness, CLI, CSV schema, and compile flags unchanged
 - ✅ **Reproducibility**: Seeds, protocol, machine, and both CSV paths documented so anyone can re-run the comparison
-- ✅ **Audit Trail**: Every step journaled in `ai_docs/experiments/` with its validation result and sanity timing
+- ✅ **Audit Trail**: Every step journaled in `docs/experiments/` with its validation result and sanity timing
 - ✅ **Technical Excellence**: Clean build, `CUDA_CHECK` coverage intact (partials buffers included), index guards intact
 
 ## The Ultimate Goal

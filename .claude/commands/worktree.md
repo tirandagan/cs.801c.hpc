@@ -364,7 +364,7 @@ C) Cancel removal
 **Quick Start:**
 ```bash
 cd {WORKTREE_DIR}
-make                      # build the benchmark binary (default `vecsim`, or as chosen in ai_docs/prep/project_name.md)
+make                      # build the benchmark binary (default `vecsim`, or as chosen in docs/spec/project_name.md)
 ./bin/vecsim --validate   # quick correctness sanity check
 
 # Only if working on analysis/:

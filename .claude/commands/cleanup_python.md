@@ -20,8 +20,8 @@ AI Agent: Analyze the project to fill this out.
 - Check the script set (e.g., `analysis/plot_results.py`, `analysis/analyze.py`, `analysis/benchmark.mplstyle`).
 - Check `analysis/uv.lock` for locked dependency versions.
 - Check for existing tool configurations (ruff, mypy, formatting).
-- Check what the scripts consume (CSV timing outputs in `results/`) and produce (figures/tables for `report/`).
-- If `analysis/` does not exist yet, STOP: the analysis scripts have not been scaffolded — there is nothing to clean (see ai_docs/prep/roadmap.md).
+- Check what the scripts consume (CSV timing outputs in `results/`) and produce (figures/tables for `docs/paper/`).
+- If `analysis/` does not exist yet, STOP: the analysis scripts have not been scaffolded — there is nothing to clean (see docs/spec/roadmap.md).
 -->
 
 - **Project Type:** [Python analysis scripts - confirmed by presence of `analysis/pyproject.toml`, `analysis/uv.lock`, `.py` files]
@@ -37,7 +37,7 @@ AI Agent: Analyze the project to fill this out.
 
 ```
 # AI Agent: Run list_dir or tree command to understand the analysis/ layout
-[Structure overview - analysis/ scripts, plus the results/ CSVs they read and report/ figures they write]
+[Structure overview - analysis/ scripts, plus the results/ CSVs they read and docs/paper/ figures they write]
 ```
 
 #### Existing Development Tooling
@@ -249,7 +249,7 @@ find .. -type d -name "__pycache__" -not -path "*/venv/*" -not -path "*/.venv/*"
 # Check __init__.py files (a flat scripts directory usually needs none)
 find . -name "__init__.py" -exec wc -l {} + | sort -n
 
-# Find misplaced Python files (scripts belong in analysis/, not results/ or report/)
+# Find misplaced Python files (scripts belong in analysis/, not results/ or docs/paper/)
 find .. -name "*.py" -not -path "*/analysis/*" -not -path "*/venv/*" -not -path "*/.venv/*" | head -10
 ```
 
@@ -275,7 +275,7 @@ grep -rn "print(" . --include="*.py"
 grep -rn '"/Users/\|"/home/\|"/tmp/' . --include="*.py"
 
 # Scattered relative-path literals - should flow through pathlib.Path constants or CLI arguments
-grep -rn '"\.\./results\|"results/\|"\.\./report\|"report/' . --include="*.py"
+grep -rn '"\.\./results\|"results/\|"\.\./report\|"docs/paper/' . --include="*.py"
 grep -rn "os\.path" . --include="*.py"   # os.path usage - prefer pathlib.Path
 ```
 

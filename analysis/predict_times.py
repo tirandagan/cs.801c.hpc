@@ -1,6 +1,6 @@
 """The bytes model, and the table of predicted times for the pre-registration.
 
-Section 8 of ai_docs/prep/midterm_predictions.md is filled from job C0's
+Section 8 of docs/spec/midterm_predictions.md is filled from job C0's
 calibration file before job C1 is submitted. This module prints those rows as
 Markdown, ready to paste: the calibrated constants with their 95% intervals,
 then for each N of "exact search over a shard" the predicted kernel, resident
