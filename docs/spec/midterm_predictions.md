@@ -365,7 +365,7 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     configurations (`jobs/c0_pilot.txt`), and several of them fall on points a hypothesis is judged
     at: `gpu_warp` at N = 3×10^6 in both formats (H1, and the GPU side of H2); `cpu_simd_omp` at
     16 threads requested at N = 3×10^6 in both formats (the CPU side of H2, so the whole H2
-    comparison at that N is seen; C0 asks for 16 cores and its rows record the thread count that
+    comparison at that N is seen; C0 asks for 64 cores and its rows record the thread count that
     ran); `gpu_warp` at N = 1,000 in both formats (the registered ratio at small N); `two_stage`
     at N = 10^6 with windows 101 and 100,000 and at N = 3×10^6 with window 101 (H6; its
     `kernel1_ms` is the `int8` scan of `gpu_warp`, so H1's `int8` kernel time at 10^6 is seen as
@@ -393,3 +393,10 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     corpus (build time, build determinism, the counters, the gate) runs after this entry is
     committed, and its recall changes nothing above.
   - The author may change the two thresholds until this entry is committed, not after.
+- **2026-10-08. Job C0 resubmitted with 64 cores.** The first submission (job 1197006, 2026-10-07)
+  asked for 16 cores, received cores 0-7 and 32-39, and stopped at the binding check because the
+  GPU's NUMA node (cores 16-31) had none of them. It stopped before `--validate`, the calibration
+  and the pilot, so nothing was validated or timed and no CSV was written; the only files it left
+  are `results/slurm-1197006.out` and `.err`, which hold the node probes and the binding failure. `jobs/c0_calibrate.sbatch` now asks for all 64 cores of the node,
+  as job C1 does, so the allocation always holds the GPU's own 16. The sentence above that said
+  "C0 asks for 16 cores" was changed to match. No threshold and no model choice changed.

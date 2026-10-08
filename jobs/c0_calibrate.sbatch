@@ -3,7 +3,7 @@
 #SBATCH --partition=gpu-h100sxm
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=64
 #SBATCH --mem=64G
 #SBATCH --gres=gpu:1
 #SBATCH --time=00:30:00
@@ -31,6 +31,12 @@
 #
 # The binary is run directly, not through srun: since Slurm 22.05 a step does
 # not inherit --cpus-per-task, and a one-core step would hide the OpenMP arm.
+#
+# Cores. The pilot's cpu_simd_omp rows run 16 threads on the GPU's NUMA node.
+# A 16-core request on this cluster is split across sockets (job 1197006 got
+# cores 0-7,32-39 against a GPU on cores 16-31 and stopped at the binding
+# check). Asking for all 64 cores guarantees the 16 local ones, as C1 does; the
+# binary is still bound to those 16 only.
 
 set -o pipefail
 module load cuda12.8/toolkit
@@ -175,7 +181,7 @@ if [ -n "$GPU_LOCAL" ] && [ "$NODE" -ge 0 ]; then
     done
     if [ -z "$LOCAL_CPUS" ]; then
         echo "FATAL: this allocation ($ALLOWED) has no core on the GPU's NUMA node $NODE ($GPU_LOCAL)."
-        echo "       Resubmit; asking for more cores (--cpus-per-task=32 or 64) raises the odds."
+        echo "       The script asks for all 64 cores; if the GPU's node is still missing, the node is not 4 x 16 cores. Check lscpu and numactl --hardware above before resubmitting."
         exit 3
     fi
     # Preferred: CPUs and memory on the GPU's node. If numactl is absent or
