@@ -3,6 +3,7 @@
 Verification pass of 2026-10-04 over the citation pool in `docs/research/2026-10-04_midterm_debate/` (files 02,
 03, 21 to 24, 32, 40, 50). BibTeX for the shortlist and bench is in `verified_refs.bib`, beside this file.
 Section 8, the index recall check behind hypothesis H8, was added on 2026-10-05 from a separate pass.
+Section 10, turbopuffer's engineering posts and what they mean for the thesis, was added on 2026-10-06.
 
 ## 1. How to use this file
 
@@ -472,3 +473,92 @@ records are not yet in `verified_refs.bib` and none is on the shortlist; add the
 - *Credited, never claimed* gains: computation on SZ codes (SZOps, SC24-W, doi:10.1109/SCW63240.2024.00042;
   PackKV, IPDPS 2026, doi:10.1109/IPDPS65963.2026.00057) and the optimal multi-step candidate set (Seidl and
   Kriegel, SIGMOD 1998, doi:10.1145/276304.276319).
+
+## 10. turbopuffer's engineering posts (2026-10-06)
+
+A separate pass, made because a contact named turbopuffer as a GPU-accelerated approach to RAG retrieval. The
+author asked whether it is a better design than a vector database, whether it uses GPUs, whether a paper
+describes it, and whether this project can use it. Three pages were fetched on 2026-10-06 and read as raw page
+text, not through a summariser. They are vendor posts with no peer review; no BibTeX entry, a footnote if one is
+used (the precedent is the pgvector README and Katz, section 8).
+
+**Verdict: turbopuffer uses no GPU, publishes no paper, and changes no claim in section 2.** "GPU" occurs in none
+of the three pages except twice in the ANN v3 post's explanation of arithmetic intensity ("We can borrow a
+strategy from the GPU community"). Every stage the posts name runs on CPUs over L3, DRAM, NVMe SSD and object
+storage. Two web searches found no turbopuffer paper or white paper. The methods it builds on are SPANN
+(arXiv:2111.08566), SPFresh (SOSP 2023, doi:10.1145/3600006.3613166, as linked from the posts; neither resolved in
+this pass) and `gao2024rabitq`.
+
+**Opened at source**
+
+- **ANN v3 post.** N. VanBenschoten (Chief Architect), "ANN v3: 200ms p99 query latency over 100 billion vectors,"
+  turbopuffer blog, updated 5 May 2026, https://turbopuffer.com/blog/ann-v3. VERIFIED [F] (page HTML). Workload:
+  "100 billion vectors, 1024 dimensions per vector, 2 bytes per dimension (f16)," 200 TiB. Reasoning: "Since each
+  element in a data vector is used only once by the distance function, the arithmetic intensity of vector search is
+  low," so "we can predict that vector search will be bandwidth-bound." A query scans, per machine, "about 500 data
+  vector clusters (each 100 vectors large)," which is "100MB per level of the tree"; with clustering alone the NVMe
+  tier caps throughput "at around 100 queries per second." Each data vector is also stored at "1-bit per dimension"
+  with RaBitQ. The search "uses the error bounds to determine all vectors that could be in the true top-k, then
+  fetches their corresponding full-precision vectors, and reranks over those," and "less than 1% of data vectors in
+  the narrowed search space need to be reranked to avoid an impact on recall." Placement: the quantized upper tree
+  levels in a "504MiB shared L3 cache," the quantized lowest level in DRAM, full-precision vectors on local SSD,
+  fetched by "highly concurrent scatter-gather." The per-tier table gives a "theoretical limit of 10,000 qps"; in
+  production "the system ends up saturated around 1,000 qps," because "the RaBitQ algorithm reuses each bit four
+  times when computing distance estimates ... leading to 64x higher arithmetic intensity," which made the scan
+  compute-bound. AVX-512 `VPOPCNTDQ` "improved the performance of the kernel in microbenchmarks by 30% and improved
+  end-to-end production throughput by about 5%." Distribution: "simple random sharding"; "An ANN search query is
+  broadcast to all shards, and the global top-k is stitched together from the sub-results." *Relation:* a
+  production design reasoned tier by tier as bytes over bandwidth, with a reduced code and a bound-driven rerank, on
+  CPUs. Cite it for the design and the quoted reasoning. Every throughput figure is the vendor's: the per-tier
+  limits are estimates, and the 1,000 qps comes with no published method.
+- **"RIP, vector database."** D. Harrison (Engineer), turbopuffer blog, 30 Sep 2026,
+  https://turbopuffer.com/blog/rip-vector-database. VERIFIED [F] (page HTML). Until v3, "the ANN vector index was
+  and still is the primary index around which all other indexes and query plans revolve": every document, its
+  attributes and its inverted-index postings are keyed by the vector's cluster and position, the "ANN address".
+  v3 moves to "a new primary index" and makes "ANN 'just another' secondary index", because the vector-primary
+  layout causes storage amplification (a multi-vector document duplicates its attributes per vector), write
+  amplification ("Updating just one vector can move hundreds of attributes and their indexes") and "limited
+  vectorization" (every scan is held to cluster-sized blocks: "our ANN index works best with clusters of around
+  100–200 documents," against DuckDB's 2,048 rows). The old layout "works really, really well for ANN search on
+  object storage," at "single indexes of 100B+ vectors serving 200 ms p99 reads at 1k+ QPS." Status: "100% of CI
+  passes on turbopuffer v3"; benchmarks are promised "over the coming weeks". *Relation:* none to the benchmark. It
+  changes the storage layout of a search engine that serves many query shapes, which is out of scope (spec v3
+  §20). The title does not say vector search is obsolete; for vector-only search the post defends the old layout.
+- **Architecture page.** turbopuffer documentation, https://turbopuffer.com/docs/architecture, undated. VERIFIED
+  [F] (page HTML). Object storage holds all durable state, with NVMe and memory caches on stateless query nodes.
+  "Vector indexes are based on SPFresh," "a centroid-based approximate nearest neighbour index." A first query to a
+  namespace takes "p50=874ms for 1M documents"; once cached, "p50=14ms". *Relation:* background only; cite the
+  ANN v3 post instead.
+
+**Bearing on this project**
+
+1. *Method (credited, never claimed).* turbopuffer is a second production instance of a reduced scan followed by
+   a full-precision rerank, beside `das2026gpuretrieval`. Theirs uses RaBitQ's probabilistic bound, inside an
+   approximate index, on CPUs. Ours uses a deterministic bound on a uniform code, over candidates already in hand,
+   so the certified answer equals the full scan's top K. Credit stays with `gao2024rabitq`. turbopuffer adds a
+   production example, not prior art against claimed item 2.
+2. *Claimed item 1 (bytes model).* The ANN v3 post reasons as the bytes model does: low arithmetic intensity,
+   bytes over each tier's bandwidth, and a smaller code that both cuts bytes and moves data to a faster tier. Its
+   model is an estimate that it neither calibrates nor tests link by link, so item 1 stays distinct as a test. The
+   post may motivate the model in the introduction. It is no evidence for H1.
+3. *H2.* The posts never say why the scan runs on CPUs. Their vectors sit on NVMe across many machines, not in
+   device memory, and that is the streamed scope in which H2 predicts the GPU loses at one query. This is our
+   reading, not theirs, so the posts are no evidence for H2. Mageirakos et al. (section 9) stay its precedent.
+4. *A caution for a 1-bit scan.* Their bytes model predicted 10,000 qps; production saw about 1,000 once the 1-bit
+   scan became compute-bound. The offline study is unaffected: its 1-bit rung measures window width, not time,
+   and it is a centred sign code with no bound (`analysis/study_window.py`; Task 004 section 12: 99% of queries
+   need a window of 54 at 10^6). RaBitQ's 1-bit code adds a random rotation and per-vector corrections, so the
+   two codes and their rerank counts are not comparable. A GPU 1-bit popcount arm, parked in `CLAUDE.md` as a
+   `docs/experiments/` idea, needs its arithmetic intensity checked against the H100's integer and popcount
+   throughput before the bytes model predicts its time. The `int8` arm does about one multiply-add per byte and is
+   expected to stay bandwidth-bound; H1 tests that.
+5. *Sharding.* Random shards, a broadcast query and a global top K merged from per-shard results is `gpu_shard`'s
+   design and the final's multi-node shape. It is a technique, not a claim (novelty search, C4).
+
+**Wording rules that follow**
+
+- Never write that turbopuffer uses GPUs, or that its design shows GPUs lose. The posts give no reason for the
+  CPU choice.
+- Write "turbopuffer" in lower case, as the company does. Name it only for its own design; no product comparison
+  (spec v3 §20).
+- Quote the ANN v3 throughput figures as the vendor's. The 10,000 qps is an estimate, not a measurement.
