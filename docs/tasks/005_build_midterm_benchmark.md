@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 18 of `task_template.md`; 5, 12, 16, 17 are followed as workflow, not repeated here)
 **Created:** 2026-10-04
-**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written, **builds on JARVIS with zero warnings and validates on a real H100** (2026-10-05, commit `867e339`, job 1193398: 64 checks, none failed; `compute-sanitizer` clean). Not yet done: the two validation changes from Task 004's review, a read-through of the three measurement job scripts, the Python readers (Task 4.1), and the author's jobs C0, C1 and C2. Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
+**Status:** In progress since 2026-10-04. The source for phases 1 to 3 and the job scripts (Task 4.2) is written, **builds on JARVIS with zero warnings and validates on a real H100** (2026-10-05, commit `867e339`, job 1193398: 64 checks, none failed; `compute-sanitizer` clean). Not yet done: the two validation changes from Task 004's review, a read-through of the three measurement job scripts, the Python readers (Task 4.1), and the author's jobs C1 and C2. **Job C0 ran on 2026-10-11** (job 1198738, commit `92243be`: 64 checks, none failed; placement local; calibration and pilot complete; see section 19). Start at [section 19](#19-handover-state-on-2026-10-04-and-how-to-continue). Validate-only job deviation authorized, see section 2
 **Spec baseline:** `docs/spec/spec_v1.md` (commit `c38324a`); this task implements spec v2 from Task 003
 **Roadmap phase:** roadmap not yet generated; covers what would be phases 0 to 4
 **Cluster baseline:** `docs/jarvis/09_verified_environment.md` (probe 2026-09-29, smoke jobs 1187652 and 1187770)
@@ -682,6 +682,19 @@ Three things the paper has to say, and now does: for `gpu_shard` the clock start
 is ready, not before the threads are created; H6 compares the wall time of the pipeline with the
 sum of its seven timed phases, so it measures the time spent between phases; and the query upload
 and the host's side-list correction are outside every timed phase of the scan.
+
+**Job C0, 2026-10-11.** The first submission, job 1197006 (2026-10-07), asked for 16 cores, got
+cores outside the GPU's NUMA node and stopped at the binding check before anything was validated or
+timed; commit `92243be` made C0 ask for all 64 cores. The resubmission, job **1198738**, was
+submitted 2026-10-08 and ran 2026-10-11 05:17 on `g011` after about 66 hours in the queue. Its log,
+`results/slurm-1198738.out`: binary built from `92243be` (clean), bound with `numactl` to cores
+16-31 on NUMA node 1 (`placement=local`), `VALIDATION=PASS` (64 checks, none failed),
+`CALIBRATION=COMPLETE`, `SWEEP=COMPLETE` for the pilot, `validate_rc=0 calibrate_rc=0 pilot_rc=0`.
+Files: `results/2026-10-11_051743_c0cal_h100.csv` (300 rows; the input to section 8 of the
+predictions file) and `results/2026-10-11_051743_c0pilot_h100.csv` (a plumbing check, never quoted),
+plus `results/logs/gpu-telemetry-1198738.csv`. `analysis.predict_times` and `make_results_tex` read
+the calibration file; the paper now defines the eight `cal.*` keys. Next: the predictions file's
+second commit, then `sync.sh all`, then job C1.
 
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:
