@@ -17,7 +17,7 @@ Each document has one of four statuses:
 
 | # | Read | Why | Time |
 | --- | --- | --- | --- |
-| 1 | [`paper/midterm/draft_2026-10-05.pdf`](paper/midterm/draft_2026-10-05.pdf), or build `paper/midterm/main.pdf` | The whole project in nine pages | 30 min |
+| 1 | [`paper/midterm/draft_2026-10-08.pdf`](paper/midterm/draft_2026-10-08.pdf), or build `paper/midterm/main.pdf` | The whole project in nine pages | 30 min |
 | 2 | [`spec/spec_v2.md`](spec/spec_v2.md), then [`spec/spec_v3_delta.md`](spec/spec_v3_delta.md) | What is built and measured, exactly | 30 min |
 | 3 | [`spec/midterm_predictions.md`](spec/midterm_predictions.md) | Hypotheses H1 to H8 and the thresholds that would refute them | 20 min |
 | 4 | [`research/2026-10-06_novelty_search/novelty_report.md`](research/2026-10-06_novelty_search/novelty_report.md) | What is new in the paper, what is not, and which IEEE venues fit | 20 min |
@@ -82,7 +82,8 @@ Build with `make pdf` (paper) or `make talk` (talk script) in this folder; TeX L
 | `refs.bib` | The paper's bibliography: `docs/literature/verified_refs.bib` as of 2026-10-04, plus one entry for the AI system | Current |
 | `bstctl.bib` | A control entry for the IEEE bibliography style; prints nothing | Current |
 | `talking_track.tex` | The speaker's script for the 20-minute midterm talk, reading the same numbers as the paper | Current |
-| `draft_2026-10-05.pdf` | A compiled snapshot of the paper from 2026-10-05, before the second author was added | Frozen record |
+| `draft_2026-10-08.pdf` | The latest compiled snapshot of the paper (built 2026-10-06, filed as the 2026-10-08 draft) | Frozen record |
+| `draft_2026-10-05.pdf` | An earlier compiled snapshot, from 2026-10-05 | Frozen record |
 | `Makefile`, `latexmkrc`, `.gitignore` | Build setup. `main.pdf` itself is not in git; build it. | Current |
 
 ### `literature/`

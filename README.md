@@ -21,7 +21,7 @@ and the talk is on 2026-10-20.
 1. [`docs/README.md`](docs/README.md): the map of every document, which ones are current and which
    are historical records, and a suggested reading order.
 2. The paper: [`docs/paper/midterm/`](docs/paper/midterm/). Build it with
-   `make -C docs/paper/midterm pdf`, or open the snapshot `docs/paper/midterm/draft_2026-10-05.pdf`.
+   `make -C docs/paper/midterm pdf`, or open the latest snapshot `docs/paper/midterm/draft_2026-10-08.pdf`.
 3. The specification: [`docs/spec/spec_v2.md`](docs/spec/spec_v2.md), amended by
    [`docs/spec/spec_v3_delta.md`](docs/spec/spec_v3_delta.md).
 4. The pre-registered predictions: [`docs/spec/midterm_predictions.md`](docs/spec/midterm_predictions.md).
