@@ -229,27 +229,51 @@ Done on the 10^4 and 10^5 corpora; written into section 8 before the 10^6 run.
 
 ---
 
-## 8. Second commit: numbers (all pending)
+## 8. Second commit: numbers
 
-Filled after C0 and the offline study at 10^4 and 10^5. Until then every cell reads PENDING.
+Filled after C0 and the offline study at 10^4 and 10^5. The calibrated constants and predicted
+times below were written on 2026-10-11 from job C0 (job 1198738, commit `92243be`, node `g011`,
+`VALIDATION=PASS`, `placement=local`), before job C1 was submitted. They are the output of
+`analysis/predict_times.py` on that file, unedited, using the model inputs fixed in section 9 on
+2026-10-05.
 
-**Calibrated constants (from the C0 calibration file, named here when it exists)**
+**Calibrated constants (from `results/2026-10-11_051743_c0cal_h100.csv`, device 0, 30 repetitions each; decimal units, 1 GB = 10^9 bytes)**
 
 | Constant | Median | 95% interval |
 |---|---|---|
-| t0 | PENDING | PENDING |
-| B_h2d | PENDING | PENDING |
-| B_d2h | PENDING | PENDING |
-| B_read | PENDING | PENDING |
+| t0 | 4.64 µs | 4.61 to 4.70 µs |
+| B_h2d | 55.4 GB/s | 55.39 to 55.41 GB/s |
+| B_d2h | 55.3 GB/s | 55.34 to 55.35 GB/s |
+| B_read | 3.20 TB/s | 3.203 to 3.205 TB/s |
 
 **Predicted times and ratio**
 
 | N | T_kernel fp32 | T_kernel int8 | R(N) | T_resident fp32 | T_resident int8 | T_streamed fp32 | T_streamed int8 |
 |---|---|---|---|---|---|---|---|
-| 10^5 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| 3×10^5 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| 10^6 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| 3×10^6 | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| 10^5 | 196.4 µs | 52.58 µs | 3.735 | 203.6 µs | 59.81 µs | 11.29 ms | 2.832 ms |
+| 3×10^5 | 580.0 µs | 148.5 µs | 3.906 | 601.6 µs | 170.2 µs | 33.87 ms | 8.487 ms |
+| 10^6 | 1.922 ms | 484.1 µs | 3.971 | 1.995 ms | 556.4 µs | 112.9 ms | 28.28 ms |
+| 3×10^6 | 5.758 ms | 1.443 ms | 3.990 | 5.975 ms | 1.660 ms | 338.6 ms | 84.83 ms |
+
+**Measured in the same file, not inputs of the model**
+
+| Constant | Median | 95% interval |
+|---|---|---|
+| B_read_int8 | 3.16 TB/s | 3.15 to 3.16 TB/s |
+| B_h2d_256MiB | 55.3 GB/s | 55.30 to 55.31 GB/s |
+| B_d2h_256MiB | 55.2 GB/s | 55.235 to 55.239 GB/s |
+| t0_host | 11.2 µs | 11.1 to 11.2 µs |
+| t0_batched | 1.90 µs | 1.89 to 1.90 µs |
+| event_floor | 2.82 µs | 2.8160 to 2.8160 µs |
+
+B_read_int8 / B_read_fp32 = 0.985 (section 2 claims one read bandwidth for both formats; a check,
+not a registered test).
+
+Model inputs, as rows of the calibration file: t0 = `t0`, B_read = `B_read_fp32` for both formats,
+B_h2d = `B_h2d_1GiB`, B_d2h = `B_d2h_1GiB`, each the median on device 0 (section 9, the two entries
+of 2026-10-05). Per that section, H1 is judged with the constants of job C1's own calibration file;
+this table is the prediction published before C1, and the drift of each constant between the two
+jobs is reported.
 
 **Offline inputs and window predictions**
 
