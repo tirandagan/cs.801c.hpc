@@ -44,7 +44,9 @@ tdagan@stevens.edu}
 % footnote, on why 1,536 dimensions. IEEE's template advises against footnotes in an
 % abstract, and this one is kept on purpose.
 Retrieval systems match a query to stored text in two passes. An index returns
-candidates quickly and may miss true neighbors. A second pass then scores each candidate
+candidates quickly and may miss true neighbors: on our corpus an index at widely used
+default settings returned a wrong top ten for \result{ann.hnsw.default.missshare} of
+the queries. A second pass then scores each candidate
 from its full-precision vector, which we call exact scoring. We study its cost on a
 GPU. With one query every candidate is read once, so we expect the cost to follow the
 bytes moved over each link plus a fixed launch cost. We test this model on NVIDIA H100

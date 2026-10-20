@@ -17,3 +17,5 @@ GPUs scanned four shards at an efficiency of \result{h7.eff.int8}, and H7
 The reduced format also lets four times as many vectors stay resident on one device.
 For the final project we plan to carry this capacity argument and the shard-per-device
 structure to several nodes with GPU-aware MPI, where the network becomes a third link.
+We also plan to measure which neighbours an index drops, by their position in the
+embedding space and in the graph, against the certified scan as ground truth.

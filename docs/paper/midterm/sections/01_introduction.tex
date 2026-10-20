@@ -3,16 +3,45 @@
 \section{Introduction}
 \label{sec:intro}
 
-Semantic retrieval ranks stored text by the cosine similarity between a query embedding
-and the embeddings of the stored items. Systems that hold many items answer a query in
-two passes. The first pass uses an index, such as a graph over the vectors or a set of
-inverted lists that hold compressed codes~\cite{johnson2021billion}. It visits a small
-part of the corpus, often compares the query with the compressed codes in place of the
-stored vectors, and returns a set of candidates. This pass is fast and approximate,
-which means that some of the true nearest neighbors can be missing from the candidates.
-The second pass fetches the full-precision vector of each candidate, computes the
-similarity again from it and reorders the candidates~\cite{gao2024rabitq}. It is
-usually called re-ranking or rescoring.
+Retrieval-augmented generation (RAG) answers a question with a language model that is
+first handed the stored records that match the question. The matching is done on
+embeddings. A model turns each stored record, and then the question, into a vector,
+and the records whose vectors lie nearest to the question's vector are retrieved.
+Nearness is cosine similarity, which measures how closely two vectors point in the
+same direction, $\mathrm{sim}(q, x) = q\cdot x / (\lVert q\rVert_2 \lVert x\rVert_2)$,
+where $q\cdot x$ is their dot product and $\lVert q\rVert_2$ and $\lVert x\rVert_2$ are
+their lengths.
+
+A store of many records does not score every one of them for every question. It
+answers in two passes. The first pass uses an index, most often a Hierarchical
+Navigable Small World graph (HNSW)~\cite{malkov2020hnsw}, or inverted lists over
+compressed codes~\cite{johnson2021billion}. It visits a small part of the corpus and
+returns a set of candidates. The second pass fetches the full-precision vector of each
+candidate, computes the similarity from it and reorders the
+candidates~\cite{gao2024rabitq}; it is usually called re-ranking or rescoring. The
+first pass is fast because it is approximate. HNSW accelerates retrieval through
+greedy search over a graph, and that search can omit true nearest neighbors. Its
+recall, the share of the true neighbors it returns, is below one by
+design~\cite{malkov2020hnsw}, and how far below depends on the data, on how the index
+was built and on how it is queried. Insertion order alone shifts recall by up to 12
+percentage points, and replacing exact search with HNSW moves embedding models by up
+to three places in a public benchmark ranking~\cite{elliott2024hnsw}. When a metadata
+predicate is applied after the graph search, recall stays under 0.9 on two evaluated
+workloads~\cite{patel2024acorn}. There are instance families on which HNSW needs
+query work linear in the corpus size to reach reasonable
+accuracy~\cite{indyk2023worstcase}. Under one deletion-and-reinsertion procedure,
+repeated updates leave 3 to 4\% of the stored vectors unreachable from the graph's
+entry point, an omission that more search effort cannot repair~\cite{xiao2024unreachable}.
+These are retrieval omissions, not lost records: the vectors are still stored, and a
+scan that reads every row returns them. A single omission can decide the answer. A
+question whose answer is spread over three stored passages is answered correctly only
+if all three survive the first pass, and the passage most likely to be dropped is the
+one that sits apart from the others, such as a part number in a specification beside
+two procedural paragraphs. On the corpus of
+Section~\ref{sec:res-fidelity}, an HNSW index built with FAISS at the parameter values
+one widely used database documents as its defaults returned a top ten that differed
+from the exact one for \result{ann.hnsw.default.missshare} of the queries, and no
+search effort we tried removed every miss.
 
 Three terms recur in this paper. An \emph{exact score} is the cosine computed from the
 stored 32-bit vectors, so its only error is floating-point rounding. A \emph{coarse
@@ -25,6 +54,16 @@ regimes separately. At \emph{re-rank depth} ($N \le 10^4$) the candidates come f
 index. In \emph{exact search over a shard} ($N \ge 10^5$) every vector in one partition
 of the corpus is scored and no index is involved.
 
+Scanning every candidate is the alternative to an index, and it is the right tool when
+every candidate must be seen: when the answer has to be exact, when the queries come
+from a distribution the index was not built on, or when a filter leaves few rows for
+the index to reach. Exact retrieval can also shorten what is handed to a language
+model, which has been shown to lower the end-to-end time of
+RAG~\cite{quinn2025accelerating}. A scan is one multiply-add per stored value
+over a large array, which is the shape of work a GPU is built for.
+% The filtered and worst-case cases are cited in the first paragraph (dossier section
+% 11). The out-of-distribution case (OOD-DiskANN, RoarGraph) is not yet VERIFIED; see
+% docs/research/2026-10-15_index_recall_motivation/README.md section 3.
 That a GPU outruns a CPU on brute-force similarity is an old result, and the standard
 formulation is a matrix product followed by a selection
 step~\cite{johnson2021billion}. Two related questions are less settled. One is where

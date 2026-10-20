@@ -562,3 +562,45 @@ this pass) and `gao2024rabitq`.
 - Write "turbopuffer" in lower case, as the company does. Name it only for its own design; no product comparison
   (spec v3 §20).
 - Quote the ANN v3 throughput figures as the vendor's. The 10,000 qps is an estimate, not a measurement.
+
+## 11. What an HNSW index omits (2026-10-15)
+
+Read for the Introduction's opening paragraph, which now describes RAG, the two passes and what the
+first pass can miss. Each entry says what it was read at and therefore what it may be cited for.
+The research record behind this pass is `../research/2026-10-15_index_recall_motivation/README.md`.
+Terms, kept apart in the paper: a *missed neighbour* is a true top-k member omitted from a query's
+result; an *unreachable point* is a stored vector the graph traversal cannot reach; neither is a
+deleted record, and the paper says so.
+
+- **`indyk2023worstcase`** P. Indyk, H. Xu, "Worst-case Performance of Popular Approximate Nearest
+  Neighbor Search Implementations: Guarantees and Limitations," NeurIPS 2023; arXiv:2310.19126.
+  VERIFIED [A] (arXiv abstract, 2026-10-15; the NeurIPS listing was seen in a search result and not
+  opened). For HNSW, NSG and fast-preprocessing DiskANN, "a family of instances on which the
+  empirical query time required to achieve a 'reasonable' accuracy is linear in instance size"; for
+  DiskANN "at least 0.1n steps ... before it encounters any of the 5 nearest neighbors". *Cite for:*
+  the existence of worst-case instance families. *Not for:* any typical-case rate; the "10% of
+  vertices for Recall@5" figure is in §4.2 and was not read.
+- **`elliott2024hnsw`** O. P. Elliott, J. Clark, "The Impacts of Data, Ordering, and Intrinsic
+  Dimensionality on Recall in Hierarchical Navigable Small Worlds," arXiv:2405.17813, 2024.
+  VERIFIED [A] (abstract, 2026-10-15). Insertion order "can shift recall by up to 12 percentage
+  points"; recall "is linked to the vector space's intrinsic dimensionality"; HNSW in place of KNN
+  "can shift rankings by up to three positions for some models". *Cite for:* those three statements.
+- **`patel2024acorn`** L. Patel, P. Kraft, C. Guestrin, M. Zaharia, "ACORN: Performant and
+  Predicate-Agnostic Search Over Vector Embeddings and Structured Data," arXiv:2403.04871, 2024
+  (SIGMOD 2024 per the author's note; version of record not opened). VERIFIED [F] for §7.3.2 and
+  Fig. 8 (arXiv HTML, 2026-10-15): "post-filtering fails to obtain high recall, likely due to the
+  presence of varied query correlation and predicate selectivity"; Fig. 8 shows the post-filtering
+  baseline under 0.9 recall@10 on TripClick and LAION-1M. *Cite for:* HNSW with post-filtering staying
+  under 0.9 recall on those two workloads. *Not for:* ACORN's own method or its throughput claims.
+- **`xiao2024unreachable`** W. Xiao, Y. Zhan, R. Xi, M. Hou, J. Liao, "Enhancing HNSW Index for
+  Real-Time Updates: Addressing Unreachable Points and Performance Degradation," arXiv:2407.07871,
+  2024. VERIFIED [F] for §III-B and Fig. 3 (arXiv HTML v2, 2026-10-15): hnswlib on SIFT, 3,000
+  iterations each deleting and reinserting 5% of the points; "the number of unreachable points
+  reaches between 3% and 4% of the original dataset"; the accuracy loss "cannot be mitigated by
+  adjusting HNSW searching parameters, such as increasing the ef_ parameter". *Cite for:* those
+  figures, scoped to hnswlib's deletion-and-reinsertion procedure under that workload. *Not for:* every
+  HNSW implementation, or any production rate.
+- **Not cited, listed by the author and not opened:** H. Xu et al., "In-Place Updates of a Graph
+  Index for Streaming Approximate Nearest Neighbor Search," arXiv:2502.13826, 2025 (HNSW 89.5%
+  recall@10 on MSTuring-30M under a clustered update workload, per the author's note). Open before
+  use.

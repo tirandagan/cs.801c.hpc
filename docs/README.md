@@ -102,6 +102,7 @@ disagrees with the current spec, the spec wins, and a later record wins over an 
 | --- | --- |
 | `2026-10-04_midterm_debate/` | Why spec v1 became spec v2. Five position papers (IEEE reviewer, GPU literature, retrieval literature, course fit, feasibility), three debate rounds, a tally, the verdict (`40_verdict.md`) and the approved plan (`50_approved_plan.md`). |
 | `2026-10-06_novelty_search/` | The prior-art search: what in the paper is new, the closest published work, wording fixes, and candidate IEEE venues. Start with `novelty_report.md` (also as PDF); the six numbered files are the search agents' reports. |
+| `2026-10-15_index_recall_motivation/` | Whether "HNSW drops records an exact scan keeps" should become a focus: what the H8 pilot already shows, why the needle-in-a-haystack benchmarks test the generator and not the retriever, the hard-query and OOD literature, and a recommendation (motivation for the midterm, a registered H9 for the final). |
 
 ### `jarvis/`
 

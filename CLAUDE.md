@@ -157,6 +157,13 @@ retired, update its row in `docs/README.md` in the same change.**
   is novel and why an IEEE venue might accept the paper; `README.md`, per-claim verdicts, wording
   fixes, venues and the IEEE papers still to read; six agent reports. Later than the debate record
   and wins where they disagree.
+- `research/2026-10-15_index_recall_motivation/` — why the paper scans instead of indexing: the
+  H8 pilot (an HNSW index at pgvector's defaults returned a wrong top ten for about a third of the
+  queries at 10^5), the published HNSW omission modes (worst-case instances, insertion order,
+  post-filtering, points left unreachable by updates), why the needle-in-a-haystack benchmarks
+  test the generator and not the retriever, and the hard-query study (H9) proposed for the final.
+  The four papers it cites are VERIFIED in `literature/related_work.md` §11, which says what each
+  may be cited for; the Introduction's first paragraph is built on them.
 - `jarvis/` — the JARVIS cluster knowledge base.
 - `tasks/` — numbered task docs, `NNN_snake_case.md`. Task 006 §0 is the task map.
 - `experiments/` — one dir per experiment, `NNN_short_name/` with a mandatory `rollback.md`,

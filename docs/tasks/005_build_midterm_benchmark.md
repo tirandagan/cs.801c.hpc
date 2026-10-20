@@ -696,6 +696,13 @@ plus `results/logs/gpu-telemetry-1198738.csv`. `analysis.predict_times` and `mak
 the calibration file; the paper now defines the eight `cal.*` keys. Next: the predictions file's
 second commit, then `sync.sh all`, then job C1.
 
+**Jobs C1 and C2, submitted 2026-10-15.** On the author's instruction ("you can submit them"),
+Claude ran `sbatch jobs/c1_sweep.sbatch` (job 1203713) and `sbatch jobs/c2_multigpu.sbatch`
+(job 1203714) from `~/cs801c` over ssh, with the binary built from `f574f18`, the commit that
+holds the section 8 predictions. The scripts were unchanged since the measurement audits. This
+is the one time a measurement job was submitted by Claude rather than by the author, and it is
+recorded here so the run header's `job_id` can be traced to it.
+
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:
 
