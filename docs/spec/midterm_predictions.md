@@ -12,6 +12,7 @@ This file is the pre-registration. It is committed twice, and the order of those
 | First | before job C0 and before the offline study computes any statistic (Task 004, Phase 2). Setting up the project, downloading the data and computing the exact reference ranking may precede it | everything below except section 8 |
 | Second | after C0 and after the offline study at 10^4 and 10^5; before job C1 and before the offline run at 10^6 | section 8: calibrated constants, predicted times, predicted window widths, the chosen ε |
 | Third | 2026-10-05 or later, before any index is built on any slice of the corpus | H8 in section 4 and its entry in section 9 |
+| Fourth | 2026-10-27, before job C3 is submitted and before the window study runs at the new K | H8 clause (c) and H10 in section 4, and their entry in section 9 |
 
 No number in this file comes from the smoke test or from the 4,000-row pilot. Both exist; neither
 is an input.
@@ -188,6 +189,60 @@ Deviation of a measurement from the model: D = (T_measured − T_model) / T_mode
   is not a baseline that the scan beats: the comparator for exactness is the plain `fp32` scan.
   The held-out queries are corpus rows, usually the easy case for an index, so the share is not
   generalised to other queries in either direction.
+
+### H8, clause (c): time per query on the node that ran the scan (added 2026-10-27, spec v4 C14)
+
+- **Data:** job C3 on one `gpu-h100sxm` node. Build A of H8 (FAISS `IndexHNSWFlat`, inner product,
+  M = 16, efConstruction = 64, stored order) and the IVF-Flat index of H8 (1,000 lists), rebuilt in
+  the job on the 10^6 corpus (999,000 rows); the 1,000 held-out queries; K = 10. efSearch ∈ {10, 20,
+  40, 80, 120, 160, 200, 320, 400, 600, 640, 800, 1,280, 2,560, 5,120}; nprobe ∈ {1, 2, 4, 8, 16,
+  32, 64, 128, 256, 512, 1,000}. One core of the GPU's NUMA node, one FAISS thread, one query per
+  call, clocked as spec v4 §17 states. Accuracy comes from the job's own untimed pass under H8's tie
+  rule, so each time and its accuracy come from one build on one machine.
+- **Reference times,** recorded before this entry (job C1, 1203713, node g011, medians at N = 10^6):
+  - T_pipe = 11.22 ms: `two_stage` at W = 101, the executed total. It is a whole query: the 8-bit
+    scan, the host selection, the rescoring and the final top 10. W = 101 certifies every query
+    of the offline sample (section 8).
+  - T_scan = 2.016 ms: `gpu_warp` `fp32`, `resident` scope. It covers the scan and the copy of
+    every score, but not the pick of the top 10, so it understates a whole query.
+- **Prediction (c1), the headline:** at the largest efSearch on the grid whose median time per
+  query does not exceed T_pipe, at least **1%** of the queries miss.
+- **Refuted if** the upper end of the 95% Wilson interval of that share is below 1%.
+- **Prediction (c2):** at the largest efSearch whose median time does not exceed T_scan, at least
+  **5%** of the queries miss. T_scan understates a GPU query, which tilts this clause toward the
+  prediction, so it is reported second and the paper says so.
+- **Refuted if** the upper end of the 95% Wilson interval of that share is below 5%.
+- **Not tested** for a clause whose reference time is below every efSearch's median time.
+- **Reported, no threshold:** the median time with its interval, the 99th percentile over queries
+  and the minimum at every effort, for HNSW and IVF; the share of queries that miss and the mean
+  recall at every effort; the cost of the null call. Also, as an instrument check, the share of
+  queries that miss at efSearch 40 beside Task 008's build A on the laptop. If the two differ by
+  more than two percentage points, both are printed, the difference is attributed to the x86 and
+  ARM builds of the library, and every number names its build. That is not a refutation.
+- **Wording:** as for H8. The GPU times are from job C1 on the same node type, not the same job,
+  and the paper says so.
+
+### H10: the certified window grows in proportion to K (added 2026-10-27, spec v4 C15)
+
+- **Data:** offline study; the 8-bit global code at the committed ε (section 8), with the
+  per-dimension variant reported beside it; K ∈ {1, 2, 5, 10, 20, 50, 100}; the 10^4, 10^5 and
+  10^6 corpora; the 1,000 held-out queries.
+- **Model, per query:** W_model = K·e^{2δ_q λ_q}, with δ_q = ε‖q‖₁ and λ_q the tail slope of section 5
+  step 1 fitted to that query alone over ranks K to 20·K of its exact scores. It is the model of
+  section 5 applied per query instead of at the median.
+- **Prediction (a), proportional:** at 10^6, the median W_cert/K at K = 5, 20 and 50 is each within
+  **25%** of the median W_cert/K at K = 10.
+- **Refuted if** any of the three falls outside.
+- **Prediction (b), the model holds per query:** at 10^6 and K = 10, W_model is within a factor of
+  **2** of W_cert for at least **90%** of the queries.
+- **Refuted if** fewer than 90% are.
+- **Reported, no threshold:** K = 1 and 2 (the window cannot be narrower than K, so the ratio is
+  coarse there); the 90th and 99th percentiles and the largest W_cert/K at every K and corpus size;
+  how the median ratio moves with N; the capacity a fixed-size buffer needs (rounded up to a
+  multiple of 32) for a fallback rate of at most 1%, at most 0.1% and zero in the sample, with the
+  rule-of-three bound of the last; the median of ln(W_cert/W_model).
+- **Wording:** the certificate makes every answer exact. A fixed width is a capacity, sized for a
+  fallback rate, and is never called a guarantee.
 
 ---
 
@@ -424,3 +479,24 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
   are `results/slurm-1197006.out` and `.err`, which hold the node probes and the binding failure. `jobs/c0_calibrate.sbatch` now asks for all 64 cores of the node,
   as job C1 does, so the allocation always holds the GPU's own 16. The sentence above that said
   "C0 asks for 16 cores" was changed to match. No threshold and no model choice changed.
+- **2026-10-27. H8 clause (c) and H10 added (spec v4, changes C14 and C15).** No earlier threshold
+  changed. The thresholds are the author's to set until this entry is committed, not after. Written
+  knowing:
+  - for (c): one-thread FAISS times on the author's laptop (Apple M5 Pro, the window-check build,
+    `../research/2026-10-27_hnsw_window_check/`): median 0.170 ms at efSearch 40 with 41.1% of the
+    queries missing, 1.90 ms at 640 (10.5%), 4.00 ms at 1,280 (6.3%), 9.11 ms at 2,560 (3.2%), 23.8 ms
+    at 5,120 (1.8%). On that laptop (c1) would land at efSearch 2,560 and (c2) at 640. On these
+    numbers both clauses are expected to hold at any plausible core speed: the smallest share on the
+    grid is 1.8%, at 5,120, and (c2) would fail only on a core about 4.5 times faster than the
+    laptop's. So the two clauses record the size of the gap under registered rules more than they
+    test it. A tighter (c1), for example 2.5%, would fail on a core more than about 2.1 times faster.
+    The choice is the author's, before the commit. Also known: the window-check
+    build's misses are spread over ranks 1 to 10 and need efSearch up to 81,920 to find. Task 008's
+    registered 10^6 run finished on 2026-10-27 before this entry was committed, and its results
+    were seen: build A misses on 411 queries at efSearch 40 and 105 at 640; build B on 415 and 103;
+    H8 (a) is invalid by its recall floor (build B's mean recall 0.8974 against 0.90) and H8 (b)
+    holds (`../../results/offline/VERDICT_H8.md`).
+  - for H10: at 10^6, K = 10, the median, 99th percentile and largest W_cert are 31, 83 and 94
+    (W_cert/K 3.1, 8.3, 9.4); at K = 100 they are 331.5, 637 and 765 (3.3, 6.4, 7.7). The median λ
+    is 27.0 at K = 10 and 27.05 at K = 100, and the median δ is 0.0216, so the model at the medians
+    gives 32 and 321. No per-query λ and no K other than 10 and 100 had been computed.

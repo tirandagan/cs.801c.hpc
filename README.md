@@ -1,7 +1,7 @@
 # Exact Embedding Search on GPUs
 
 **Bytes moved, error-bounded codes and the rescoring window.** A Stevens CS 810-C (High Performance
-Computing) project by Tiran Dagan and Stephane Morcos Douaihy, Fall 2026.
+Computing) project by Tiran Dagan, Fall 2026.
 
 A retrieval system first asks an index for candidates, then scores each candidate exactly from its
 full-precision vector. This project measures what that exact scoring costs on NVIDIA H100 GPUs, for

@@ -1,0 +1,541 @@
+% Follow-up to the midterm's HNSW comparison: does a wider rescoring window rescue HNSW?
+% Every number comes from data/numbers.tex and every chart from data/summary_*.csv,
+% both written by scripts/summarise.py from recorded files.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage[scaled=0.92,varqu]{zi4}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\input{data/numbers.tex}
+
+\definecolor{hnsw}{HTML}{C2410C}
+\definecolor{scan}{HTML}{1D4ED8}
+\definecolor{cpu}{HTML}{6B7280}
+\definecolor{muted}{HTML}{6B7280}
+\definecolor{codebg}{HTML}{F6F7F9}
+\definecolor{codeframe}{HTML}{D7DBE0}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{codeframe}, framesep=5pt,
+  xleftmargin=5pt, xrightmargin=5pt,
+  columns=fixed, basewidth=0.5em, keepspaces=true, upquote=true,
+  keywordstyle=\color{scan}\bfseries,
+  commentstyle=\color{muted},
+  stringstyle=\color{hnsw},
+  showstringspaces=false,
+  captionpos=t, abovecaptionskip=4pt,
+  aboveskip=8pt, belowskip=6pt
+}
+\lstset{style=code}
+\lstdefinelanguage{cuda}[]{C++}{
+  morekeywords={__global__,size_t,uint32_t,int8_t,__shfl_down_sync}
+}
+
+\pgfplotsset{
+  every axis/.append style={
+    font=\small,
+    grid=major, grid style={gray!18},
+    axis line style={gray!60}, tick style={gray!60},
+    /pgf/number format/1000 sep={,},
+  },
+}
+
+\pgfplotstableread[col sep=comma]{data/summary_effort.csv}\effort
+\pgfplotstableread[col sep=comma]{data/summary_found.csv}\found
+\pgfplotstableread[col sep=comma]{data/summary_rank.csv}\rank
+\pgfplotstableread[col sep=comma]{data/summary_gpu.csv}\gpu
+\pgfplotstableread[col sep=comma]{data/summary_time.csv}\timing
+
+\title{\textbf{Does a Wider Rescoring Window Rescue HNSW?}\\[2pt]
+  \large A follow-up check at one million vectors}
+\author{Tiran Dagan\\[1pt]
+  \normalsize CS 810-C High Performance Computing, Stevens Institute of Technology}
+\date{October 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\fcolorbox{codeframe}{codebg}{\parbox{0.93\linewidth}{\small
+\textbf{In short.} In the midterm study our GPU method rescored a short list of about
+\wcertMedian{} candidates before picking the top 10, while the HNSW index we compared
+it with returned its top 10 directly. This note checks whether that made the comparison
+unfair. It did not. HNSW already scores every vector it looks at exactly, so asking it
+for \wcertMedian{} candidates and rescoring them gave the same answer for all \Nq{}
+queries. The vectors HNSW misses are vectors its search never reached, and no rescoring
+step can return a vector that was never found. At one million vectors and the default
+setting, HNSW gave a wrong top 10 for \missDefaultPct\% of the queries and lost the
+single best match for \missedRankOne{} of them. Our GPU scan returned the exact top 10
+for every query. HNSW answers faster, in \tHnswDefault{} ms on one laptop core against
+the \tGpuFp{} ms the H100 needs to scan every vector. Given about the same time as that
+scan, it was still wrong for \missMatchPct\% of the queries.}}
+\end{center}
+
+\section{The concern}
+
+The task is to find, for one query, the ten stored vectors with the highest cosine
+similarity (the \emph{top 10}). In retrieval augmented generation (RAG), these ten are
+the passages handed to the language model, so a missing one is a missing piece of
+evidence.
+
+The midterm compared two ways of doing this. Our method scores every stored vector on
+the GPU with a compact 8-bit code, keeps a short list of candidates (the
+\emph{window}), and rescores that window exactly. The comparison was HNSW, a graph
+index that many vector databases offer, which returned its top 10 directly.
+
+The concern is that the two were not judged on the same terms. Our method looked at
+about \wcertMedian{} candidates before deciding, and HNSW was judged on its first 10.
+If HNSW had also returned \wcertMedian{} candidates and we had rescored them with exact
+cosine, would it have found the true top 10? If it would, the comparison was unfair to
+HNSW.
+
+\section{How each method finds the top 10}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\small,
+              minimum height=1.25cm, inner sep=3pt, text width=#1,
+              execute at begin node={\hyphenpenalty=10000}},
+  box/.default=2.95cm,
+  arr/.style={-{Stealth[length=2mm]}, thick, gray!70},
+  node distance=0.32cm]
+  \node[font=\small\bfseries, text=hnsw, anchor=west] at (-0.75,0.95) {HNSW index};
+  \node[box=1.2cm, draw=hnsw, fill=hnsw!6] (hq) at (0,0) {Query};
+  \node[box, draw=hnsw, fill=hnsw!6, right=of hq] (h1) {Start at an entry point and walk the graph};
+  \node[box, draw=hnsw, fill=hnsw!6, right=of h1] (h2) {Score each visited vector exactly\\
+    {\footnotesize\color{muted} median \readsDefault{} of \Ncorpus{}}};
+  \node[box, draw=hnsw, fill=hnsw!6, right=of h2] (h3) {Stop when the best 40 seen can no longer improve};
+  \node[box=1.25cm, draw=hnsw, fill=hnsw!6, right=of h3] (ht) {Top 10};
+  \foreach \a/\b in {hq/h1,h1/h2,h2/h3,h3/ht} \draw[arr] (\a) -- (\b);
+  \node[below=2pt of h2, font=\footnotesize\itshape, text=hnsw] {vectors never visited are never scored};
+
+  \node[font=\small\bfseries, text=scan, anchor=west] at (-0.75,-1.85) {Our GPU scan};
+  \node[box=1.2cm, draw=scan, fill=scan!6] (sq) at (0,-2.8) {Query};
+  \node[box, draw=scan, fill=scan!6, right=of sq] (s1) {8-bit score of every vector on the GPU};
+  \node[box, draw=scan, fill=scan!6, right=of s1] (s2) {Keep every vector within $2\delta$ of the 10th score\\
+    {\footnotesize\color{muted} median \wcertMedian{} vectors}};
+  \node[box, draw=scan, fill=scan!6, right=of s2] (s3) {Rescore the window exactly in FP32};
+  \node[box=1.25cm, draw=scan, fill=scan!6, right=of s3] (st) {Top 10};
+  \foreach \a/\b in {sq/s1,s1/s2,s2/s3,s3/st} \draw[arr] (\a) -- (\b);
+  \node[below=2pt of s1, font=\footnotesize\itshape, text=scan, text width=3.8cm, align=center,
+        execute at begin node={\hyphenpenalty=10000}]
+    {all \Ncorpus{} vectors scored, each off by at most $\delta$};
+\end{tikzpicture}
+\caption{The two retrieval paths. HNSW scores few vectors, but scores them exactly.
+The scan scores all of them approximately, with a proven bound $\delta$ on the error,
+and then rescores the few that could still be in the top 10.}
+\label{fig:paths}
+\end{figure}
+
+\paragraph{HNSW.} The index links each stored vector to a few dozen similar ones. A
+search starts at a fixed entry point and keeps moving to linked vectors that are more
+similar to the query. It keeps a working list of the best vectors seen so far, whose
+length is the setting \texttt{efSearch}, and it stops when no vector on that list can
+lead anywhere better. Every vector the search visits is scored with the full-precision
+inner product, which equals the cosine because all vectors have unit length. A vector
+the search never visits is never scored. Listing~\ref{lst:hnsw} shows the calls our
+study makes, with the settings that pgvector documents as its defaults ($M = 16$,
+\texttt{ef\_construction} $= 64$, \texttt{ef\_search} $= 40$).
+
+\needspace{9\baselineskip}
+\begin{lstlisting}[language=Python, caption={HNSW retrieval with FAISS, as in
+\texttt{analysis/ann\_faiss.py}.}, label=lst:hnsw]
+index = faiss.IndexHNSWFlat(1536, 16, faiss.METRIC_INNER_PRODUCT)
+index.hnsw.efConstruction = 64     # graph quality, set before adding vectors
+index.add(corpus)                  # 999,000 unit vectors, graph built once
+index.hnsw.efSearch = 40           # length of the working list
+scores, ids = index.search(q, 10)  # exact scores, for visited vectors only
+\end{lstlisting}
+
+\paragraph{Our GPU scan.} Every vector is stored twice, once in FP32 (6{,}144 bytes) and
+once as an 8-bit code (1{,}536 bytes). For a query, one GPU warp of 32 threads scores
+each stored code (Listing~\ref{lst:kernel}), so every vector in the database receives a
+score. That score differs from the exact cosine by at most
+$\delta = \varepsilon\lVert q\rVert_1$, a bound that holds for every vector. A vector
+whose 8-bit score is more than $2\delta$ below the 10th best 8-bit score therefore cannot
+be in the true top 10. Every other vector goes into the window
+(Listing~\ref{lst:window}), and the window is rescored exactly from the FP32 copy.
+
+\needspace{15\baselineskip}
+\begin{lstlisting}[language=cuda, caption={The 8-bit scan kernel, from
+\texttt{src/gpu\_warp.cu} (the unpacking of four codes per word is shortened).},
+label=lst:kernel]
+// One warp (32 threads) scores one stored vector from its 8-bit code.
+__global__ void warp_score_int8_kernel(const uint32_t* words, const float* qscaled,
+                                       float c0, size_t n, float* scores) {
+    size_t cand = (size_t)blockIdx.x * WARPS_PER_BLOCK + threadIdx.x / WARP;
+    int    lane = threadIdx.x % WARP;
+    float  acc  = 0.0f;
+    if (cand < n) {
+        const uint32_t* w = words + cand * kWordsPerRow;   // 384 words of 4 codes
+        for (int j = lane; j < kWordsPerRow; j += WARP)
+            acc += dot4(qscaled + 4 * j, w[j]);           // 4 multiply-adds
+    }
+    for (int off = WARP / 2; off > 0; off >>= 1)           // add up the 32 lanes
+        acc += __shfl_down_sync(0xffffffffu, acc, off);
+    if (lane == 0 && cand < n) scores[cand] = c0 + acc;    // a score for EVERY vector
+}
+\end{lstlisting}
+
+\needspace{11\baselineskip}
+\begin{lstlisting}[language=C++, caption={Choosing the certified window, from
+\texttt{select\_window} in \texttt{src/two\_stage.cpp}.}, label=lst:window]
+// Find the 10th best 8-bit score, then keep every vector within 2*delta of it.
+std::nth_element(order.begin(), order.begin() + (k - 1), order.end(), better);
+const double threshold = coarse[order[k - 1]] - 2.0 * cert_delta;
+auto split = std::partition(order.begin(), order.end(),
+                            [&](uint32_t row) { return coarse[row] >= threshold; });
+return split - order.begin();   // the window: these rows are rescored in FP32
+\end{lstlisting}
+
+\section{What we tested}
+
+We reused the midterm's data: \Ncorpus{} OpenAI \texttt{text-embedding-3-large} vectors
+of DBpedia entities, shortened to 1{,}536 dimensions, and \Nq{} query vectors held out
+from the same dataset. The exact top 10 of each query comes from a full FP64 scan.
+A query counts as wrong when its returned top 10 is missing any true top-10 vector.
+Vectors whose scores tie the 10th to within $9.3\times10^{-5}$ count as found.
+The index is FAISS~1.15.1 \texttt{IndexHNSWFlat} with the settings of
+Listing~\ref{lst:hnsw}. We ran four tests on one build of it.
+
+\begin{enumerate}
+  \item \textbf{Effort.} HNSW's own top 10 at \texttt{efSearch} from 10 to 640.
+  \item \textbf{Window.} Ask HNSW for 31 or 101 candidates, rescore all of them with exact
+        cosine, and keep the best 10. The numbers 31 and 101 are the median and the
+        widest window our method used at this size.
+  \item \textbf{Misses.} For each true top-10 vector that HNSW missed at the default
+        setting, record its true rank, how many graph links point to it, whether the
+        search can reach it at all, and how large \texttt{efSearch} must be before the
+        search finds it.
+  \item \textbf{Time.} How long HNSW takes to answer one query on one core of the laptop
+        that built it (an \laptopCpu), at \texttt{efSearch} from 10 to \efTop{}.
+\end{enumerate}
+
+\section{Results}
+
+\subsection{A wider window does not help}
+
+Table~\ref{tab:window} answers the concern directly. Rescoring HNSW's top
+\wcertMedian{} gave the same top 10 as HNSW alone for all \Nq{} queries, and the same
+\missDefault{} queries stayed wrong. The reason is that FAISS had already scored those
+candidates exactly. At \texttt{efSearch} $= 40$ its working list holds 40 vectors, all
+scored at full precision, so HNSW had in effect already rescored a window of 40 before
+it returned its top 10. Rescoring them a second time cannot change their order.
+
+Asking for 101 candidates did reduce the wrong queries to \missWinHundredOne{}. That is
+because FAISS lengthens the working list to at least the number of results requested,
+so the search itself walked further. It is the same as setting \texttt{efSearch} to 101.
+Once \texttt{efSearch} was 160, asking for 101 and rescoring changed nothing at all.
+For HNSW, the window and \texttt{efSearch} are the same setting.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{The window test at \Ncorpus{} vectors and \Nq{} queries.}
+\label{tab:window}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Method & \shortstack[r]{Candidates\\rescored} & \shortstack[r]{Queries with a\\wrong top 10} & \shortstack[r]{Same top 10 as\\HNSW alone} \\
+\midrule
+\textcolor{hnsw}{HNSW top 10}, \texttt{efSearch} 40              & 10  & \missDefault{}        & \\
+\textcolor{hnsw}{HNSW top 31 rescored}, \texttt{efSearch} 40     & 31  & \missWinThirtyOne{}   & \winSameThirtyOne{} \\
+\textcolor{hnsw}{HNSW top 101 rescored}, \texttt{efSearch} 40    & 101 & \missWinHundredOne{}  & \winSameHundredOne{} \\
+\textcolor{hnsw}{HNSW top 101 rescored}, \texttt{efSearch} 160   & 101 & \missWinHundredOneHi{} & \winSameHundredOneHi{} \\
+\midrule
+\textcolor{scan}{8-bit GPU scan and certified window} & median \wcertMedian{}, at most \wcertMax{} & 0 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why HNSW misses}
+
+A missed vector is not sitting at position 35 or 90 of HNSW's list, waiting for a
+wider window. It is not on the list at any position, because the search never computed
+its score. The list HNSW returns is the best of the roughly \readsDefault{} vectors it
+visited, out of \Ncorpus{}. A longer working list lets the search walk further before it
+stops, so the misses fall as \texttt{efSearch} grows, but they fall slowly
+(Figure~\ref{fig:effort}). At \texttt{efSearch} $= \efMax{}$, sixteen times the default,
+\missMax{} queries were still wrong.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.86\linewidth, height=6.0cm,
+  xmode=log, log ticks with fixed point,
+  xmin=0.025, xmax=250, ymin=-4, ymax=78,
+  xtick={0.1,1,10,100}, xticklabels={0.1\%,1\%,10\%,100\%},
+  xlabel={Share of the database scored per query},
+  ylabel={Queries with a wrong top 10 (\%)},
+  legend style={draw=none, fill=white, fill opacity=0.85, text opacity=1,
+                font=\footnotesize, at={(0.98,0.97)}, anchor=north east},
+  legend cell align=left]
+\addplot[hnsw, thick, mark=*, mark size=1.8pt,
+  nodes near coords={\pgfplotspointmeta},
+  point meta=explicit symbolic,
+  every node near coord/.append style={font=\scriptsize, text=hnsw, anchor=south west, inner sep=1.5pt}]
+  table[x=reads_pct, y=miss_pct, meta=ef_search]{\effort};
+\addlegendentry{HNSW, labelled with \texttt{efSearch}}
+\addplot[scan, only marks, mark=square*, mark size=3pt] coordinates {(100,0)};
+\addlegendentry{8-bit GPU scan and certified window}
+\node[font=\scriptsize, text=scan, anchor=south] at (axis cs:100,2.5) {0 wrong};
+\end{axis}
+\end{tikzpicture}
+\caption{Wrong answers against work. Each HNSW point is one \texttt{efSearch}
+setting. Scoring more of the database helps HNSW slowly. The scan scores all of it and
+is never wrong.}
+\label{fig:effort}
+\end{figure}
+
+Figure~\ref{fig:misses} looks at the \missedRows{} individual vectors that HNSW missed
+at the default setting, across \missedQueries{} queries. They are ordinary vectors. A
+median of \inDegMissed{} graph links point to each of them, the same as for the database
+as a whole (\inDegAll{}), and none of them is cut off from the graph. The search simply
+stops before it gets there. Half of them are found once \texttt{efSearch} reaches
+\efHalf{}, and 95\% by \efNinetyFive{}. The last one needed \texttt{efSearch}
+$= \efAll{}$, a search that scored \readsAll{} vectors, about half of the database.
+
+They are not only borderline matches either. The missed vectors are spread evenly over
+the ten ranks, and \missedRankOne{} times the vector HNSW missed was the single best
+match for its query. Their scores sat a median of \marginMedian{} and as much as
+\marginMax{} above the 10th score. The vectors HNSW returned in their place were close
+in score, but they were different documents.
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=5.2cm,
+  xmode=log, log basis x=2,
+  xmin=30, xmax=110000, ymin=0, ymax=105,
+  xtick={40,160,640,2560,10240,40960},
+  xticklabels={40,160,640,2{,}560,10{,}240,40{,}960},
+  xticklabel style={font=\scriptsize},
+  xlabel={\texttt{efSearch}},
+  ylabel={Missed vectors found (\%)}]
+\addplot[hnsw, thick, mark=*, mark size=1.4pt] table[x=ef_search, y=found_pct]{\found};
+\end{axis}
+\end{tikzpicture}
+\caption{How far the search must go to find the vectors it missed at 40.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=5.2cm,
+  ybar, bar width=9pt,
+  xmin=0.3, xmax=10.7, ymin=0,
+  xtick={1,...,10},
+  xlabel={True rank of the missed vector},
+  ylabel={Missed vectors}]
+\addplot[fill=hnsw!75, draw=hnsw] table[x=rank, y=count]{\rank};
+\end{axis}
+\end{tikzpicture}
+\caption{Which of the true top 10 were missed. Rank 1 is the best match.}
+\end{subfigure}
+\caption{The \missedRows{} true top-10 vectors that HNSW missed at \texttt{efSearch} 40.}
+\label{fig:misses}
+\end{figure}
+
+Our scan does not have this failure, because it scores every vector. Its 8-bit scores
+are approximate, but each is off by at most $\delta$, so a true top-10 vector can only
+slip a few places in the 8-bit ranking. At this size no true top-10 vector ever ranked
+below \wneededMax{}th by its 8-bit score. The certified window is wider than that,
+because it must hold for any data, and it contained the exact top 10 for \certOk{} of
+\Nq{} queries.
+
+\section{Cost at one million vectors}
+
+Table~\ref{tab:cost} puts the accuracy and the cost of each method side by side, and
+Figure~\ref{fig:tradeoff} plots one against the other. The scan times come from our
+benchmark job on one JARVIS node: the median of 30 runs on its NVIDIA H100, with the
+vectors already in GPU memory, and the same scans on 16 of its CPU cores. HNSW was timed
+on one core of the laptop, one query per call, which is how pgvector answers a query in
+a single database process. Each query was timed \timeReps{} times (\timeRepsTop{} above
+\texttt{efSearch} 640) after an untimed pass, and we report the median over the \Nq{}
+queries of each query's median time. At every setting the 95\% interval of that median
+reaches no more than \ciPct\% either side of it. HNSW and the scans were timed on different machines, so the
+comparison shows the size of the gap, not its exact value.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Accuracy and cost per query at one million vectors.}
+\label{tab:cost}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Method & \shortstack[r]{Wrong top 10\\(of \Nq{})} & \shortstack[r]{Vectors\\scored} & \shortstack[r]{Vector bytes\\read} & \shortstack[r]{Time per\\query} \\
+\midrule
+\textcolor{hnsw}{HNSW}, \texttt{efSearch} 40          & \missDefault{} & \readsDefault{} & \hnswMB{} MB & \tHnswDefault{} ms$^\dagger$ \\
+\textcolor{hnsw}{HNSW}, \texttt{efSearch} \efMax{}     & \missMax{}     & \readsMax{}     & \hnswMBSixForty{} MB & \tHnswSixForty{} ms$^\dagger$ \\
+\textcolor{hnsw}{HNSW}, \texttt{efSearch} \efTop{}     & \missTop{}     & \readsTop{}     & \hnswMBTop{} MB & \tHnswTop{} ms$^\dagger$ \\
+\midrule
+\textcolor{scan}{GPU FP32 scan of every vector}        & 0 & all & \fpGB{} GB   & \tGpuFp{} ms \\
+\textcolor{scan}{GPU 8-bit scan and window}            & 0 & all & \scanGB{} GB & \tTwoStage{} ms \\
+\quad of which on the GPU                              &   &     &              & \tTwoStageDevice{} ms \\
+\textcolor{cpu}{CPU FP32 scan, 16 cores}               & 0 & all & \fpGB{} GB   & \tCpuFp{} ms \\
+\bottomrule
+\multicolumn{5}{@{}p{0.95\linewidth}@{}}{\footnotesize\rule{0pt}{2.6ex}Accuracy is
+measured on the real vectors. Scan times are measured on seeded random vectors of the
+same number and length, since a scan's time does not depend on the values. HNSW bytes
+count the vectors it scored and leave out its graph links. $^\dagger$One core of an
+\laptopCpu{} laptop. The other times are from one JARVIS node with an H100.}\\
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.88\linewidth, height=6.6cm,
+  xmode=log, log ticks with fixed point,
+  xmin=0.04, xmax=120, ymin=-11, ymax=78,
+  ytick={0,20,40,60},
+  xtick={0.1,1,10,100},
+  xlabel={Time per query (ms, log scale)},
+  ylabel={Queries with a wrong top 10 (\%)},
+  legend style={draw=none, fill=white, fill opacity=0.85, text opacity=1,
+                font=\footnotesize, at={(0.98,0.97)}, anchor=north east},
+  legend cell align=left]
+\addplot[hnsw, thick, mark=*, mark size=1.8pt,
+  nodes near coords={\pgfplotspointmeta},
+  point meta=explicit symbolic,
+  every node near coord/.append style={font=\scriptsize, text=hnsw, anchor=south west, inner sep=1.5pt}]
+  table[x=ms_median, y=miss_pct, meta=ef_search]{\timing};
+\addlegendentry{HNSW, one laptop core, labelled with \texttt{efSearch}}
+\addplot[scan, only marks, mark=square*, mark size=3pt] coordinates {(\tGpuFp,0) (\tTwoStage,0)};
+\addlegendentry{GPU scans, one H100}
+\addplot[cpu, only marks, mark=triangle*, mark size=3.4pt] coordinates {(\tCpuFp,0)};
+\addlegendentry{CPU FP32 scan, 16 cores}
+\draw[scan, dashed, thin] (axis cs:\tGpuFp,0) -- (axis cs:\tGpuFp,44);
+\node[font=\scriptsize, text=scan, anchor=south] at (axis cs:\tGpuFp,44) {exact GPU scan};
+\node[font=\scriptsize, text=scan, anchor=north] at (axis cs:\tGpuFp,-2) {FP32};
+\node[font=\scriptsize, text=scan, anchor=north] at (axis cs:\tTwoStage,-2) {8-bit + window};
+\node[font=\scriptsize, text=cpu, anchor=north] at (axis cs:\tCpuFp,-2) {CPU};
+\end{axis}
+\end{tikzpicture}
+\caption{Time against wrong answers. The dashed line is the H100's exact scan of every
+vector. Every HNSW setting faster than that line gets at least \missMatchPct\% of the
+queries wrong, and none reaches zero. HNSW ran on a laptop core and the scans on a
+JARVIS node.}
+\label{fig:tradeoff}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.82\linewidth, height=6.0cm,
+  xbar, bar width=10pt, bar shift=0pt,
+  xmode=log, log origin x=infty, log ticks with fixed point,
+  xmin=0.1, xmax=150,
+  xtick={0.1,1,10,100},
+  xlabel={Time per query at one million vectors (ms, log scale)},
+  ytick={0,...,6}, yticklabels from table={\gpu}{label},
+  y dir=reverse, enlarge y limits=0.14,
+  nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}~ms},
+  point meta=rawx,
+  every node near coord/.append style={font=\scriptsize, anchor=west}]
+\addplot[fill=cpu!45, draw=cpu, restrict expr to domain={\coordindex}{0:1}]
+  table[x=ms, y expr=\coordindex]{\gpu};
+\addplot[fill=scan!70, draw=scan, restrict expr to domain={\coordindex}{2:4}]
+  table[x=ms, y expr=\coordindex]{\gpu};
+\addplot[fill=hnsw!70, draw=hnsw, restrict expr to domain={\coordindex}{5:6}]
+  table[x=ms, y expr=\coordindex]{\gpu};
+\end{axis}
+\end{tikzpicture}
+\caption{Measured times per query. Grey bars ran on 16 CPU cores and blue bars on one
+H100 of the same JARVIS node. Orange bars are HNSW on one laptop core, wrong for
+\missDefaultPct\% and \missMaxPct\% of the queries.}
+\label{fig:time}
+\end{figure}
+
+At its default setting HNSW answers a query in \tHnswDefault{} ms, about
+\gpuOverHnsw{} times faster than the \tGpuFp{} ms the H100 needs to scan every vector.
+It scores one vector in \readRatio{} where the scan scores them all, so the speed is no
+surprise. It pays for it in accuracy: \missDefaultPct\% of those answers were wrong.
+Raising \texttt{efSearch} buys accuracy with time. At \texttt{efSearch} \efMatch{} HNSW
+takes \tMatch{} ms, about as long as the GPU scan, and is still wrong for
+\missMatchPct\% of the queries. At \efTop{} it takes \tHnswTop{} ms, about \topOverGpu{}
+times the GPU scan and longer than every GPU method we ran, and \missTop{} queries are
+still wrong. Within the time the 8-bit pipeline takes today, \tTwoStage{} ms, HNSW
+reaches \texttt{efSearch} \efMatchTs{} and is wrong for \missMatchTsPct\%.
+
+With the vectors in GPU memory, an exact FP32 scan of all one million vectors takes
+\tGpuFp{} ms, \speedupFp{} times faster than 16 CPU cores. The 8-bit scan is
+\speedupInt{} times faster than its CPU version. The 8-bit pipeline does its GPU work in
+\tTwoStageDevice{} ms but takes \tTwoStage{} ms in total, because choosing the window
+runs on one CPU thread and takes \tSelect{} ms of that. Moving that step onto the GPU is
+the next change to make. All these GPU times assume the 6~GB of vectors stay in GPU
+memory. Copying them in for every query would take \tGpuFpStream{} ms.
+
+\section{Conclusion}
+
+The midterm comparison was fair on the point raised. Giving HNSW a window of
+\wcertMedian{}, or even 101, and rescoring it exactly does not recover what it misses,
+because its misses happen before any scoring. The graph search stops before it reaches
+some of the true nearest neighbors, and a rescoring step can only reorder what the
+search already found.
+
+This points to a real weakness in the usual RAG setup that retrieves through an HNSW
+index at default settings. On our data the index returned a wrong top 10 for
+\missDefaultPct\% of queries and dropped the single best match \missedRankOne{} times,
+and nothing in its output signals that anything is missing. Raising
+\texttt{efSearch} reduces the damage slowly and did not remove it anywhere on our grid,
+even at \tHnswTop{} ms per query. Given the time of the GPU scan, HNSW was still wrong
+for \missMatchPct\% of the queries. A scan that scores every vector returned the exact
+top 10 for every query, at \tGpuFp{} ms per query for a million vectors on one H100.
+HNSW is the faster choice only where some wrong answers are acceptable.
+
+\paragraph{Limits.} We used one dataset and one library. The index is FAISS's HNSW at
+the settings pgvector documents as defaults, which is not pgvector itself. The queries
+come from the same dataset as the stored vectors, which is the easy case for an index.
+We counted missed neighbors and did not judge the quality of any generated answer. HNSW
+was timed on one laptop core and the scans on a JARVIS node, so the two kinds of time
+come from different machines. Timing HNSW on the JARVIS node itself is planned. This
+check is a follow-up to the study's pre-registered index comparison (hypothesis H8), and
+it is not that run, which is still to come.
+
+\paragraph{Acknowledgment.} I used Claude (Anthropic), through Claude Code, to write
+and run the follow-up measurement scripts and to draft this note.
+
+\paragraph{Reproducing.} From the repository root, with the offline data in place:
+\begin{lstlisting}[language=bash]
+PYTHONPATH=. uv run --project analysis python \
+    docs/research/2026-10-27_hnsw_window_check/scripts/measure.py --rows 1000000
+PYTHONPATH=. uv run --project analysis python \
+    docs/research/2026-10-27_hnsw_window_check/scripts/time_hnsw.py --rows 1000000
+PYTHONPATH=. uv run --project analysis python \
+    docs/research/2026-10-27_hnsw_window_check/scripts/summarise.py
+cd docs/research/2026-10-27_hnsw_window_check && latexmk -pdf hnsw_window_check.tex
+\end{lstlisting}
+The build took \buildSeconds{} seconds on an 18-core laptop. The GPU and CPU times are
+read from the benchmark job's file \texttt{2026-10-15\_211139\_c1a\_h100.csv} in
+\texttt{results/}.
+
+\end{document}

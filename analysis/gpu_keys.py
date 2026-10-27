@@ -82,16 +82,16 @@ CALIBRATION_KEYS: Final[Mapping[str, str]] = {
     "bd2h": config.MODEL_B_D2H,
     "bread": config.MODEL_B_READ,
 }
-# Platform keys no CSV column can fill, and where each value is recorded.
-PLATFORM_ELSEWHERE: Final[Mapping[str, str]] = {
-    "platform.cpu": "SLURM log, section 'cpu' (lscpu, Model name)",
-    "platform.mem": "SLURM log, sections 'job' (mem_per_node_mb) and 'limits' (free)",
-    "platform.link": "SLURM log, section 'gpu_static' (nvidia-smi pcie.link.*)",
-    "platform.os": "SLURM log, section 'toolchain' (uname -r, /etc/rocky-release)",
-    "platform.driver": "SLURM log, section 'gpu_static' (nvidia-smi driver_version)",
-    "platform.cxx": "SLURM log, section 'toolchain' (gcc --version)",
-    "platform.flags": "SLURM log, section 'identity' (build/flags.stamp); Makefile",
-}
+# What the job log records that no CSV column does (jobs/*.sbatch sections
+# job, cpu, toolchain, identity, limits, gpu_static, binding; the run header).
+LOG_BIND_LINE: Final = re.compile(
+    r"^bind_command=numactl --physcpubind=(?P<cpus>[\d,\-]+)"
+)
+LOG_PLACEMENT_VERDICT: Final = re.compile(
+    r"^placement=(?P<verdict>local|SPLIT|unknown)"
+)
+LOG_DEVICE_LINE: Final = re.compile(r"^gpu 0: .* memory=(?P<gib>[\d.]+) GiB")
+LOG_GPU_STATIC_ROW: Final = re.compile(r"^0, GPU-")
 # The line the binary prints in every run header (src/main.cpp, print_header).
 LOG_PLACEMENT_LINE: Final = re.compile(
     r"^cpus_allowed=(?P<allowed>\S+) processors=\d+ "
@@ -270,6 +270,7 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
         complete = model is not None
         below: list[str] = []
         points: list[str] = []
+        by_format: dict[str, list[float]] = {fmt: [] for fmt in config.FORMATS}
         for fmt in config.FORMATS:
             for n in config.SHARD_NS:
                 block = run.find("gpu_warp", fmt, n)
@@ -286,6 +287,7 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
                     below.append(f"{fmt} N={n}: {100.0 * deviation:.1f}%")
                 if worst is None or abs(deviation) > abs(worst):
                     worst = deviation
+                by_format[fmt].append(deviation)
         if points:
             keys.note(f"H1 D, {scope} scope: {'; '.join(points)}")
         if below:
@@ -302,6 +304,19 @@ def h1_keys(run: Run, model: Constants | None, keys: RunKeys) -> None:
                 )
             return
         keys.put(key, abs(worst), tex_magnitude_percent(worst, 1))
+        if scope == "kernel":
+            # Per format, so the text can say which format left the model.
+            for fmt, deviations in by_format.items():
+                largest = max(deviations, key=abs)
+                smallest = min(deviations, key=abs)
+                keys.put(
+                    f"h1.dev.{fmt}.max", abs(largest), tex_magnitude_percent(largest, 1)
+                )
+                keys.put(
+                    f"h1.dev.{fmt}.min",
+                    abs(smallest),
+                    tex_magnitude_percent(smallest, 1),
+                )
 
     deviation_key("kernel", "h1.dev.max")
     deviation_key("resident", "h1.dev.resident.max")
@@ -387,40 +402,81 @@ class Placement:
         return self.local_count == len(self.allowed)
 
 
+def job_log(run: Run, results_dir: Path) -> Path:
+    return results_dir / config.SLURM_LOG_NAME.format(job_id=run.job_id)
+
+
 def read_placement(run: Run, results_dir: Path) -> Placement:
-    """The run's allowed CPUs against the GPU's local CPU list.
+    """Where the CPU arm ran, from the job's log in the results directory.
 
-    The results row has no column for the GPU's local CPUs. The binary prints
-    them in its run header, so they are read from the job's log in the results
-    directory; only header lines whose ``cpus_allowed`` is the run's own count.
-    The test is the binary's (src/main.cpp, placement()): local when every
-    allowed CPU is in the GPU's list, split otherwise.
+    The cpus_allowed column of the recorded files holds the process's list cut
+    at its first "-" ("16" for CPUs 16-31), so the column is not read for the
+    list. The log holds three things the binary and the job script printed:
+    the numactl bind line (the CPUs the binary was confined to), the GPU's
+    local CPU list from the run header, and the binary's own placement verdict
+    (src/main.cpp, placement(): local when every allowed CPU is in the GPU's
+    list, split otherwise). The verdict decides; the lists are reported.
     """
-    allowed = parse_cpu_list(run.cpus_allowed)
-    log = results_dir / config.SLURM_LOG_NAME.format(job_id=run.job_id)
+    log = job_log(run, results_dir)
 
-    def result(local: tuple[int, ...] | None, source: str) -> Placement:
+    def result(
+        allowed: tuple[int, ...] | None, local: tuple[int, ...] | None, source: str
+    ) -> Placement:
         return Placement(run.cpus_allowed, allowed, local, source)
 
-    if allowed is None:
-        return result(None, f"cpus_allowed is {run.cpus_allowed!r}, not a CPU list")
     if not log.is_file():
-        return result(None, f"{log.name} is not in the results directory")
-    lists: set[str] = set()
+        return result(None, None, f"{log.name} is not in the results directory")
+    allowed: tuple[int, ...] | None = None
+    locals_seen: set[str] = set()
+    verdicts: list[str] = []
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        match = LOG_PLACEMENT_LINE.match(line)
-        if match is not None and match["allowed"] == run.cpus_allowed:
-            lists.add(match["local"])
-    if len(lists) != 1:
+        bind = LOG_BIND_LINE.match(line)
+        if bind is not None:
+            allowed = parse_cpu_list(bind["cpus"])
+        header = LOG_PLACEMENT_LINE.match(line)
+        if header is not None:
+            locals_seen.add(header["local"])
+        verdict = LOG_PLACEMENT_VERDICT.match(line)
+        if verdict is not None:
+            verdicts.append(verdict["verdict"])
+    if not verdicts:
+        return result(allowed, None, f"{log.name} holds no placement= line")
+    if len(locals_seen) != 1:
         return result(
+            allowed,
             None,
-            f"{log.name} has {len(lists)} distinct gpu0_local_cpulist values for "
-            f"cpus_allowed={run.cpus_allowed}; expected 1",
+            f"{log.name} has {len(locals_seen)} distinct gpu0_local_cpulist "
+            "values; expected 1",
         )
-    local = parse_cpu_list(lists.pop())
-    if local is None:
-        return result(None, f"{log.name} reports gpu0_local_cpulist=unknown")
-    return result(local, f"gpu0_local_cpulist from {log.name}")
+    local = parse_cpu_list(locals_seen.pop())
+    if local is None or "unknown" in verdicts:
+        return result(allowed, None, f"{log.name}: the binary could not place the GPU")
+    if allowed is None:
+        # No numactl line: the binary ran on the allocation as given. Its verdict
+        # still says whether that was local; the list itself is not recorded.
+        allowed = local if all(v == "local" for v in verdicts) else ()
+    return result(
+        allowed,
+        local,
+        f"bind line and placement={'/'.join(dict.fromkeys(verdicts))} from {log.name}",
+    )
+
+
+def compress_cpu_list(cpus: Sequence[int]) -> str:
+    """(16, 17, 18, 31) -> "16--18, 31", for LaTeX."""
+    runs: list[str] = []
+    start = prev = None
+    for cpu in sorted(cpus):
+        if start is None:
+            start = prev = cpu
+        elif prev is not None and cpu == prev + 1:
+            prev = cpu
+        else:
+            runs.append(f"{start}--{prev}" if start != prev else f"{start}")
+            start = prev = cpu
+    if start is not None:
+        runs.append(f"{start}--{prev}" if start != prev else f"{start}")
+    return ", ".join(runs)
 
 
 def placement_phrase(placement: Placement, threads: int) -> str | None:
@@ -428,12 +484,15 @@ def placement_phrase(placement: Placement, threads: int) -> str | None:
     if placement.allowed is None:
         return None
     cores = len(placement.allowed)
+    cpus = compress_cpu_list(placement.allowed)
     if placement.is_local is None:
-        return f"{cores} allowed cores (CPUs {tex_cpu_list(placement.cpus_allowed)})"
+        return f"{cores} allowed cores (CPUs {cpus})"
     if placement.is_local:
         if cores == threads:
-            return f"{cores} cores on the GPU's NUMA node"
-        return f"{threads} threads on {cores} cores of the GPU's NUMA node"
+            return f"{cores} cores on the GPU's NUMA node (CPUs {cpus})"
+        return (
+            f"{threads} threads on {cores} cores of the GPU's NUMA node (CPUs {cpus})"
+        )
     return f"{cores} cores, {placement.local_count} of them on the GPU's NUMA node"
 
 
@@ -575,6 +634,21 @@ def h6_keys(run: Run, keys: RunKeys) -> None:
         keys.put("h6.exec.n1e6", executed, tex_time(executed, 4))
         keys.put("h6.sum.n1e6", composed, tex_time(composed, 4))
 
+    def phases() -> None:
+        # Where the pipeline's time goes at the headline point: the host
+        # selection on its own, and the five device-side phases together.
+        block = stage(HEADLINE_N, default_window)
+        select = _median(block.phase("select_ms"))
+        device = _median(
+            block.phase("kernel1_ms")
+            + block.phase("d2h_ms")
+            + block.phase("h2d2_ms")
+            + block.phase("rescore_ms")
+            + block.phase("d2h2_ms")
+        )
+        keys.put("h6.select.n1e6", select, tex_time(select, 3))
+        keys.put("h6.device.n1e6", device, tex_time(device, 2))
+
     def difference_key(n: int, key: str) -> Callable[[], None]:
         def compute() -> None:
             value = difference(n, default_window)
@@ -602,6 +676,7 @@ def h6_keys(run: Run, keys: RunKeys) -> None:
         keys.put("h6.breakeven.n1e6", math.inf, f"more than {widest}")
 
     keys.attempt("h6.exec.n1e6, h6.sum.n1e6", times)
+    keys.attempt("h6.select.n1e6, h6.device.n1e6", phases)
     keys.attempt("h6.diff.n1e6", difference_key(HEADLINE_N, "h6.diff.n1e6"))
     keys.attempt(
         "h6.diff.n3e6", difference_key(config.TWO_STAGE_NS[-1], "h6.diff.n3e6")
@@ -649,6 +724,10 @@ def _smallest(values: Sequence[Value]) -> Value:
 EXTREMES: Final[Mapping[str, Callable[[Sequence[Value]], Value]]] = {
     "h1.dev.max": _largest,  # by magnitude: Value.number is |D|
     "h1.dev.resident.max": _largest,
+    "h1.dev.fp32.max": _largest,
+    "h1.dev.fp32.min": _smallest,
+    "h1.dev.int8.max": _largest,
+    "h1.dev.int8.min": _smallest,
     "h2.rel.min": _smallest,
     "h2.rel.max": _largest,
 }
@@ -850,17 +929,104 @@ def _one_value(values: Sequence[str], what: str, notes: list[str]) -> str:
     return "; ".join(tex_escape(value) for value in distinct)
 
 
+@dataclass(frozen=True, slots=True)
+class LogFacts:
+    """What a job's log records about the platform; None where a line is absent."""
+
+    cpu_model: str | None = None
+    sockets: int | None = None
+    cores_per_socket: int | None = None
+    mem_total_gib: int | None = None  # free -g, the Mem: total
+    mem_job_mb: int | None = None  # the job section's mem_per_node_mb
+    pcie_gen: str | None = None  # pcie.link.gen.current
+    pcie_width: str | None = None  # pcie.link.width.current
+    os_release: str | None = None
+    kernel: str | None = None
+    driver: str | None = None
+    cxx: str | None = None
+    flags: str | None = None  # the nvcc line of the identity section
+    device_mem_gib: float | None = None  # memory= in the run header
+
+
+def read_log_facts(log: Path) -> LogFacts:
+    """Read the platform lines of a job log; each field is None when not found."""
+    cpu_model = os_release = kernel = cxx = flags = None
+    driver = pcie_gen = pcie_width = None
+    sockets = cores_per_socket = mem_total_gib = mem_job_mb = None
+    device_mem_gib = None
+    static_header: list[str] | None = None
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("Model name:"):
+            cpu_model = line.split(":", 1)[1].strip()
+        elif line.startswith("Socket(s):"):
+            sockets = int(line.split(":", 1)[1])
+        elif line.startswith("Core(s) per socket:"):
+            cores_per_socket = int(line.split(":", 1)[1])
+        elif line.startswith("Mem:"):
+            mem_total_gib = int(line.split()[1])
+        elif "mem_per_node_mb=" in line:
+            mem_job_mb = int(line.split("mem_per_node_mb=")[1].split()[0])
+        elif line.startswith("index, uuid, name,"):
+            static_header = [field.strip() for field in line.split(",")]
+        elif LOG_GPU_STATIC_ROW.match(line) and static_header is not None:
+            cells = [cell.strip() for cell in line.split(",")]
+            row = dict(zip(static_header, cells, strict=False))
+            driver = row.get("driver_version")
+            pcie_gen = row.get("pcie.link.gen.current")
+            pcie_width = row.get("pcie.link.width.current")
+        elif line.startswith("Rocky Linux release"):
+            os_release = line.strip()
+        elif re.match(r"^\d+\.\d+\.\d+-\S+$", line.strip()):
+            kernel = line.strip()
+        elif line.startswith("gcc (GCC) "):
+            cxx = "GCC " + line.split()[-1]
+        elif line.startswith("nvcc -O3 ") and flags is None:
+            flags = line.strip()
+        elif device_mem_gib is None:
+            device = LOG_DEVICE_LINE.match(line)
+            if device is not None:
+                device_mem_gib = float(device["gib"])
+    return LogFacts(
+        cpu_model=cpu_model,
+        sockets=sockets,
+        cores_per_socket=cores_per_socket,
+        mem_total_gib=mem_total_gib,
+        mem_job_mb=mem_job_mb,
+        pcie_gen=pcie_gen,
+        pcie_width=pcie_width,
+        os_release=os_release,
+        kernel=kernel,
+        driver=driver,
+        cxx=cxx,
+        flags=flags,
+        device_mem_gib=device_mem_gib,
+    )
+
+
+def tex_flags(nvcc_line: str) -> str:
+    """The compile flags of the identity section as LaTeX, breakable at commas."""
+    tokens = [
+        tok
+        for tok in nvcc_line.split()
+        if tok != "nvcc" and not tok.startswith("-I") and tok != "-lgomp"
+    ]
+    body = tex_escape(" ".join(tokens)).replace(",", ",\\allowbreak{}")
+    return f"\\texttt{{{body}}}; link \\texttt{{-lgomp}}"
+
+
 def add_platform_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
-    """Platform keys that a results column records; the others are listed.
+    """The platform table, from the results columns and the C1 job's log.
 
     platform.gpu    the gpu_name column: device 0's name as the CUDA runtime
                     reports it
     platform.cuda   the cuda_version column: major.minor of the CUDA runtime
-                    library the binary ran with (cudaRuntimeGetVersion); the
-                    toolkit's full version (nvcc --version) is in the log only
-    platform.cores  the cpus_allowed column of C1 run A: the CPUs the process
-                    was confined to. That they are the GPU's NUMA node is not in
-                    the CSV (see h2.placement)
+                    library the binary ran with (cudaRuntimeGetVersion)
+    platform.cores  the numactl bind line and the placement verdict of the C1
+                    log (the cpus_allowed column is cut at its first "-")
+    the rest        the C1 log's cpu, toolchain, identity, limits and
+                    gpu_static sections, written by jobs/c1_sweep.sbatch
+    cap.*           the device memory of the run header, divided by the bytes
+                    of one vector in each format
     """
     runs = [run for run in (sources.c1_a, sources.c1_b, sources.c2) if run is not None]
     if not runs:
@@ -873,23 +1039,82 @@ def add_platform_keys(out: KeySink, sources: Sources, notes: list[str]) -> None:
         _one_value([run.cuda_version for run in runs], "cuda_version", notes),
     )
     first = sources.c1_a
-    allowed = None if first is None else parse_cpu_list(first.cpus_allowed)
-    if first is not None and allowed is not None:
+    if first is None:
+        notes.append(
+            "not defined: platform.cores and the log-backed platform keys: no C1 run A"
+        )
+        return
+    log = job_log(first, sources.results_dir)
+    if not log.is_file():
+        notes.append(
+            f"not defined: the log-backed platform keys: {log.name} is not in results/"
+        )
+        return
+    placement = read_placement(first, sources.results_dir)
+    if placement.allowed is not None and placement.is_local is not None:
+        cores = len(placement.allowed)
+        where = (
+            "the GPU's NUMA node"
+            if placement.is_local
+            else f"{placement.local_count} of them on the GPU's NUMA node"
+        )
         out.add(
             "platform.cores",
-            f"{len(allowed)} cores (CPUs {tex_cpu_list(first.cpus_allowed)})",
+            f"{cores} cores, {where} (CPUs {compress_cpu_list(placement.allowed)}), "
+            "bound with numactl, memory on the same node",
         )
     else:
-        notes.append(
-            "not defined: platform.cores: no C1 run A, or its cpus_allowed column "
-            "holds no CPU list"
+        notes.append(f"not defined: platform.cores: {placement.source}")
+    facts = read_log_facts(log)
+    if facts.cpu_model is not None:
+        model = facts.cpu_model.replace("(R)", "").replace("(TM)", "")
+        sockets = (
+            f", {facts.sockets} sockets of {facts.cores_per_socket} cores"
+            if facts.sockets is not None and facts.cores_per_socket is not None
+            else ""
         )
-    for key, where in PLATFORM_ELSEWHERE.items():
-        notes.append(f"not defined: {key}: no CSV column records it ({where})")
-    notes.append(
-        "not defined: cap.fp32, cap.int8: no results or calibration row records the "
-        "device's memory (the binary prints it in the run header of the SLURM log)"
-    )
+        out.add("platform.cpu", tex_escape(model + sockets))
+    if facts.mem_total_gib is not None:
+        job = (
+            f", {facts.mem_job_mb // 1024} GB allocated to the job"
+            if facts.mem_job_mb is not None
+            else ""
+        )
+        out.add("platform.mem", f"{facts.mem_total_gib} GB on the node{job}")
+    if facts.pcie_gen is not None and facts.pcie_width is not None:
+        out.add("platform.link", f"PCIe Gen{facts.pcie_gen} x{facts.pcie_width}")
+    if facts.os_release is not None:
+        kernel = (
+            f", kernel {tex_escape(facts.kernel)}" if facts.kernel is not None else ""
+        )
+        out.add("platform.os", tex_escape(facts.os_release) + kernel)
+    if facts.driver is not None:
+        out.add("platform.driver", tex_escape(facts.driver))
+    if facts.cxx is not None:
+        out.add("platform.cxx", tex_escape(facts.cxx))
+    if facts.flags is not None:
+        out.add("platform.flags", tex_flags(facts.flags))
+    if facts.device_mem_gib is not None:
+        total = facts.device_mem_gib * 2**30
+        for fmt in config.FORMATS:
+            count = total / (config.DIMS * config.BYTES_PER_ELEMENT[fmt])
+            out.add(f"cap.{fmt}", f"{count / 1e6:.1f} million")
+    missing = [
+        name
+        for name, value in (
+            ("platform.cpu", facts.cpu_model),
+            ("platform.mem", facts.mem_total_gib),
+            ("platform.link", facts.pcie_gen),
+            ("platform.os", facts.os_release),
+            ("platform.driver", facts.driver),
+            ("platform.cxx", facts.cxx),
+            ("platform.flags", facts.flags),
+            ("cap.*", facts.device_mem_gib),
+        )
+        if value is None
+    ]
+    if missing:
+        notes.append(f"not defined: {', '.join(missing)}: line not found in {log.name}")
 
 
 def add_gpu_keys(out: KeySink, sources: Sources) -> list[str]:

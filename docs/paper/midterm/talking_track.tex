@@ -2,13 +2,21 @@
 %
 % Build:  make talk      or      latexmk -pdf talking_track.tex
 %
-% Numbers come from generated/results.tex, the same file the paper uses. A number that
-% has not been measured yet prints as a red [PENDING: ...] tag naming the job it waits
-% for, and fills in by itself once that job's results are in generated/results.tex.
+% One section per slide of the deck (27 slides, same titles, same order). Three kinds
+% of block under each slide:
+%   red bar      what I say, graduate register, timed to 15 minutes in total
+%   gray box     the derivation or the exact number behind a claim (for questions)
+%   red-tinted   "For me": the background assuming no prior knowledge of GPUs or
+%                compression, how to read what is on the slide, and how to answer the
+%                questions it invites. Never read aloud.
 %
-% Register: graduate HPC course. The spoken text assumes the audience knows what a warp,
-% a kernel and a barrier are. The detail boxes carry the derivations and the numbers
-% behind each claim, for questions.
+% Numbers come from generated/results.tex, the same file the paper uses. A number that
+% has not been measured prints as a red [PENDING: ...] tag naming the job it waits for.
+% Per-phase medians that have no key are typed from the results CSVs and say so.
+%
+% State on 2026-10-20: jobs C0, C1 and C2 have run (1198738, 1203713, 1203714, all on
+% g011). Verdicts: H1 refuted, H2 unresolved, H3 to H7 hold. Only the H8 keys (Task 008
+% phase 3, laptop) are pending.
 
 \documentclass[11pt,letterpaper]{article}
 
@@ -33,10 +41,11 @@
 \definecolor{muted}{HTML}{575757}
 \definecolor{boxfill}{HTML}{F4F4F4}
 \definecolor{boxrule}{HTML}{CFCFCF}
+\definecolor{mefill}{HTML}{F7EEF0}
+\definecolor{merule}{HTML}{D1929B}
 \color{ink}
 
 % ---- numbers ---------------------------------------------------------------------
-% \val{<key>}{<job it waits for>} prints the measured value, or a PENDING tag.
 \makeatletter
 \newcommand{\defresult}[2]{\expandafter\gdef\csname res:#1\endcsname{#2}}
 \newcommand{\val}[2]{\ifcsname res:#1\endcsname\csname res:#1\endcsname\else\pending{#2}\fi}
@@ -51,7 +60,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\sffamily\small\color{muted}Midterm talking track}
+\fancyhead[L]{\sffamily\small\color{muted}Midterm talking track, aligned to the deck}
 \fancyhead[R]{\sffamily\small\color{muted}CS 810-C, 20 October 2026}
 \fancyfoot[C]{\sffamily\small\color{muted}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -59,19 +68,22 @@
 \titleformat{\section}{\sffamily\Large\bfseries\color{accent}}{\thesection.}{0.5em}{}
 \titlespacing*{\section}{0pt}{1.6\baselineskip}{0.2\baselineskip}
 
-% Time and what is on screen, under each section heading.
 \newcommand{\meta}[2]{{\sffamily\small\color{muted}\textbf{#1}\quad On screen: #2}\par}
 
-% What I say: a red bar in the margin.
 \newtcolorbox{say}{enhanced, breakable, frame hidden, colback=white,
   borderline west={2.2pt}{0pt}{accent}, left=10pt, right=0pt, top=1pt, bottom=1pt,
   boxsep=0pt, before skip=8pt, after skip=8pt, parbox=false}
 
-% A derivation, a number or a design argument, for questions.
 \newtcolorbox{plain}[1]{enhanced, breakable, colback=boxfill, colframe=boxrule,
   boxrule=0.5pt, arc=0pt, left=8pt, right=8pt, top=5pt, bottom=5pt,
   fontupper=\small, before skip=8pt, after skip=8pt, parbox=false,
   title={Detail: #1}, coltitle=ink, colbacktitle=boxfill,
+  fonttitle=\sffamily\small\bfseries, titlerule=0pt, toptitle=5pt, bottomtitle=0pt}
+
+\newtcolorbox{forme}[1]{enhanced, breakable, colback=mefill, colframe=merule,
+  boxrule=0.5pt, arc=0pt, left=8pt, right=8pt, top=5pt, bottom=5pt,
+  fontupper=\small, before skip=8pt, after skip=8pt, parbox=false,
+  title={For me: #1}, coltitle=accent, colbacktitle=mefill,
   fonttitle=\sffamily\small\bfseries, titlerule=0pt, toptitle=5pt, bottomtitle=0pt}
 
 \newcommand{\code}[1]{\texttt{#1}}
@@ -81,755 +93,1095 @@
 \thispagestyle{fancy}
 {\sffamily\bfseries\huge\color{ink} Talking track\par}
 \vspace{2pt}
-{\sffamily\large\color{muted} Exact embedding search on GPUs: midterm presentation\par}
+{\sffamily\large\color{muted} Exact embedding search on GPUs: midterm presentation, slide by slide\par}
 \vspace{6pt}
 {\color{accent}\rule{2.2cm}{2.5pt}}
 
-\textbf{Format.} 15 minutes of talk, then 5 minutes of questions. The course asks for a
-code explanation and a demonstration of results.
+\textbf{Format.} 15 minutes of talk, then 5 minutes of questions. 27 slides. The course
+asks for a code explanation and a demonstration of results.
 
 \textbf{How to read these pages.}
 \begin{itemize}
-  \item Text beside a red bar is what I say, timed to about 15 minutes.
-  \item A gray box holds the derivation, the number or the design argument behind a
-    claim. I do not read the boxes aloud; they are for questions.
-  \item A red \pending{job} tag marks a number that has not been measured. It names the
-    job it waits for and fills in once that job's results are in
-    \code{generated/results.tex}.
+  \item Text beside a red bar is what I say for that slide.
+  \item A gray \emph{Detail} box holds the derivation or exact number behind a claim.
+  \item A red-tinted \emph{For me} box is my own preparation: the background assuming I
+    knew nothing about GPUs or compression, how to read the slide, and how to answer
+    what it invites. I never read these aloud.
+  \item A red \pending{job} tag marks a number not yet measured; only the index
+    comparator's million-row cells carry one.
 \end{itemize}
 
-\begin{center}
-\small
-\begin{tabular}{@{}rlr@{}}
-\toprule
- & Part & Minutes \\
-\midrule
-1 & Thesis: one-query exact scoring is a bandwidth problem & 1.5 \\
-2 & The problem, the bytes model and the three scopes       & 2.0 \\
-3 & The transfer bottleneck and the levers against it       & 3.0 \\
-4 & Error-bounded quantization and the certified rescore    & 2.0 \\
-5 & Kernels: the tree design and the warp design            & 2.0 \\
-6 & Shards on four GPUs and the CPU denominator             & 1.5 \\
-7 & Protocol                                                & 0.5 \\
-8 & Interim results: fidelity, compression, the index       & 1.5 \\
-9 & GPU results                                             & 0.5 \\
-10 & Close                                                  & 0.5 \\
-\midrule
- & Total & 15.0 \\
-\bottomrule
-\end{tabular}
-\end{center}
+\begin{forme}{the five ideas the whole talk rests on}
+\begin{enumerate}
+  \item \textbf{An embedding} is a list of 1,536 numbers standing for the meaning of a
+    text. Similar texts give lists that point the same way. \textbf{Cosine similarity}
+    is the measure of ``pointing the same way'': multiply the lists element by element,
+    add up, divide by the two lengths. Our lists all have length 1, so it is just the
+    multiply-and-add.
+  \item \textbf{A GPU} is thousands of small processors that execute in groups of 32
+    (a warp) in lockstep, fed by a very fast memory (HBM) and attached to the host
+    computer by a much slower cable (PCIe). It is fast when every group is busy and
+    reading memory in neat contiguous chunks.
+  \item \textbf{Bandwidth-bound} means the processors spend their time waiting for
+    bytes, not doing arithmetic. Our scan does almost no arithmetic per byte, so the
+    time is set by how many bytes move and over which link. That is the thesis.
+  \item \textbf{Quantization} rounds each number to one byte instead of four, with a
+    known maximum error. Fewer bytes, slightly wrong scores, but the error limit lets
+    us prove which candidates could still be in the top ten, and we recheck only those
+    at full precision. The final answer is exactly what a full-precision scan gives.
+  \item \textbf{Pre-registration}: I wrote down every prediction and the number that
+    would refute it before running anything. Two came out against me. That is the
+    method working, not failing.
+\end{enumerate}
+\end{forme}
 
 % ==================================================================================
-\section{Thesis: one-query exact scoring is a bandwidth problem}
-\meta{About 1.5 minutes.}{title slide, then the three-link diagram}
+\section{Slide 1. Cover}
+\meta{20 seconds.}{title, name, course}
 
 \begin{say}
-The workload is the second pass of a retrieval system: one query against $N$ candidate
-embeddings of 1,536 dimensions, exact cosine, top ten. Per stored element the kernel
-does one fused multiply-add for the dot product and one for the norm, four flops per
-four bytes read. That is an arithmetic intensity of about 1 flop per byte, against a
-ridge point near 20 on an H100. The kernel cannot be compute-bound at any $N$. It is
-bound by whichever link carries the bytes: HBM when the data is resident, PCIe when it
-is not, and a launch constant when $N$ is small enough that nothing else is visible.
+This is a midterm on one narrow question. One query against $N$ stored embeddings,
+exact cosine, the top ten. What does that cost on an H100, and can an error-bounded
+8-bit code reduce the cost without changing the answer? I will show the code, the
+numbers so far, and what is still open.
+\end{say}
 
-So the thesis is a bytes model: time is a launch constant plus bytes over bandwidth on
-each link, with every constant calibrated in the binary and nothing fitted to the
-sweep. If it holds, the only lever for one query is to move fewer bytes, and the
-question becomes what data reduction preserves exactness.
+% ==================================================================================
+\section{Slide 2. Code, interim findings, and what is still open}
+\meta{20 seconds.}{the three-part agenda and the status line}
 
-Why scan at all when an index exists? Because an index returns fewer than $k$ true
-neighbours by design. On this corpus, FAISS's HNSW at the parameter values pgvector
-documents as its defaults returned a wrong top ten for
-\val{ann.hnsw.default.missshare}{Task 008} of the queries, and no search effort on the
-grid removed every miss. A scan has no such regime. The price is bytes, and that is
-what I measure.
+\begin{say}
+Three parts. The problem and the bytes model. The code, each kernel beside the memory
+layout it reads and the course technique it applies. Then eight pre-registered
+hypotheses: five hold, one is refuted, one is open, one is pending, and the refuted
+one is the result I value most.
+\end{say}
+
+% ==================================================================================
+\section{Slide 3. RAG retrieves in two passes; we study the second one}
+\meta{About 50 seconds.}{Fig.~1, the pipeline with the bytes marked}
+
+\begin{say}
+Retrieval-augmented generation hands a language model the stored records that match a
+question. Matching is on embeddings by cosine. A store of many records answers in two
+passes: an index returns candidates quickly and approximately, and a second pass
+rescores them from the full-precision vectors. We study the second pass alone. Ours has
+three steps: an 8-bit scan of every candidate, a certified window chosen on the host,
+and an fp32 rescore of the window. The figure marks where bytes move at each step.
+Two regimes: at re-rank depth, up to $10^4$, the three steps follow an index and
+inherit its misses; over a shard, from $10^5$ up, they replace it. The funnel at a
+million rows: every row scanned as a code, a median of \val{h4.wcert.k10.n1e6}{offline}
+surviving the bound, never more than \val{h4.wcountedmax.k10.n1e6}{offline}, and the
+ten returned are the exact top ten for every query.
+\end{say}
+
+\begin{plain}{the funnel at $N = 10^6$, $K = 10$}
+Scanned: 1,000,000 rows as 8-bit codes (1.5~GB). Certified window: median
+\val{h4.wcert.k10.n1e6}{offline}, 99th percentile \val{h4.wcertmax.k10.n1e6}{offline}
+by the bound alone, \val{h4.wcountedmax.k10.n1e6}{offline} counting exception rows (the
+fixed width used in the timed runs). Rows that held the true top ten: median 10, 99\%
+\val{h4.w99.k10.n1e6}{offline}, worst \val{h4.wneeded.k10.n1e6}{offline}. Returned: 10,
+exact for all 1,000 queries. The certificate costs \val{h4.certoverw99}{offline} times
+what the data needed. For $K = 100$: median \val{h4.wcert.k100.n1e6}{offline}, widest
+\val{h4.wcountedmax.k100.n1e6}{offline}. HNSW at default effort (pilot): about 825 rows
+visited to return 10, a miss on 37\% of queries.
+\end{plain}
+
+\begin{forme}{background and how to read the figure}
+\textbf{RAG} = retrieval-augmented generation: before a chatbot answers, a search step
+finds the documents that might contain the answer and pastes them into the prompt.
+That search is what we study. \textbf{An index} (HNSW, IVF) is a shortcut structure
+that looks at a few hundred stored vectors instead of all of them; fast, but it can
+skip a true match. \textbf{Re-ranking / rescoring} = recomputing the score exactly for
+the candidates the index returned.
+
+The figure's numbered arrows are the bytes: (1) the 8-bit codes go up to the GPU once;
+(2) the GPU scans them; (3) one score per candidate comes back; (4) the host picks the
+window and gathers its fp32 rows; (5) they go up; (6) rescore; (7) ten results back.
+The bars underneath show how big each transfer is. The point of the figure: the big
+transfers are (1) and (2), and (1) is paid once if the corpus stays resident.
+
+\textbf{The funnel strip.} Read left to right: a million rows go through the cheap
+scan; the bound keeps 31 of them for a typical query (never more than 101 on any of
+the 1,000 queries); the exact top ten comes out. The bytes under it are the point: the
+rescore touches 190~KB of fp32 against 6.1~GB for scanning everything at full
+precision. \textbf{``Are you bypassing HNSW?''} Over a shard, yes: no index, every row
+scanned, the window certified against the whole shard. At re-rank depth, no: the index
+runs first and the certificate only covers the candidates it returned, so a neighbour
+the index dropped cannot be recovered there. \textbf{``Isn't 31 a lot more than 10?''}
+It is 2.8 times what the data needed; that is the price of a guarantee instead of a
+guess, and it is 31 rows out of a million.
+
+\textbf{Likely question: ``why not just use the index?''} Answer with slide 5. \textbf{``Why
+one query?''} Because that is what a re-ranking stage sees, and it is the hardest case
+for a GPU (nothing to amortize the data movement against); batches are the final.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 4. Ten passages answer the question; drop the one that sits apart and the answer flips}
+\meta{About 40 seconds.}{the fictional 10-Q scenario: question, true top ten, two answers}
+
+\begin{say}
+Before the numbers, what a miss looks like. A fictional quarterly report and a plain
+question: did the operating margin improve, and why. Ten passages genuinely answer it.
+Nine are narrative text about margins; they sit close to the question and to each
+other. The tenth that matters is an accounting note: a one-time \$42 million reserve
+reversal that explains most of the gain. It sits apart in the embedding space, which is
+exactly the kind of neighbour a graph index drops. With all ten, the answer is ``the
+margin rose, but most of the rise is one-off.'' With passage 8 dropped, the answer is a
+confident, sourced story about operational improvement, and it is wrong. Nothing
+warns you. The next slide shows how often the default index does this on real data.
+\end{say}
+
+\begin{forme}{what is real here and what is invented, and the questions it invites}
+\textbf{Invented:} the company, the figures, the ten passages, the two answers. They
+are built to show the mechanism, and the footer says so. \textbf{Measured:} the 371 of
+1,000 queries in the box at the bottom, from the H8 pilot. Never let the two blur: if
+asked ``did this happen in your data?'' the answer is ``this scenario is illustrative;
+what is measured is that the default index returns a wrong top ten for a third of
+queries, and the published mechanisms say the dropped neighbour is the one that sits
+apart.''
+
+\textbf{Why an accounting note is the right example.} Embedding models place text by
+meaning and style. ``Operating margin 14.0\%, up from 11.2\%'' and ``cost of revenue
+fell 2 points'' are the same kind of sentence as the question; a graph walk toward the
+question lands among them and fills its candidate list there. ``Note 14: operating
+income includes a one-time \$42M reversal of a warranty reserve'' is a different kind
+of sentence, in a different region, and its true cosine to the question can still be
+in the top ten. That is the RoarGraph observation (a hard query's neighbours are far
+from each other) in one concrete case.
+
+\textbf{``Isn't this just a bad embedding model?''} It could be: the note might rank
+eleventh under exact cosine, in which case no scan recovers it. The experiment for the
+final (H9) separates the two: the exact scan is the ground truth, and a passage is
+only counted as an index miss if the exact top ten contained it and the index dropped
+it. \textbf{``Would a bigger efSearch fix it?''} It shrinks the problem (30 of 1,000
+still miss at sixteen times the default) and it does nothing for points left
+unreachable by updates. \textbf{``Does your scan fix it?''} It cannot drop passage 8,
+because it scores every row before it selects anything; whether passage 8 is in the
+true top ten is the embedding model's business, not the retriever's.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 5. An index drops true neighbours, and not at random}
+\meta{About 50 seconds.}{H8 pilot table beside the four published findings}
+
+\begin{say}
+Why scan when every database ships an index? Because an index returns fewer than $k$
+true neighbours by design. On our corpus, FAISS's HNSW at the parameter values pgvector
+documents as its defaults returned a wrong top ten for 371 of 1,000 queries in the
+pilot, and no effort on the grid removed every miss; the certified scan missed none.
+The literature says the omissions are structural: insertion order shifts recall by up
+to twelve points, post-filtering stays under 0.9, worst-case instances need linear
+work, and updates leave three to four percent of points unreachable. A single omission
+can decide an answer that is spread over several passages, and the passage that sits
+apart is the one dropped. These are retrieval omissions, not lost records; a scan
+returns them.
+\end{say}
+
+\begin{plain}{what the index comparison is and is not}
+FAISS 1.15.1 \code{IndexHNSWFlat}, $M=16$, efConstruction 64, efSearch 10 to 640, inner
+product, on the $10^5$ slice and the same 1,000 held-out queries, scored against the FP64
+ranking with the registered tie rule. Not timed. Not pgvector. The $10^6$ run is
+registered as H8 and pending: \val{ann.hnsw.default.missshare}{Task 008}. The missed
+neighbours are near-ties (median shortfall 0.0046 in cosine), and the queries are corpus
+rows, the easy case for an index.
+\end{plain}
+
+\begin{forme}{background, how to read the table, and the questions}
+\textbf{Recall@10} = of the ten true best matches, what share did the index return.
+0.93 means seven of every hundred true matches are missing. But an answer needs its
+matches together: ``queries losing a true neighbour'' counts queries with at least one
+miss, and that is 37\% at the default setting. \textbf{efSearch} is the index's effort
+knob: more effort, more rows visited, fewer misses, never zero on this grid.
+
+The right column is four papers I verified at source (dossier §11). Each names a
+mechanism by which HNSW misses; I may cite each only for the sentence shown.
+
+\textbf{``Isn't a near-tie harmless?''} Often yes, and the paper says so (Dimitropoulos
+and Mamoulis argue overlap with the exact top-k is the wrong target). The case that
+matters is when the dropped record is not a near-tie but the one record that answers
+the question, which is what the published failure modes describe; that is the H9 study
+for the final. \textbf{``Is the scan faster than the index?''} No, and I never claim it:
+the index reads a few hundred rows, the scan reads all of them. The scan is the tool
+when the answer must be exact, when queries are unlike the stored data, or when a
+filter is selective. \textbf{``Isn't needle-in-a-haystack an LLM test?''} Yes, the
+original puts the whole text in the model's context; I use it for the step before,
+when the needle has to survive the index.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 6. An index answers in a fraction of a millisecond and misses; the exact scans do not miss, and cost bytes}
+\meta{About 40 seconds.}{two tables: the laptop pilot at $10^6$, and the JARVIS numbers at $10^6$}
+
+\begin{say}
+Same volumetrics, one query, top ten from a million rows. On my laptop the standard
+index answers in a fifth of a millisecond at the default effort and returns a wrong
+top ten for about one query in ten; more effort buys recall at the cost of time, and
+at sixteen times the default it is still not exact. An exact scan on the same laptop
+takes 30 milliseconds on 18 threads. On the H100 the exact fp32 scan takes 2
+milliseconds and the 8-bit certified scan under one millisecond of device time, both
+exact. Two machines, so I do not put them on one axis: this is a pilot, context for
+the shape of the trade, not a paper result. The trade is the point: an index reads a
+thousandth of the rows and gives up recall; a scan reads everything and gives up bytes;
+the GPU makes that second trade cost a millisecond.
+\end{say}
+
+\begin{plain}{what was run (20 October, laptop)}
+Apple M5 Pro, 18 threads, FAISS 1.15.1, the 999,000-row corpus, 200 held-out queries
+one at a time, 10 warm-up then 200 timed, medians. HNSW $M=16$, efConstruction 64,
+built in 67~s on 18 threads, searched on 1 thread (pgvector runs one backend per
+query). IVF-Flat 1,000 lists trained on 256,000 rows. Recall is over the same 200
+queries against FAISS's own exact search, not the registered H8 tie rule, so it is
+context, not the H8 number. The JARVIS rows are job C1 medians under the protocol.
+\end{plain}
+
+\begin{forme}{how to read the slide and defend it}
+\textbf{The two tables are two machines.} Laptop above, JARVIS below. Nothing crosses
+the line: an index latency from the laptop beside a GPU latency from JARVIS would
+be a comparison of two computers, not two methods. The slide says so in the
+``What it is not'' box, and I say it aloud.
+
+\textbf{The shape to point at.} Within the laptop table: the index is 150 to 500
+times faster than the exact scan on the same machine, and it misses. Within the
+JARVIS table: the GPU exact scans are 25 to 50 times faster than the CPU exact scan on
+the same node, and they do not miss. Those two within-machine ratios are the defensible
+statements; the cross-machine reading (``0.19 ms vs 0.96 ms'') is an impression only.
+
+\textbf{``Why isn't this in the paper?''} Three reasons from the spec: the index is
+never timed in the midterm (v3 §25), laptop timings are context only, and a paper
+number must come from a results CSV through a key. Putting an index on the paper's
+axis needs a registered run on a JARVIS CPU node under the protocol, with the exact
+CPU scan beside it, which is the comparator the spec defers to the final.
+
+\textbf{``Isn't 0.896 recall good enough?''} For many uses, yes; the paper cites the
+position that overlap with the exact top $k$ is the wrong target. The case this
+project is about is when the dropped neighbour is the one that decides the answer
+(slide 4), and the scan is the tool for that case. \textbf{``Why 1 thread for the
+index?''} pgvector answers each query in one backend process; FAISS at 18 threads
+would flatter the index relative to how it is deployed. \textbf{``What hardware does
+pgvector run on in production?''} Supabase's published HNSW runs used a 2XL add-on
+(8-core CPU, 32~GB) and reached 0.99 accuracy only at ef\_search 250; Katz's 2024 runs
+used 64-vCPU AWS instances (r7gd and r7i, 512~GiB), queries serial, p99 5.2 to 5.7~ms at
+0.99 recall; AWS's 2026 Aurora test used a 2-vCPU r8g.large. All opened at source; the
+note is \code{docs/research/2026-10-20\_pgvector\_hardware/}. At matched recall the
+laptop FAISS number (2.2~ms at 0.986) is within about 2$\times$ of production pgvector,
+and no published run reports the shipped default effort.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 7. One query is a bandwidth problem: time follows bytes per link}
+\meta{About 50 seconds.}{the three-link diagram and the three big numbers}
+
+\begin{say}
+Per stored element the fp32 kernel does one fused multiply-add for the dot product and
+one for the norm: four flops per four bytes, about one flop per byte, against a ridge
+point near twenty on an H100. The kernel cannot be compute-bound at any $N$. It is bound
+by whichever link carries the bytes: HBM at \val{cal.bread}{job C1} when the data is
+resident, PCIe at \val{cal.bh2d}{job C1} when it is not, a 58-to-1 ratio, and a launch
+constant of \val{cal.t0}{job C1} when $N$ is small. So the thesis is a bytes model with
+every constant calibrated in the binary and nothing fitted to the sweep. If it holds,
+the only lever for one query is fewer bytes.
 \end{say}
 
 \begin{plain}{the roofline argument}
 H100 SXM5: HBM3 peak 3.35~TB/s, fp32 CUDA-core peak about 67~TFLOP/s, ridge point
-$\approx 20$ flop/byte. The fp32 kernel does two FMAs (4 flop) per 4-byte element:
-1~flop/byte, 20 times below the ridge. The 8-bit kernel does one unpack and one FMA per
-byte: about 2~flop/byte, still an order of magnitude below. Both formats are
-memory-bound, so halving the bytes should halve the time. Measured HBM read bandwidth
-in the calibration: \val{cal.bread}{job C0}, 96\% of peak.
+$\approx 20$ flop/byte. The fp32 kernel: two FMAs (4 flop) per 4-byte element, 1
+flop/byte, 20 times below the ridge. Measured read bandwidth 3.20~TB/s = 96\% of peak.
 \end{plain}
 
-\begin{plain}{the three links, with measured numbers}
-\begin{itemize}
-  \item \textbf{HBM} (device memory): \val{cal.bread}{job C0}. A 6.1~GB fp32 corpus of
-    $10^6$ rows reads in about 1.9~ms.
-  \item \textbf{PCIe Gen5 x16} (host to device, pinned): \val{cal.bh2d}{job C0}, of a
-    nominal 64~GB/s. The same 6.1~GB takes about 110~ms, 58 times the kernel.
-  \item \textbf{Launch}: \val{cal.t0}{job C0} per kernel; 1.90~$\mu$s per launch when
-    batched. At $N = 10^3$ the fp32 read is 1.9~$\mu$s, the same size as the launch, so
-    format no longer matters there.
-\end{itemize}
-\end{plain}
+\begin{forme}{background: the roofline, and how to read the diagram}
+\textbf{Why ``one flop per byte'' decides everything.} A processor can do a fixed number
+of arithmetic operations per second (its compute peak) and its memory can deliver a
+fixed number of bytes per second (its bandwidth). The \textbf{ridge point} is the ratio
+of the two: how many operations you must do per byte for the arithmetic to be the
+limit. Below it, the processor idles waiting for data. An H100 can do about 20
+operations in the time it takes to deliver one byte. Our scan does one. So the H100's
+arithmetic is 95\% idle and the time is purely how many bytes the memory delivers.
+That is what \textbf{bandwidth-bound} means, and it is why ``move fewer bytes'' is the
+only lever.
 
-\begin{plain}{what the index comparison is and is not}
-FAISS 1.15.1 \code{IndexHNSWFlat}, $M=16$, efConstruction 64, efSearch 40, inner
-product, on the same $10^6$ corpus and 1,000 held-out queries, scored against the FP64
-ranking with the registered tie rule. Not timed. Not pgvector. In-distribution queries,
-the easy case. It locates what the certificate buys; it is not a baseline the scan
-beats on speed, since it reads a few hundred rows and the scan reads all of them.
-Pilot at $10^5$ rows: recall@10 0.93, 371 of 1,000 queries missed at efSearch 40,
-30 still missed at efSearch 640; IVF at one probe, 0.50.
-\end{plain}
+\textbf{The diagram, left to right:} the host's own memory (where the corpus sits if
+it is not on the GPU), the PCIe cable (slow, 55 GB/s), the GPU's own memory HBM
+(fast, 3,200 GB/s), and the 132 streaming multiprocessors that do the arithmetic.
+Sending the 6.1 GB corpus over PCIe takes 111 ms; reading it from HBM takes 1.9 ms.
+So where the data lives decides the answer, which is why slide 8 reports three scopes.
+
+\textbf{``What is a launch constant?''} Every kernel costs about 4.7 microseconds to
+start, even one that does nothing. At a thousand rows the whole scan is about 2
+microseconds of reading, so the launch is the time and the data format no longer
+matters. \textbf{``Why calibrate instead of using the datasheet?''} Because the
+measured rates are what the model is judged against, in the same job, so if the model
+is wrong the data can show it.
+\end{forme}
 
 % ==================================================================================
-\section{The problem, the bytes model and the three scopes}
-\meta{About 2 minutes.}{Fig.~1 (the pipeline), then the three equations}
+\section{Slide 8. Predicted before the sweep, then measured}
+\meta{About 50 seconds.}{the three equations and the predicted-vs-measured table}
 
 \begin{say}
-Definitions. An exact score is the cosine from the stored fp32 vector; its only error
-is rounding. The exact top $K$ is what a full-precision scan returns. Two regimes:
-re-rank depth, $N \le 10^4$, where the candidates come from an index, and exact search
-over a shard, $N \ge 10^5$, where a whole partition is scored. Bandwidth claims apply
-to the second.
-
-The model has three scopes, and the same kernel can be the fastest or the slowest
-thing on the slide depending on which one is quoted. Kernel is the scan alone.
-Resident adds the $4N$ bytes of scores coming back, the data already on the device.
-Streamed adds the host-to-device copy of the whole corpus. For one query there is
-no reuse to amortize that copy against, so the streamed scope is the honest number for
-data that lives on the host, and it is where the GPU is predicted to lose to a
-vectorized 16-thread CPU. That is hypothesis H2, and it is a confirmed prediction if it
-holds, not a failure.
+Three scopes. Kernel is the scan alone. Resident adds the $4N$ bytes of scores coming
+back, the data already on the device; the headline. Streamed adds the corpus copy in,
+the honest scope for data on the host. The table is the model, committed from job C0
+on the eleventh, against job C1 on the fifteenth, at a million rows. The fp32 column is
+the model working: 1.93 measured against 1.92 predicted, and the same precision in
+every scope. The 8-bit kernel column is the model failing by seventy percent, which is
+slide 20.
 \end{say}
 
 \begin{plain}{the model}
-\begin{align*}
-  T_{\text{kernel}}   &= t_0 + \frac{N d\, b}{B_{\text{read}}} \\
-  T_{\text{resident}} &= T_{\text{kernel}} + \frac{4N}{B_{\text{d2h}}} \\
-  T_{\text{streamed}} &= T_{\text{resident}} + \frac{N d\, b}{B_{\text{h2d}}}
-\end{align*}
-$d = 1{,}536$; $b = 4$ (fp32) or $1$ (8-bit). The four constants come from the
-calibration step of the same job. Predicted at $N = 10^6$ from job C0: kernel 1.92~ms
-fp32 against 0.48~ms 8-bit (ratio 3.97); resident 2.00 against 0.56~ms; streamed 113
-against 28~ms. The fp32/8-bit ratio is $(t_0 + 4x)/(t_0 + x)$ with $x$ the 8-bit read
-time: near 1 at $N = 10^3$, approaching 4 for $N \ge 10^5$ (3.74 at $10^5$, 3.99 at
-$3\times10^6$).
+$T_{\text{kernel}} = t_0 + N d\, b / B_{\text{read}}$;
+$T_{\text{resident}} = T_{\text{kernel}} + 4N / B_{\text{d2h}}$;
+$T_{\text{streamed}} = T_{\text{resident}} + N d\, b / B_{\text{h2d}}$.
+$d = 1{,}536$; $b = 4$ or $1$. Ratio fp32/8-bit $= (t_0 + 4x)/(t_0 + x)$, near 1 at
+$N = 10^3$ (measured \val{h1.ratio.n1e3}{job C1}), approaching 4 at large $N$ (model
+\val{h1.ratio.model.n1e6}{job C1}; measured \val{h1.ratio.n1e6}{job C1}).
 \end{plain}
 
-\begin{plain}{why one query is the hard case}
-With a query batch $Q$ the corpus read is amortized over $Q$ dot products per row,
-intensity rises linearly in $Q$, and the problem becomes a GEMM that tensor cores can
-run near peak. That is the standard formulation and it is deferred to the final. One
-query is the case the literature calls the offload threshold problem, and it is the
-case a re-ranking stage actually sees.
-\end{plain}
+\begin{forme}{how to read the table and the equations}
+Each equation is ``fixed start cost plus bytes divided by the speed of the link they
+cross''. $N d b$ is the corpus in bytes: a million rows times 1,536 numbers times 4 (or
+1) bytes. $4N$ is the answer: one 4-byte score per row.
+
+Read the table row by row. Kernel: fp32 predicted 1.92, measured 1.93; the model is
+right to half a percent. 8-bit predicted 0.48 (a quarter of the bytes), measured 0.82.
+Resident: the same plus 0.07 ms of scores coming back. Streamed: the 111 ms copy
+dominates both columns, so the 8-bit kernel's miss is invisible there and the 8-bit
+format still saves four times on the copy.
+
+\textbf{``Why three scopes instead of one number?''} Because the same kernel is 24 times
+faster than the CPU in one scope and 2 times slower in another (slide 23). A single
+number would be whichever one I preferred. \textbf{``Why is the 8-bit prediction wrong?''}
+Hold it to slide 20: not bandwidth, instructions.
+\end{forme}
 
 % ==================================================================================
-\section{The transfer bottleneck and the levers against it}
-\meta{About 3 minutes.}{the bytes-per-query table: fp32, 8-bit, entropy-coded, SZ3}
+\section{Slide 9. Every number passed the same gate before it was read}
+\meta{About 30 seconds.}{the six protocol rules on red}
 
 \begin{say}
-If the model is right, every optimization is a statement about bytes on a link. Here
-is the design space, and what I did with each lever.
-
-First, residency. A corpus that stays in HBM pays PCIe once and HBM per query, a
-58-to-1 difference. An 80~GB H100 holds about 13 million fp32 vectors or 52 million
-8-bit codes before working buffers. Quantization is therefore also a capacity lever:
-the same card holds four times the corpus, which is the argument for the final's
-multi-node version.
-
-Second, the copy path itself. Host buffers are pinned with \code{cudaMallocHost} so
-the DMA engine streams at the link rate rather than staging through pageable memory.
-The calibration measures the pinned rates at 256~MiB and 1~GiB; both come out at
-55~GB/s. Overlapping copy with compute does not help one query because there is
-nothing to overlap with, so I do not claim it.
-
-Third, lossy reduction with a bound. The 8-bit SZ quantizer cuts HBM bytes by four and
-PCIe bytes by four, and the error bound makes the result exact after a rescore of a
-short window. That is Part 4.
-
-Fourth, lossless compression, which I measured and rejected for in-place scoring. The
-8-bit codes have an entropy of \val{h5.entropy.centre}{offline} bits, so an ideal
-entropy coder gains \val{h5.gain.n1e6}{offline}, and SZ's predictor makes it worse:
-adjacent dimensions of an embedding are uncorrelated, lag-one autocorrelation
-\val{h5.lag1.dims}{offline}, so differencing doubles the variance. A variable-length
-code also destroys the one thing the kernel depends on: a fixed row stride, so that
-lane $L$ reads word $L$ and a warp's 32 loads coalesce into one 128-byte transaction.
-A compressed row has to be decompressed first, which is a second pass over the data at
-HBM rates. On the fast link, fixed-rate wins. The place lossless compression would pay
-is the slow link: SZ3 reaches \val{h5.sz3.max}{offline} on the fp32 matrix, which would
-cut a 110~ms PCIe transfer to about 22~ms at the cost of a device-side decompression
-of a few milliseconds. That is a streamed-scope experiment for later, and I say so
-rather than claim it.
-
-Fifth, the access pattern inside the kernel: one warp per row, strided loads,
-register accumulation, a five-step shuffle reduction, no shared memory and no barrier,
-so the kernel's traffic is the corpus and the $4N$ scores and nothing else. Part 5.
-
-Sixth, launch cost. At $N \le 10^4$ the launch constant is the time, so I batch $M$
-launches inside one event pair and report $M$. That is a measurement choice, not an
-optimization, and it is why the small-$N$ regime is reported separately.
+Six rules. Identical bytes for every arm. One flag set for every translation unit, CPU
+included. Nothing timed before everything validates against an FP64 oracle with
+compute-sanitizer clean. A cudaEvent pair per phase, warm-up, 30 repetitions, median
+with an order-statistic interval. Calibration inside the binary, in the same job. And
+predictions committed to version control before the data, which is why two of eight
+hypotheses could come out against me.
 \end{say}
 
-\begin{plain}{bytes per query at $N = 10^6$, by format}
-\begin{center}
-\begin{tabular}{@{}lrrl@{}}
-\toprule
-Format & Bytes/row & Ratio & Scoreable in place? \\
-\midrule
-fp32 & 6{,}144 & 1 & yes \\
-16-bit & \val{red.b16.bytes}{offline} & \val{red.b16.ratio}{offline} & yes \\
-8-bit (this work) & \val{red.b8.bytes}{offline} & \val{red.b8.ratio}{offline} & yes \\
-8-bit + ideal entropy coder & \val{red.entropy.bytes}{offline} & \val{red.entropy.ratio}{offline} & no, variable length \\
-SZ3 at the same $\varepsilon$ & \val{red.sz3.bytes}{offline} & \val{red.sz3.ratio}{offline} & no, decompress first \\
-SZx at the same $\varepsilon$ & \val{red.szx.bytes}{offline} & \val{red.szx.ratio}{offline} & no, decompress first \\
-\bottomrule
-\end{tabular}
-\end{center}
-Lossless compression of the raw fp32 matrix tops out at \val{h5.zstdfp32.max}{offline}:
-the mantissas are incompressible, which is the known result for embeddings.
-\end{plain}
-
-\begin{plain}{levers I did not pull, and where they live}
-\code{\_\_dp4a} (four int8 multiply-adds per instruction, with the query also
-quantized) raises intensity but changes the error model; int8 tensor cores need a
-batch; a 1-bit popcount scan has no bound (recall \val{red.b1.recall}{offline}
-without rescoring); a \code{\_\_constant\_\_} query and a block-size sweep are tuning.
-Each is a registered experiment under \code{docs/experiments/}, not an inline change,
-because after calibration no kernel changes except for a correctness fix.
-\end{plain}
-
-\begin{plain}{why pinned memory}
-A pageable \code{cudaMemcpy} stages through a driver-owned pinned buffer, which halves
-the effective rate and adds a CPU copy. \code{cudaMallocHost} gives page-locked memory
-the DMA engine addresses directly. The calibration reports both the 256~MiB and the
-1~GiB pinned rates; they agree to 0.2\%, so the link is saturated and the model uses
-the 1~GiB value.
-\end{plain}
+\begin{forme}{why each rule exists, in one line each, for questions}
+\textbf{Identical inputs:} if arms read different random data, a difference in time
+could be the data. \textbf{One flag set:} a CPU baseline compiled without
+optimization makes any GPU look good; that is a fabricated conclusion, not a
+measurement error. \textbf{Validate first:} a kernel that silently failed to launch
+reports a perfect 0.00 ms. \textbf{Event pair per phase:} GPU work is asynchronous;
+only an event recorded in the same stream and synchronized before reading measures
+what the GPU did, and merging phases hides where time goes. \textbf{Median of 30:} a
+shared machine has slow outliers; the mean follows them, the median does not.
+\textbf{Calibrate in the binary:} constants fitted to the results cannot be wrong.
+\textbf{Predictions first:} choosing what counts as success after seeing the data
+always succeeds. \textbf{Two sweep orders:} the same sweep in two orders; a verdict
+only when both agree (this is what leaves H2 open).
+\end{forme}
 
 % ==================================================================================
-\section{Error-bounded quantization and the certified rescore}
-\meta{About 2 minutes.}{Fig.~2 (the quantizer), then Fig.~3 (the window)}
+\section{Slide 10. One warp per candidate: coalesced loads, registers, a shuffle reduction}
+\meta{About 50 seconds.}{gpu\_warp fp32 kernel; row layout; the 32-to-1 chain}
+
+\begin{say}
+The kernel the hypotheses are tested on. One warp per row, eight rows per 256-thread
+block. Lane $L$ accumulates dimensions $L$, $L+32$ and so on in a register: 48
+independent loads, and each load instruction across the warp touches 128 contiguous
+bytes, one transaction. Five \code{\_\_shfl\_down\_sync} steps reduce 32 partials to
+one. The out-of-range test depends only on the row index, so it is uniform across the
+warp and the shuffle mask is always full. No shared memory, no barrier, one launch:
+the traffic is the corpus and the scores and nothing else. It reaches 96\% of the
+calibrated HBM bandwidth.
+\end{say}
+
+\begin{forme}{background: warps, coalescing, shuffles, and how to read the slide}
+\textbf{Threads, warps, blocks.} A GPU runs thousands of threads. Hardware groups them
+in 32s called \textbf{warps} that execute the same instruction at the same instant.
+Blocks are groups of warps (here 8 warps, 256 threads) that can share a small fast
+memory and wait for each other. \textbf{A register} is a thread's private, fastest
+storage; keeping the running sum there means no memory trip per addition.
+
+\textbf{Coalescing.} When the 32 threads of a warp read 32 numbers that sit next to
+each other in memory, the hardware fetches them in one 128-byte transaction. If they
+read scattered addresses it needs many. The row strip on the slide shows this: the
+first blue cell is elements 0 to 31, read by lanes 0 to 31 in one go; then 32 to 63,
+and so on, 48 times for a 1,536-element row.
+
+\textbf{The shuffle chain.} After the loop each lane holds a partial sum. A
+\textbf{shuffle} instruction lets a lane read another lane's register directly. With
+offset 16, lane 0 adds lane 16's value, lane 1 adds lane 17's, halving the number of
+live partials; offsets 8, 4, 2, 1 follow, and lane 0 holds the total after five steps.
+No memory involved.
+
+\textbf{Reading the code:} \code{cand} is which row this warp owns; \code{lane} is 0 to
+31; the \code{for} loop is the strided read; the \code{if (cand < n)} guards the last
+block, whose warps may have no row, and because every lane of a warp has the same
+\code{cand}, no lane sits out while others shuffle. \textbf{``Why also compute nn?''}
+Cosine divides by the candidate's length; the definition requires it, and it costs one
+FMA per element and no bytes. \textbf{``Why 8 warps per block?''} A convention that gives
+125,000 blocks at a million rows, far more than the 132 SMs, so every SM stays full.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 11. The proposal's design: shared memory, an 8-level tree, a barrier per level}
+\meta{About 45 seconds.}{gpu\_tree kernel 1; 6×256 blocks; the ablation table}
+
+\begin{say}
+My proposal's design and the course's shared-memory pattern: six blocks of 256
+threads per candidate, one dimension per thread, products into shared memory, an
+eight-level halving reduction with a barrier after every level, partials to global
+memory, and a second kernel to combine them because blocks cannot synchronize. Its
+extra traffic is 1.6\%, so the bytes model says it should be nearly as fast. It
+measured \val{tree.rel.n1e5}{job C1} times slower at $10^5$. Each thread issues one
+load and then waits at a barrier for 255 others; a warp has one load in flight instead
+of 48. A latency-bound design on a bandwidth-bound problem, at 17\% of HBM bandwidth.
+Kept unchanged as the ablation row.
+\end{say}
+
+\begin{plain}{traffic accounting}
+Tree: reads $6{,}144N$, writes $48N$ partials, kernel 2 reads $48N$ and writes $4N$.
+Warp: reads $6{,}144N$, writes $4N$. At $10^5$: tree kernel 1 = 1.111~ms, kernel 2 =
+0.007~ms; warp 0.199~ms (C1 order A medians). 614~MB in 1.11~ms is 0.55~TB/s.
+\end{plain}
+
+\begin{forme}{background: shared memory, barriers, latency vs bandwidth}
+\textbf{Shared memory} is a small scratch area that all 256 threads of a block can
+read and write. \textbf{\_\_syncthreads()} is a barrier: every thread of the block
+stops there until all have arrived. The tree reduction needs it: in round one, thread
+0 adds thread 128's value, so thread 128 must have written it first. Eight rounds take
+256 values to one.
+
+\textbf{Why it is slow although it moves the same bytes.} Think of memory as a long
+pipe. Bandwidth is how much the pipe carries per second; latency is how long one
+request takes to come back (hundreds of nanoseconds). To use the full bandwidth you
+need many requests in flight at once. The warp kernel has 48 per warp. The tree kernel
+has one per thread, and then the thread stops at a barrier until the slowest thread in
+its block has its data, so the pipe is mostly empty. Same bytes, five and a half
+times the time. This is the cleanest demonstration in the project of ``bandwidth-bound
+does not mean any kernel will reach the bandwidth''.
+
+\textbf{``Why two kernels?''} Blocks cannot wait for each other, so the six partial
+sums of one candidate, produced by six different blocks, can only be added by a second
+launch. \textbf{``Why keep it?''} It is the proposal's design and the class pattern, and
+as a comparison it isolates the cost of barriers and launches from the cost of bytes.
+\textbf{``Why is the barrier outside the if?''} A barrier inside a branch that some
+threads skip is undefined behaviour; threads that add nothing still reach it.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 12. Same kernel over packed words: a quarter of the bytes, not a quarter of the instructions}
+\meta{About 45 seconds.}{the int8 loop; the packed word; the instruction-mix table}
+
+\begin{say}
+The 8-bit kernel is the same kernel over packed words: four codes per 32-bit word, 384
+words per row, 12 loads per lane, and per code a shift, a sign-extension, an
+int-to-float conversion and an FMA with a query the host prescaled by the bin width.
+The codes are scored where they sit: no decompression, fixed row stride, coalescing
+intact. A quarter of the bytes. But per row the two kernels issue about the same
+number of instructions, and the 8-bit kernel issues them over a quarter of the bytes.
+Hold that; it is slide 20.
+\end{say}
+
+\begin{forme}{background: packing, prescaling, and reading the table}
+\textbf{Packing.} One byte per number, four bytes per word, so one 32-bit load brings
+four codes. Extracting code 2 is ``shift right by 16, keep the low byte, treat it as a
+signed number'': the \code{(int8\_t)(v >> 16)} in the code.
+
+\textbf{Prescaling.} The exact score with the reconstructed vector is
+$q\cdot(\mu + \Delta k) = q\cdot\mu + \sum_j (\Delta q_j) k_j$. The first term is the
+same for every candidate, computed once (\code{c0}). $\Delta q_j$ is also computed once
+per query (\code{qscaled}). So the GPU only multiplies small integers by prepared
+floats. That is ``scoring in the compressed domain'': nothing is unpacked back to the
+original numbers.
+
+\textbf{The table.} Per 4 bytes of candidate data, fp32 does 1 candidate load, 1 query
+load and 2 FMAs. The 8-bit kernel does 1 load, 4 query loads, 8 shift/extract
+operations, 4 conversions and 4 FMAs: about four times as many instructions per byte.
+Per row the totals come out near equal. So halving the bytes four-fold did not halve
+the work four-fold; it moved the work from the memory system to the instruction
+pipeline.
+
+\textbf{``Why convert to float at all?''} Because the query stays in fp32 so the error
+bound stays exact. \textbf{``Why not \_\_dp4a?''} It multiplies four packed int8 pairs in
+one instruction with no conversion, but needs the query quantized too, which changes
+the bound; it is the first registered experiment for the final.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 13. SZ's quantizer at a fixed rate, with a bound that certifies the rescore window}
+\meta{About 50 seconds.}{Fig.~2 (quantizer), Fig.~3 (window), the four equations}
 
 \begin{say}
 The reduction is SZ's quantizer held at a fixed rate: a per-dimension centre, a bin
-width $\Delta = 2\varepsilon$, and an 8-bit code saturated at $\pm127$, with the few
-saturated elements kept exactly in a host-side list. I drop SZ's prediction and
-entropy stages on purpose, so every row keeps the same length and the device scores
-the codes where they sit.
-
-Scoring in the compressed domain costs nothing extra. Expand the dot product with the
-reconstructed vector and the centre term is a constant and the rest is the code times
-a query prescaled by $\Delta$. The host computes both once per query. The kernel
-multiplies small integers by prepared floats.
-
-The bound is $|\text{coarse} - \text{exact}| \le \varepsilon \lVert q\rVert_1 = \delta$,
-a triangle-inequality consequence of per-element error $\varepsilon$. After the 8-bit
-scan, any candidate more than $2\delta$ below the tenth coarse score cannot be in the
-exact top ten. The rest form the certified window and are rescored in fp32. The code
-cannot change the answer; it can only lengthen the window. On a million real
-embeddings the median window is \val{h4.wcert.k10.n1e6}{offline} rows, the bound was
-never violated in \val{h3.pairs.n1e6}{offline} pairs, and the rescore returned the
-exact top ten for every query.
+width $\Delta = 2\varepsilon$, an 8-bit code saturated at $\pm127$, the few saturated
+elements kept exactly on the host. I drop SZ's prediction and entropy stages so every
+row keeps one length and the device scores it in place. The bound is
+$|\text{coarse} - \text{exact}| \le \varepsilon\lVert q\rVert_1 = \delta$, a triangle
+inequality. After the scan, any candidate more than $2\delta$ below the tenth coarse
+score cannot be in the exact top ten; the rest form the certified window and are
+rescored in fp32. The code can lengthen the window; it cannot change the answer. The
+C++ encoder reproduces the Python reference bit for bit.
 \end{say}
 
-\begin{plain}{the quantizer and the compressed-domain score}
-\[
-  k_j = \operatorname{clamp}\!\Big(\operatorname{round}\tfrac{x_j - \mu_j}{\Delta},\,-127,\,127\Big),
-  \qquad
-  q\cdot\hat{x} = \underbrace{q\cdot\mu}_{c_0} + \sum_j \underbrace{(\Delta q_j)}_{q'_j}\, k_j .
-\]
-$\mu$ is the per-dimension mean over the corpus. The host computes $c_0$ and $q'$ once;
-the device does $\sum_j q'_j k_j$ with $k_j$ unpacked from packed 32-bit words. Chosen
-$\varepsilon$ = \val{eps.value}{offline} (one $\sigma$ = \val{eps.sigmabins}{offline}
-bins; range reaches \val{eps.clip}{offline}~$\sigma$), $\delta$ = \val{eps.delta}{offline}
-for the median query. Exceptions at $10^6$: \val{h4.exceptions.n1e6}{offline} elements
-out of 1.5 billion.
-\end{plain}
+\begin{forme}{background: quantization, SZ, the bound, and the two figures}
+\textbf{Quantization} is rounding to a grid. Pick a step size $\Delta$; store, for each
+number, how many steps it sits from a reference point (the dimension's average
+$\mu_j$), as one byte: $-127$ to $+127$ steps. Reconstructing gives a number at most
+half a step away, and half a step is $\varepsilon$. \textbf{Exceptions:} a number more
+than 127 steps from the average does not fit; its exact leftover is kept in a small
+host list (7 numbers out of 1.5 billion at $10^6$).
 
-\begin{plain}{why $2\delta$, and how loose the bound is}
-The tenth coarse score may be $\delta$ too high and a trailing candidate $\delta$ too
-low, so a gap under $2\delta$ cannot be certified. Measured error RMS is
-\val{h3.rms.n1e6}{offline} of $\varepsilon/\sqrt{3}$, the uniform-rounding value, and
-the largest error anywhere was \val{h3.worst.max}{offline} of $\delta$: the bound is
-sound and about eight times loose. A probabilistic bound would shrink the window
-from \val{h4.wcert.k10.n1e6}{offline} toward the \val{h4.w99.k10.n1e6}{offline} that
-99\% of queries needed, at the cost of the guarantee.
-\end{plain}
+\textbf{SZ} is a family of scientific-data compressors from the compression lecture:
+predict each value from its neighbours, quantize the miss, then entropy-code. We keep
+only the quantizer. Prediction fails on embeddings (slide 17) and entropy coding makes
+rows variable-length, which the GPU kernel cannot score in place.
 
-\begin{plain}{floating point and the certificate}
-The encoder runs in fp32, which adds at most $d \cdot 2^{-24} \sum_j |q_j c_j|$ to the
-error of a score; the validation predicate includes that term. The window widths were
-computed without it; it moves the window edge by far less than the score spacing
-there, so at most one candidate on rare queries, and I report that as not recomputed.
-\end{plain}
+\textbf{The bound.} Each stored number is off by at most $\varepsilon$. In the score,
+that error is multiplied by the matching query number. The worst case is all 1,536
+errors pushing the same way: $\varepsilon$ times the sum of the query's absolute values,
+$\varepsilon\lVert q\rVert_1$. Call it $\delta$. \textbf{Why $2\delta$:} the tenth coarse
+score may be $\delta$ too high and a trailing candidate $\delta$ too low, so a gap under
+$2\delta$ cannot be ruled out.
+
+\textbf{Fig.~2} shows one dimension's values, the grid, and the saturation at the
+edges. \textbf{Fig.~3} shows the sorted coarse scores, the tenth one, and the band of
+width $2\delta$ below it: everything in the band is the certified window.
+
+\textbf{``Is it really exact?''} The final ten come from fp32 vectors; the 8-bit scan
+only decides who gets rechecked, and the bound guarantees nobody who could be in the
+top ten is left out. On 1,000 real queries at three corpus sizes, every top ten
+matched the full-precision one. \textbf{``How loose is the bound?''} About eight times:
+the worst error ever seen was 12\% of $\delta$. A tighter bound would shrink the
+window from 31 toward the 11 that 99\% of queries needed, at the cost of the guarantee.
+\end{forme}
 
 % ==================================================================================
-\section{Kernels: the tree design and the warp design}
-\meta{About 2 minutes.}{Fig.~4, Listings 1 and 2, \code{src/gpu\_tree.cu} and \code{src/gpu\_warp.cu}}
+\section{Slide 14. A fair CPU: OpenMP over rows, SIMD over dimensions, bound to the GPU's NUMA node}
+\meta{About 35 seconds.}{cpu\_simd\_omp; the two-socket diagram; the CPU table}
 
 \begin{say}
-Two kernels, same bytes, different mapping of threads to data.
-
-The tree design is my proposal's, and it is the Week 2 pattern: six blocks of 256
-threads per candidate, one dimension per thread, products into shared memory, an
-eight-level halving reduction with a barrier after each level, six partial dots and
-six partial norms written to global memory, and a second kernel to combine them,
-because blocks cannot synchronize. It is correct and it validates. Its cost in bytes
-is small, 48 bytes of partials per row against 6,144 of data, under two percent, so if
-the bytes model is right the tree kernel should be nearly as fast. Where it loses is
-not bytes: 1,536 threads per row, eight barriers, shared-memory round trips and two
-launches. I keep it unchanged as the ablation row. The measured ratio at $10^5$ is
-\val{tree.rel.n1e5}{job C1}.
-
-The warp design is what I test. One warp per row, eight rows per 256-thread block,
-no shared memory, no barrier, one launch. Lane $L$ accumulates dimensions $L, L+32,
-\ldots$ in a register, 48 loads of 4 bytes, and each load instruction across the warp
-touches 128 contiguous bytes: one transaction. Five \code{\_\_shfl\_down\_sync} steps
-reduce 32 partials to one. The out-of-range test is per warp, so it is uniform across
-lanes and the shuffle mask is always full.
-
-The 8-bit kernel is the same kernel over packed words: four codes per 32-bit word, 384
-words per row, 12 loads per lane, an unpack by shift and sign-extend, and an FMA with
-the prescaled query. A quarter of the bytes, the same instruction shape.
+A speedup is one time over another, so the denominator has to be built to win if it
+can. OpenMP \code{parallel for} over rows with a static schedule, a \code{simd
+reduction} over the 1,536 dimensions that becomes AVX-512 under
+\code{-march=sapphirerapids}, the same flag set as every other arm, sixteen threads
+bound to the socket the GPU hangs off, core list logged. At a million rows: 47.6~ms
+fp32, which is 129~GB/s, bandwidth-bound on its own socket's memory. Resident on the
+GPU, the same scan is 24 times faster.
 \end{say}
 
-\begin{plain}{traffic accounting for the ablation}
-Tree: reads $6{,}144N$, writes $48N$ of partials, kernel 2 reads $48N$ and writes
-$4N$. Warp: reads $6{,}144N$, writes $4N$. At $N = 10^6$ the tree moves about 100~MB
-more on 6.1~GB, a 1.6\% difference the bytes model would predict. Any larger measured
-gap is therefore the cost of occupancy, barriers and launches, not of bytes. That is
-what the ablation isolates.
-\end{plain}
+\begin{forme}{background: OpenMP, SIMD, NUMA, and reading the diagram}
+\textbf{OpenMP} is a set of compiler directives for multi-core CPUs. \code{parallel for}
+splits the loop over rows across threads; \code{schedule(static)} gives each thread a
+contiguous block of rows. \textbf{SIMD} (single instruction, multiple data): one CPU
+instruction operating on 16 floats at once (AVX-512). \code{simd reduction(+:dot,nn)}
+tells the compiler the inner loop can be vectorized and the sums combined at the end.
 
-\begin{plain}{occupancy and latency hiding in the warp kernel}
-No shared memory and a small register footprint, so the limit on resident warps is the
-hardware cap, and at $N = 10^6$ the grid is 125,000 blocks of 256 threads. Each warp
-has 48 independent loads in flight before its reduction, which is enough memory-level
-parallelism to saturate HBM; the calibration's read-only kernel with the same access
-pattern reaches \val{cal.bread}{job C0}. The fp32 kernel also computes the candidate
-norm because the definition requires it; it costs one FMA per element and no bytes.
-\end{plain}
+\textbf{NUMA} (non-uniform memory access): the node has two CPU sockets, each with its
+own memory; a GPU is wired to one of them. Threads on the other socket reach the GPU
+and its pinned buffers over a slower path. The diagram shows the 16 threads, the
+buffers and GPU 0 all on socket 1 (CPUs 16 to 31). The binary binds itself with
+\code{numactl} and reports ``placement=local''; a split placement is excluded from H2.
 
-\begin{plain}{why no shared memory or barrier is the point}
-Shared memory is a write and a read per product plus a barrier per level; the
-shuffle moves the partials through registers. On a memory-bound kernel the shared
-memory path is not the bottleneck, but barriers serialize warps and reduce the
-number of loads in flight. The ablation measures that effect directly.
-\end{plain}
+\textbf{The table:} 1 thread 414 ms, 16 threads 47.6 ms: an 8.7-fold speedup from 16
+threads, not 16-fold, because the socket's memory bandwidth (about 129 GB/s here) is
+the limit, the same story as the GPU at a larger scale.
 
-\begin{plain}{kernel hygiene that the validation checks}
-Index math widened as \code{(size\_t)cand * DIMS}; every launch followed by
-\code{cudaGetLastError()} and \code{cudaDeviceSynchronize()}; every \code{cudaMalloc}
-freed on every exit path including the $12N$ partials; \code{\_\_syncthreads()} never
-inside a divergent branch in the tree kernel; out-of-range threads contribute
-\code{0.0f} rather than returning past a barrier. A kernel that fails to launch produces
-a perfect 0.00~ms, which is why the checks are not optional.
-\end{plain}
+\textbf{``Is the CPU baseline fair?''} Same data, same format, same compiler flags,
+vector instructions, 16 threads, NUMA-local, logged. It is the only speedup denominator
+in the paper; the FP64 oracle is a correctness reference and is never compared on time.
+\end{forme}
 
 % ==================================================================================
-\section{Shards on four GPUs and the CPU denominator}
-\meta{About 1.5 minutes.}{Listing 3 (one OpenMP thread per device)}
+\section{Slide 15. One OpenMP thread per device, equal shards, no communication during the scan}
+\meta{About 35 seconds.}{gpu\_shard OpenMP region; four shards; the C2 table}
 
 \begin{say}
-The multi-GPU arm is the warp kernel over equal shards on one, two or four H100s in
-one node, one OpenMP thread per device, each with its own stream, buffers and event
-pairs. The shards do not communicate during the scan; the host merges $N$ scores and
-selects. Strong scaling at a fixed $4\times10^6$ rows gives the parallel efficiency
-$T_1/(4T_4)$, predicted at least 0.8, measured \val{h7.eff.int8}{job C2} in 8-bit and
-\val{h7.eff.fp32}{job C2} in fp32. Weak scaling at $10^6$ per device:
-\val{h7.weak.rel}{job C2}. One shard per device is the unit an MPI rank gets in the
-final.
-
-The speedup denominator is a CPU arm built to be fair: OpenMP \code{parallel for} over
-rows, \code{simd reduction} over dimensions, compiled with the same flag set and
-\code{-march=sapphirerapids}, so AVX-512, in both formats, 16 threads bound to the
-GPU's NUMA node with the core list logged. A split-socket placement is flagged and
-excluded from the H2 verdict. The oracle is a separate single-thread FP64 arm and is
-never a denominator.
+The multi-GPU arm is the warp kernel over equal shards on one, two or four H100s, one
+OpenMP thread per device with its own stream, buffers and event pairs. Two
+\code{single} regions set up a shared clock: the first ends with an implicit barrier so
+every thread is ready, the second stamps the start and releases them together. Each
+device scans its shard and copies its scores back; a barrier, one end stamp. Strong
+scaling at four million rows: 7.98, 4.02, 2.09~ms, efficiency \val{h7.eff.fp32}{job C2}
+fp32 and \val{h7.eff.int8}{job C2} 8-bit. This is the shape the final distributes
+across nodes with MPI.
 \end{say}
 
-\begin{plain}{device capacity}
-80~GB of HBM3 divided by 6,144 bytes is about 13 million fp32 rows; by 1,536 bytes,
-about 52 million codes. Measured usable capacity with working buffers:
-\val{cap.fp32}{job C2} fp32 rows, \val{cap.int8}{job C2} codes. The sweep stops at
-$3\times10^6$ per device; $10^7$ is deferred.
-\end{plain}
+\begin{forme}{background: shards, strong vs weak scaling, and the clock trick}
+\textbf{A shard} is one equal slice of the corpus; each GPU scans only its own and
+returns one score per row; the host merges and picks the ten best. Nothing crosses
+between GPUs during the scan, so ideally four GPUs take a quarter of the time.
 
-\begin{plain}{NUMA and the streamed scope}
-The h2d copy rate and the CPU arm's memory bandwidth both depend on which socket the
-threads and the pinned buffers sit on. Job C0 reported placement local, cores 16 to 31
-on NUMA node 1. \code{--gres-flags=enforce-binding} does nothing on JARVIS, so the
-binary binds itself with \code{numactl} and fails loudly if the allocation has no
-local cores.
-\end{plain}
+\textbf{Strong scaling:} fixed total work (4 million rows), more GPUs. Efficiency
+$E = T_1/(g\,T_g)$: 1.0 means four GPUs are exactly four times faster; 0.95 means they
+are 3.8 times faster. \textbf{Weak scaling:} fixed work per GPU (10 million codes
+each), so four GPUs do four times the total work; ideal is the same time.
+
+\textbf{The clock trick in the code.} \code{omp single} runs its block on one thread
+and (by default) ends with a barrier that all threads wait at. So the first single
+guarantees all threads are set up; the second stamps the start time right as they are
+released together. The final \code{omp barrier} and single stamp the end only after
+the slowest device has finished. Timing many devices with one clock is otherwise easy
+to get wrong.
+
+\textbf{``What is the 0.05 of efficiency lost to?''} Slide 20: the kernels scale
+perfectly; the return copies to one host contend.
+\end{forme}
 
 % ==================================================================================
-\section{Protocol}
-\meta{About half a minute.}{Table IV, hypotheses and refutation rules}
+\section{Slide 16. Every phase in its own event pair; the two-stage pipeline has seven}
+\meta{About 30 seconds.}{EventPair; the one-repetition timeline}
 
 \begin{say}
-Identical inputs, generated once from one seed and encoded once outside any timed
-region. One compile-flag set for every translation unit, CPU arms included. Every
-phase in its own \code{cudaEvent} pair in the work's stream; wall time from
-\code{steady\_clock} after a device synchronize. Warm-up, then at least 30 timed
-repetitions, median with an order-statistic 95\% interval and the minimum, never a
-mean of ratios. Calibration in the binary, in the same job. No timing is read before
-every arm validates against the FP64 oracle within a derived tolerance, with
-compute-sanitizer clean. Seven hypotheses and their refutation thresholds were
-committed before job C0, and the predicted times from C0 were committed before C1.
+The harness is one small struct used everywhere: a cudaEvent pair per phase, recorded
+in the work's stream, synchronized before the elapsed time is read. The two-stage
+pipeline has seven phases and each has its own pair or its own \code{steady\_clock}
+span starting after a blocking copy returns. Warm-up first, then 30 timed repetitions,
+one CSV row each; everything derived is computed later in analysis. H6 confirms the
+instrument: the seven phases sum to the wall time within \val{h6.diff.n1e6}{job C1}.
 \end{say}
 
-\begin{plain}{the validation predicate}
-Lossless arms: $|{\rm ref} - {\rm got}| \le 10^{-6} + d\,2^{-24} \sum_j |q_j c_j|$.
-The 8-bit arm: zero violations of $|{\rm coarse} - {\rm exact}| \le \delta$ plus the
-same term. \code{two\_stage}: the oracle's top $K$ exactly. Bit-for-bit comparison of
-scores is wrong by construction: a parallel reduction sums in a different order.
-Validated at $N \in \{100,\ 1{,}000,\ 4{,}097\}$ and at every sweep point.
-\end{plain}
+\begin{forme}{background: why GPU timing needs events, and reading the timeline}
+A GPU runs asynchronously: when the host ``launches'' a kernel, the call returns
+immediately and the GPU does the work later. A host stopwatch around the launch
+measures nothing. \textbf{cudaEvents} are timestamps the GPU itself records when it
+reaches that point in its queue (its \textbf{stream}); the difference of two events is
+what the GPU actually spent. \code{cudaEventSynchronize} makes the host wait until the
+stop event has happened before reading it. For wall time, \code{cudaDeviceSynchronize}
+first, then \code{steady\_clock} (a clock that cannot jump; the system clock can).
 
-\begin{plain}{why the median and an order-statistic interval}
-Timing distributions on a shared node are right-skewed; the mean follows the tail.
-The median of 30 with a binomial order-statistic interval needs no distributional
-assumption. The minimum is reported beside it as the least-contended estimate.
-\end{plain}
+\textbf{The timeline:} top row is the device (scan, scores down, then later the window
+up, rescore, results down), bottom row is the host (select, gather) in the gap between
+them. The seven phases are the seven columns of the CSV. \textbf{Warm-up} runs the
+whole path once untimed so first-touch costs (page faults, code loading) do not land
+in the measurement.
+
+\textbf{``Why not the mean?''} On a shared machine a few repetitions are slow for
+reasons unrelated to the code; the mean follows them, the median ignores them. The
+minimum is reported beside it as the least-contended estimate.
+\end{forme}
 
 % ==================================================================================
-\section{Interim results: fidelity, compression, the index}
-\meta{About 1.5 minutes.}{Fig.~6 (window against bits), Table V}
+\section{Slide 17. On $10^6$ real embeddings the bound held and the window is 31 rows}
+\meta{About 50 seconds.}{the four stat blocks; the predictor note}
 
 \begin{say}
 The offline study is complete. One million DBpedia entities embedded with
-text-embedding-3-large at 1,536 dimensions, \val{data.queries}{offline} held-out
-queries, FP64 ground truth.
-
+text-embedding-3-large, \val{data.queries}{offline} held-out queries, FP64 ground truth.
 The bound held: \val{h3.violations.n1e6}{offline} violations in
-\val{h3.pairs.n1e6}{offline} pairs, error RMS at the uniform-rounding value, worst case
-\val{h3.worst.max}{offline} of $\delta$. The certified window for $K = 10$ had a median
-of \val{h4.wcert.k10.n1e4}{offline}, \val{h4.wcert.k10.n1e5}{offline} and
-\val{h4.wcert.k10.n1e6}{offline} rows at $10^4$, $10^5$ and $10^6$: flat in $N$, as a
-bound on score spacing should be. The widest was \val{h4.wcertmax.k10.n1e6}{offline};
-99\% of queries needed \val{h4.w99.k10.n1e6}{offline}. The rescore cost is therefore
-about 30 fp32 rows per query on top of a million codes, a rounding error in the bytes.
-
-Code width: 16 bits certifies the top ten alone at twice the bytes; at 4 bits the
-bound excludes nothing; 8 bits is the narrowest width with a valid, short certificate.
-Compression beyond the fixed rate gains \val{h5.gain.n1e6}{offline} at best and
-breaks in-place scoring.
-
-The index pilot says what the certificate buys: at default effort HNSW missed on a
-third of the queries, and on none for the certified scan. The million-row run fills
-the cell in the paper.
+\val{h3.pairs.n1e6}{offline} pairs, worst case \val{h3.worst.max}{offline} of $\delta$.
+The certified window had a median of \val{h4.wcert.k10.n1e6}{offline} rows at $10^4$,
+$10^5$ and $10^6$: flat in $N$, as a bound on score spacing should be, and the rescore
+returned the exact top ten for every query. Compression beyond the fixed rate gains
+\val{h5.gain.n1e6}{offline} at best, because the codes carry
+\val{h5.entropy.centre}{offline} bits of entropy and prediction makes it worse: adjacent
+dimensions are uncorrelated. SZ3 reaches \val{h5.sz3.max}{offline} but must be
+decompressed before scoring.
 \end{say}
 
-\begin{plain}{H5 in detail}
-Entropy \val{h5.entropy.centre}{offline} bits, matching
-$\log_2(\sigma\sqrt{2\pi e}/\Delta)$ for the chosen range, computed before the run.
-Previous-dimension prediction raises it to \val{h5.entropy.prev}{offline}. Bit-shuffle
-plus a general compressor: \val{h5.shuffle.max}{offline}. SZ3 \val{h5.sz3.min}{offline}
-to \val{h5.sz3.max}{offline}, best with its predictor off. SZx
-\val{h5.szx.min}{offline} to \val{h5.szx.max}{offline}, using \val{h5.szx.errfrac}{offline}
-of the allowed error. Per-dimension entropy tables: \val{h5.gain.perdim}{offline}.
-Threshold 1.3; held by 0.003, and I do not lean on it.
-\end{plain}
+\begin{forme}{background: entropy, prediction, and what the four numbers mean}
+\textbf{Entropy} is the smallest average number of bits any lossless coder could use
+per value, given how often each value occurs. Our codes use 8 bits but carry 6.17, so
+the best possible lossless shrink is $8/6.17 = 1.30$. That is why the fancier stages of
+SZ cannot buy much here. \textbf{Prediction} (SZ's first stage) guesses each value from
+its neighbour and stores only the miss; it works on weather or physics fields where
+neighbours are similar. In an embedding, dimension 17 says nothing about dimension 18
+(correlation 0.0009), so the miss has twice the spread of the value, and entropy goes
+up, not down. SZ3 itself did best with its predictor switched off.
 
-\begin{plain}{window at $K = 100$}
-Median \val{h4.wcert.k100.n1e6}{offline} (predicted \val{h4.pred.wcert.k100}{offline}),
-99\% at \val{h4.w99.k100.n1e6}{offline}, widest \val{h4.wcertmax.k100.n1e6}{offline}.
-The window scales with $K$, not with $N$.
-\end{plain}
+\textbf{The four blocks:} 0 violations in a billion pairs means the bound is sound;
+worst case 12\% of $\delta$ means it is loose. 31 means thirty-one full rows out of a
+million get rechecked, and the number does not grow with the corpus. 1.30 is the
+entropy ceiling. 5.1 is SZ3's ratio, but SZ3's output is variable-length and has to be
+decompressed first, which is why we do not use it on the GPU.
+
+\textbf{``Why is the window flat in N?''} Because it depends on how close the scores
+near rank ten are to each other, which is a property of the data's geometry, not of
+how many rows there are. \textbf{``Held by 0.003, isn't that luck?''} Yes, and the paper
+says we do not lean on H5; the entropy matches a closed form for the chosen code range,
+so a different range would move it.
+\end{forme}
 
 % ==================================================================================
-\section{GPU results}
-\meta{About half a minute.}{Fig.~5 (time against $N$), Fig.~7 (four GPUs)}
+\section{Slide 18. Eight bits is the narrowest width with a valid, short certificate}
+\meta{About 30 seconds.}{Fig.~6 and the code-width table}
 
 \begin{say}
-At $N = 10^6$ the 8-bit scan ran \val{h1.ratio.n1e6}{job C1} times faster than fp32
-against a modelled \val{h1.ratio.model.n1e6}{job C1}; at $N = 10^3$ the ratio was
-\val{h1.ratio.n1e3}{job C1}. Measured time stayed within \val{h1.dev.max}{job C1} of the
-model in the kernel scope. In the streamed scope the GPU took
-\val{h2.rel.min}{job C1} to \val{h2.rel.max}{job C1} of the CPU's time, and H2
-\val{h2.verdict.s}{job C1}. The two-stage pipeline took \val{h6.rel.fp32.n1e6}{job C1}
-of one fp32 scan, and its phases summed to the executed time within
-\val{h6.diff.n1e6}{job C1}.
+Sixteen bits certifies the top ten alone at twice the bytes. Four bits and one bit
+still rank reasonably, 0.91 and 0.81 recall without rescoring, but their bounds
+exclude nobody, so nothing can be certified. Eight bits is the narrowest width where
+the certificate is both valid and short. The entropy-coded row is the 1.3 we give up
+for a fixed stride.
 \end{say}
 
-\begin{plain}{status of these numbers (15 October 2026)}
-Built on JARVIS with nvcc 12.8, zero warnings. Validated on an H100: 64 checks, 0
-failed; memcheck, racecheck, synccheck clean; encoder bit-exact against the Python
-reference. Job C0 (calibration) ran 11 October on g011, placement local. Jobs C1 and
-C2 are mine to submit and have not run. A pilot sweep inside C0 was a plumbing check
-and is never quoted. If a job has not run by the talk, the item is reported as not
-tested, never filled from the literature.
-\end{plain}
+\begin{forme}{reading the table}
+\textbf{Ratio} is bytes saved (4 means a quarter of fp32). \textbf{Recall} is how good
+the reduced ranking is on its own, before any recheck. \textbf{W\_cert} is the window
+the guarantee demands; ``none'' means the bound is wider than the gap between any two
+scores, so it can rule nobody out. \textbf{W\_99} is how long the list actually had to
+be for 99\% of queries. The design point is the row where W\_cert is small and valid:
+8 bits. \textbf{``Why not 4 bits with a 21-row window?''} Because 21 is what the data
+happened to need, not what can be guaranteed; without a certificate the pipeline is
+approximate, which is what an index already is.
+\end{forme}
 
 % ==================================================================================
-\section{Close}
-\meta{About half a minute.}{summary slide}
+\section{Slide 19. The bytes model held for fp32 to 1.2\%. The 8-bit kernel ran 70\% above it. H1 is refuted.}
+\meta{About 45 seconds.}{Fig.~5 and the H1 table}
 
 \begin{say}
-One-query exact scoring is bandwidth-bound by a factor of twenty on this hardware, so
-the design question is bytes per link. An error-bounded 8-bit code cuts HBM and PCIe
-bytes by four and HBM capacity by four, and a certified window of about thirty rows
-restores exactness. Lossless compression does not pay on the fast link and is an open
-experiment on the slow one. For the final: shards across nodes with GPU-aware MPI,
-where the network is a third link in the same model; query batches, which move the
-kernel from the bandwidth roof toward the tensor cores; and a registered study of
-which neighbours an index drops, against the certified scan as ground truth.
+The bytes model held for the format it was calibrated on: fp32 within
+\val{h1.dev.fp32.max}{job C1} of prediction at every shard size, in every scope. At a
+thousand rows the launch constant is the time and the ratio is
+\val{h1.ratio.n1e3}{job C1}, as predicted. And H1 is refuted, because the 8-bit kernel
+ran \val{h1.dev.int8.min}{job C1} to \val{h1.dev.int8.max}{job C1} above its bytes
+prediction, so the format ratio is \val{h1.ratio.n1e6}{job C1} against a modelled
+\val{h1.ratio.model.n1e6}{job C1}. The refutation rule was committed before any job
+ran, and both sweep orders agree. This is the result I value most.
+\end{say}
+
+\begin{forme}{reading Fig.~5 and the refutation}
+Three panels, one per scope, log-log: time against $N$. Circles are fp32, squares 8-bit,
+dashed lines the model drawn from the calibration constants. The shaded region is
+re-rank depth (launch-dominated, both formats flat); the unshaded region is exact
+search over a shard, where the lines rise with slope 1 (time proportional to bytes).
+In the kernel panel the blue circles sit on their dashed line; the orange squares sit
+clearly above theirs. In the streamed panel both sit on their lines, because the copy
+dominates. The open markers are the second sweep order; where an open and a filled
+marker separate (streamed, small $N$) the two orders disagreed, which is the H2 story.
+
+\textbf{The rule:} refuted if measured time is more than 20\% above the model, or the
+ratio's 95\% interval tops out below 3.0. The 8-bit kernel is 70\% above and the ratio
+is 2.35. \textbf{``So the thesis is wrong?''} Half of it. ``Time follows bytes'' is right
+for fp32 to one percent across three scopes and four GPUs. ``A quarter of the bytes
+takes a quarter of the time'' is wrong, and the reason is the next slide. A model that
+could not fail could not have told me that.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 20. With a quarter of the bytes, the kernel hit a second roof: instruction issue}
+\meta{About 45 seconds.}{the two-roofs bars; evidence; next experiments}
+
+\begin{say}
+Not bandwidth: the read-only calibration kernel with the same access pattern streams
+8-bit data at 3.16~TB/s. It is the scoring kernel. Per word it does four shifts, four
+sign-extensions, four int-to-float conversions and four FMAs against two FMAs per four
+bytes in fp32: the same instruction count per row over a quarter of the bytes. The
+conversion unit on sm\_90 is quarter-rate, and 1.5 billion conversions alone cost
+about 0.4~ms. That is my hypothesis; I did not profile the kernel and the paper says
+so. What I can say is what the model now looks like: two roofs, bytes and instructions,
+and the 8-bit code moved the kernel from the first to the second. The next experiments
+follow: \code{\_\_dp4a}, and the magic-number conversion that replaces I2F with an
+integer OR and a full-rate subtract.
+\end{say}
+
+\begin{plain}{the arithmetic}
+$1{,}536 \times 10^6$ conversions; $132$ SMs $\times 16$ per clock $\times 1.755$~GHz
+$= 3.7\times10^{12}$/s; $\approx 0.41$~ms. Memory-level parallelism check: 64 resident
+warps $\times$ 12 loads $\times$ 128~B $\approx 100$~KB in flight per SM, against
+roughly $3.2$~TB/s $\times 600$~ns $/ 132 \approx 15$~KB needed. \code{ncu} counters that
+would settle it: \code{sm\_\_inst\_executed\_pipe\_xu} against \code{dram\_\_throughput}.
+\end{plain}
+
+\begin{forme}{background: two roofs, and how to defend a hypothesis honestly}
+A roofline has two ceilings: the memory ceiling (bytes per second) and the compute
+ceiling (instructions per second). A kernel is limited by whichever it hits first.
+In fp32 we hit memory. In 8-bit we move a quarter of the bytes, so the memory ceiling
+is four times further away, but we kept the same number of instructions, so now we
+hit the instruction ceiling instead. The bars on the slide: fp32's bytes roof and
+measurement coincide; 8-bit's bytes roof is 0.48 but the measurement is 0.82, and the
+conversion work alone would take 0.41.
+
+\textbf{Why the conversion unit specifically.} A GPU multiprocessor has 128 units for
+float multiply-add but only 16 for converting integers to floats (and a few other
+``special'' operations). Our kernel needs one conversion per element, 1.5 billion per
+query. At 16 per clock across 132 SMs that is 0.41 ms on its own. The memory read
+would take 0.48. They overlap imperfectly and we measure 0.82. It fits, but ``fits''
+is not ``proved''.
+
+\textbf{How to answer ``did you profile it?''} No. The project's rules put profiler
+runs with the user, and it has not been done; the paper reports the cause as not
+tested. The slide's word is \emph{hypothesis}. \textbf{``What would you change?''}
+\code{\_\_dp4a} multiplies four packed int8 pairs in one instruction with no conversion
+(the query would be quantized too, which changes the bound); or the magic-number trick:
+OR the byte into the mantissa of the float $2^{23}$ and subtract $2^{23}$, which uses
+full-rate integer and float units instead of the conversion unit. Both are registered
+experiments with a rollback plan; after calibration no kernel changes except for a
+correctness fix, so the kernels that ran are the kernels that were committed.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 21. The phases add up (H6 holds), and one of them is the whole story}
+\meta{About 40 seconds.}{the seven-phase bar; the 5.6× block}
+
+\begin{say}
+The pipeline's seven phases sum to the executed time within
+\val{h6.diff.n1e6}{job C1}, so H6 holds and the composition is additive. But the
+pipeline took \val{h6.rel.fp32.n1e6}{job C1} of one fp32 scan, because of one phase:
+selecting the window on the host over a million coarse scores took
+\val{h6.select.n1e6}{job C1} of \val{h6.exec.n1e6}{job C1}. The device phases, scan,
+copies and rescore, sum to \val{h6.device.n1e6}{job C1}, under the fp32 scan. The
+bottleneck moved from device memory to a single host thread. Device-side selection is
+the fix, first on the final's list, and this number is the argument for it.
+\end{say}
+
+\begin{plain}{the seven medians at $N = 10^6$ (order A, typed from the CSV)}
+8-bit scan 0.823; scores d2h 0.087; host select 10.220; gather 0.241; window h2d
+0.083; rescore 0.010; result d2h 0.011 ms. Window width \val{h4.wcountedmax.k10.n1e6}{offline}
+rows. At $3\times10^6$ the select is 19.7 of 22.4~ms.
+\end{plain}
+
+\begin{forme}{background: why a host select is slow, and reading the bars}
+The host receives a million scores and must find the tenth largest and everyone within
+$2\delta$ of it. One thread doing \code{nth\_element} over a million floats is about 10
+nanoseconds per element: 10 ms. The GPU just spent 0.8 ms scanning 1.5 GB. So the
+pipeline, as built, is slower than simply scanning everything in fp32 (1.93 ms), and
+the reason is entirely on the host.
+
+\textbf{The bars:} blue are device phases, orange host; the long orange bar is select.
+H6 is only about whether the bars add up to the wall time (they do, within 0.2\%),
+which validates the instrument. The 5.6 is a separate, uncomfortable fact that the
+paper now states plainly.
+
+\textbf{``Isn't that a design flaw?''} It is a measured one. Device-side selection
+(find the top ten and the window on the GPU from scores already resident) takes
+microseconds and also removes the 4-MB copy of scores to the host. The spec deferred
+it to the final; this measurement is what makes the case. \textbf{``Why not fix it
+now?''} After calibration no kernel changes except for a correctness fix; the
+measurement stands as recorded.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 22. Four shards scale at 0.95; what does not scale is the host side of the return copy}
+\meta{About 30 seconds.}{Fig.~7; strong and weak scaling tables}
+
+\begin{say}
+Strong scaling at four million rows: efficiency \val{h7.eff.fp32}{job C2} in fp32 and
+\val{h7.eff.int8}{job C2} in 8-bit, so H7 holds. The kernels themselves scale
+perfectly. Weak scaling at ten million codes per device makes the loss explicit:
+identical kernel time on one, two and four devices, and a device-to-host phase that
+grows from 0.7 to 3.1~ms as four PCIe streams converge on one host. Same lesson as the
+pipeline: the host side is what does not scale. Capacity with working buffers,
+\val{cap.fp32}{job C2} fp32 rows or \val{cap.int8}{job C2} codes per device.
+\end{say}
+
+\begin{forme}{reading the two tables}
+Strong scaling: 7.98 to 4.02 to 2.09 ms is almost exactly halving each time; the kernel
+column (7.65, 3.83, 1.92) halves exactly. Weak scaling: the kernel column is constant
+(8.07 ms) because each device does the same work; the d2h row jumps at four devices
+because 40 million scores (160 MB) now arrive at one host over four links at once.
+\textbf{``Why does capacity matter?''} Because the fast link only applies to data that
+is resident. One H100 holds 13.8 million fp32 rows or 55.4 million codes: the 8-bit
+format quadruples the corpus that can stay on the fast side of PCIe, and that is the
+argument for the multi-node final.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 23. Resident, the GPU wins 24×. Streamed, it loses 2×. The verdict stays open by rule.}
+\meta{About 35 seconds.}{the scope table; the H2 box}
+
+\begin{say}
+Resident, the GPU is \val{h2.resident.rel.n1e6}{job C1} of the 16-thread CPU's time in
+fp32, 24 times faster. Streamed across PCIe for every query, it is 2.0 to 2.4 times
+slower in both formats, which is what I predicted: the CPU reads from its own socket at
+129~GB/s, the GPU must first pull 6.1~GB across a 55~GB/s link. Order A confirms H2 at
+every size. Order B's CPU rows at $3\times10^5$ ran two to four times slower than
+order A's with the GPU rows unchanged and no other tenant in the log. The rule says
+both orders must agree, so H2 is reported open, and I do not count the order that
+agrees with me.
+\end{say}
+
+\begin{forme}{how to talk about an unresolved verdict}
+The prediction was ``streamed, the GPU never wins at one query''. That is a prediction
+the GPU \emph{loses}, and confirming it is a result, not a failure: it is the offload
+threshold question from the literature, and the honest wording is ``consistent with
+and extending'' that literature, never ``replicating''.
+
+Order B's anomaly: the 16-thread CPU scan at 300,000 rows took 53.7 ms instead of
+14.3 ms, only in that order, only at that size, with the GPU rows identical. I do not
+know why (thermal, a transient, a placement effect not captured). The rule committed
+before the job says a verdict needs both orders. \textbf{``Could you just rerun it?''}
+Yes, and that is on the missing list; the rerun would resolve it either way.
+\textbf{``Why is the GPU slower streamed?''} 111 ms of copy against a 47 ms CPU scan;
+the model predicted 113 and measured 113. Where the data lives decides the answer.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 24. Five hold, one is refuted, one is open, one is pending}
+\meta{About 25 seconds.}{the eight-row verdict table}
+
+\begin{say}
+The scorecard. Five hold: the bound, the window, the compression ceiling, the additive
+pipeline, the four-GPU efficiency. One refuted: the bytes model for the 8-bit kernel.
+One open: the streamed comparison, by the two-order rule. One pending: the million-row
+index run, a laptop job. The thresholds were in version control before the first job.
+I would rather present a refuted hypothesis with a named next experiment than a model
+that could not have failed.
+\end{say}
+
+\begin{forme}{the one-line meaning of each row}
+H1: bytes predict fp32, not the 8-bit kernel. H2: GPU loses streamed in order A; order B
+noisy. H3: the error bound is never broken. H4: about 30 rows rechecked, independent of
+$N$. H5: fancier compression gains at most 1.3. H6: the pipeline's phases add up. H7:
+four GPUs are 3.8 times faster. H8: the index misses a third of queries (pilot).
+\end{forme}
+
+% ==================================================================================
+\section{Slide 25. Measurements not made, and defects of the record I am leaving in place}
+\meta{About 25 seconds.}{the two lists}
+
+\begin{say}
+Not yet measured: the million-row index run, a profile of the 8-bit kernel, the cause
+of order B's anomaly, lossless compression on the slow link, and out-of-distribution
+queries. And four defects of the record I keep rather than clean up, because results
+files are lab records: a truncated CPU-list column, two noisy CPU rows, C2's
+split-socket allocation, and window widths computed without the rounding term. A
+missing measurement is reported as not tested, never filled from the literature.
+\end{say}
+
+\begin{forme}{how to answer ``why not fix the defects?''}
+Results files are immutable once written: editing one would make the record
+unverifiable. The analysis reads around the truncated column (the job log and the
+binary's own placement line carry the real CPU list), the noisy rows are reported with
+their minimum beside the median, and the paper's threats-to-validity section names
+each. \textbf{``Window widths without the rounding term?''} The fp32 encoder adds a term
+of order $d \cdot 2^{-24}$ to each score; the window edge moves by far less than the
+score spacing there, so at most one extra candidate on rare queries; stated as not
+recomputed rather than hand-waved.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 26. A 10-page draft that has to say less, more carefully}
+\meta{About 25 seconds.}{the six challenge cards}
+
+\begin{say}
+Six things that make the paper hard. There is no algorithm to claim, so the
+contribution is measurement, scoped exactly. The headline hypothesis was refuted and
+the pipeline as built is slower than a plain scan; both are stated with a named cause
+or a named next experiment. Ten pages against a target of six or seven, with
+unreviewed concept figures. The threats to validity are real: one corpus, one model,
+in-distribution queries, one node. Citation discipline keeps the out-of-distribution
+sentence unnumbered until its sources are verified. And the AI disclosure stays in the
+acknowledgment.
+\end{say}
+
+\begin{forme}{the questions this slide invites}
+\textbf{``What is new, then?''} Measurements nobody has reported together: the certified
+window against code width on 1,536-d text embeddings at a million rows, beside the
+empirical window, on a GPU with a calibrated per-link model; and what SZ3 and SZx add
+at a lossy bound on embeddings. ``To our knowledge'' is scoped to exactly that.
+\textbf{``Why not drop the refuted hypothesis?''} Because it is the finding: a bytes
+model that works for fp32 and a second roof the 8-bit code exposed. \textbf{``How was
+AI used?''} It generated the benchmark and analysis code and the first draft of the
+text to my specification; I set the design, submitted the jobs, check every number
+against the raw CSV, and I am responsible for the content; the acknowledgment says so
+and cites the system.
+\end{forme}
+
+% ==================================================================================
+\section{Slide 27. Each next step is named by a number from this midterm}
+\meta{About 25 seconds.}{the four steps and the one-sentence summary}
+
+\begin{say}
+Device-side selection, because the host select is 10 of 11 milliseconds. A profile
+and \code{\_\_dp4a}, because the 8-bit kernel is 70\% above its bytes roof. Shards
+across nodes with GPU-aware MPI, because four shards scale at 0.95 and one device
+holds 55 million codes, plus the multi-core OpenMP arm the course requires. And H9,
+because the index missed on a third of the queries and I want to know which neighbours
+go. In one sentence: one-query exact scoring is bandwidth-bound in fp32 and a
+calibrated bytes model predicts it to one percent; an error-bounded 8-bit code is
+exact after a 31-row rescore and quadruples what a device holds, but it moved the
+kernel to an instruction roof the bytes model cannot see, and twice the bottleneck
+moved to the host once the device was fast enough. Thank you.
 \end{say}
 
 % ==================================================================================
 \clearpage
-\section*{Interim findings, by experiment}
+\section*{Questions I should expect, across the whole talk}
 
-One block per experiment that has run, in the order they ran, each one slide: what
-was run, what came out, what it means. Keyed numbers come from the same generated file
-as the paper. The index pilot, the calibration extras and the predicted times are typed
-from their results files and say so. No number here is a sweep timing; none has run.
+\textbf{Your main hypothesis was refuted. Isn't that a failure?}\\
+It is the result. The model was committed with a refutation threshold before the
+data, the fp32 half held to one percent across three scopes and four devices, and the
+8-bit half failed in a way that names the next limit. A model that cannot fail cannot
+tell you anything. The honest wording is in the paper: the cause is a hypothesis, not
+tested.
 
-\subsection*{Slide A. Data and ground truth}
-\begin{itemize}
-  \item \textbf{Ran:} $10^6$ DBpedia entities, \texttt{text-embedding-3-large}, 1,536
-    dimensions, unit norm. \val{data.queries}{offline} rows held out as queries and
-    removed from every corpus: \val{data.rows.n1e4}{offline}, \val{data.rows.n1e5}{offline},
-    \val{data.rows.n1e6}{offline} rows. Exact top 100 per query in FP64.
-  \item \textbf{Found:} the reference every later result is scored against; fp32
-    tolerance $10^{-6} + 1{,}536 \cdot 2^{-24} \approx 9.3\times10^{-5}$.
-  \item \textbf{Means:} ``exact'' below means agreement with this FP64 ranking.
-\end{itemize}
+\textbf{Why is the 8-bit kernel only 2.35 times faster?}\\
+Not bandwidth: the read-only calibration kernel streams 8-bit data at 3.16~TB/s. Per
+4-byte word the scoring kernel does four shifts, four sign-extensions, four
+int-to-float conversions and four FMAs, against two FMAs per 4 bytes in fp32. Same
+instruction count per row over a quarter of the bytes. The conversion unit on sm\_90
+is quarter-rate, and $1.5\times10^9$ conversions alone cost about 0.4~ms. That is my
+hypothesis; \code{ncu} would confirm it.
 
-\subsection*{Slide B. Choosing $\varepsilon$}
-\begin{itemize}
-  \item \textbf{Ran:} pre-registered grid of seven $\varepsilon$ on the $10^5$ slice;
-    rule fixed in advance: smallest median certified window.
-  \item \textbf{Found:} $\varepsilon$ = \val{eps.value}{offline}; $\sigma$ =
-    \val{eps.sigmabins}{offline} bins; range \val{eps.clip}{offline}~$\sigma$;
-    $\delta$ = \val{eps.delta}{offline}; \val{h4.exceptions.n1e6}{offline} exceptions
-    at $10^6$ out of 1.5 billion elements.
-  \item \textbf{Means:} the code is fixed before the $10^6$ corpus is touched; the
-    code range explains both the exception count and the entropy of Slide F.
-\end{itemize}
+\textbf{Why is the two-stage pipeline slower than a plain scan?}\\
+One phase: selecting the window over $10^6$ coarse scores on one host thread,
+\val{h6.select.n1e6}{job C1} of \val{h6.exec.n1e6}{job C1}. The device phases sum to
+\val{h6.device.n1e6}{job C1}, under the 1.93~ms fp32 scan. Select on the device and
+drop the $4N$ copy.
 
-\subsection*{Slide C. H3, the bound}
-\begin{itemize}
-  \item \textbf{Ran:} every (query, candidate) pair at every grid value on $10^5$ rows;
-    the chosen $\varepsilon$ on $10^6$: \val{h3.pairs.n1e6}{offline} pairs.
-  \item \textbf{Found:} \val{h3.violations.grid}{offline} violations on the grid,
-    \val{h3.violations.n1e6}{offline} at $10^6$; RMS \val{h3.rms.min}{offline} to
-    \val{h3.rms.max}{offline} of $\varepsilon/\sqrt{3}$; worst \val{h3.worst.max}{offline}
-    of $\delta$.
-  \item \textbf{Means:} sound, and about eight times loose. Verdict: holds.
-\end{itemize}
-
-\subsection*{Slide D. H4, the certified window}
-\begin{itemize}
-  \item \textbf{Ran:} $W_{\mathrm{cert}}$ and the needed window per query at $10^4$,
-    $10^5$, $10^6$; $K = 10$ and $100$; prediction for $10^6$ committed from the two
-    smaller sizes.
-  \item \textbf{Found:} median \val{h4.wcert.k10.n1e4}{offline} /
-    \val{h4.wcert.k10.n1e5}{offline} / \val{h4.wcert.k10.n1e6}{offline} (predicted
-    \val{h4.pred.wcert.k10}{offline}); $W_{99}$ = \val{h4.w99.k10.n1e6}{offline}; widest
-    \val{h4.wcertmax.k10.n1e6}{offline} (\val{h4.wcountedmax.k10.n1e6}{offline} with
-    exception rows); $K = 100$ median \val{h4.wcert.k100.n1e6}{offline}; rescore exact
-    for every query (\val{h4.certok}{offline}); certificate costs
-    \val{h4.certoverw99}{offline}$\times$ what the data needed.
-  \item \textbf{Means:} the rescore is $\sim$30 fp32 rows per query, independent of $N$.
-    Verdict: holds.
-\end{itemize}
-
-\subsection*{Slide E. Code width}
-\begin{itemize}
-  \item \textbf{Ran:} the pipeline at 16, 8, 4, 1 bit per element, $10^6$ rows.
-  \item \textbf{Found:} 16-bit ratio \val{red.b16.ratio}{offline}, window
-    \val{red.b16.wcert}{offline}; 8-bit ratio \val{red.b8.ratio}{offline}, window
-    \val{red.b8.wcert}{offline}, recall without rescoring \val{red.b8.recall}{offline};
-    4-bit ratio \val{red.b4.ratio}{offline}, window \val{red.b4.wcert}{offline}
-    ($W_{99}$ = \val{red.b4.w99}{offline}); 1-bit ratio \val{red.b1.ratio}{offline},
-    recall \val{red.b1.recall}{offline}, no bound.
-  \item \textbf{Means:} 8 bits is the narrowest width with a valid and short
-    certificate. Below it the ranking is usable but not certifiable.
-\end{itemize}
-
-\subsection*{Slide F. H5, compression beyond the fixed rate}
-\begin{itemize}
-  \item \textbf{Ran:} entropy of the codes; prediction (previous dimension, previous
-    row); bit-shuffle + general compressor; SZ3 and SZx at the same $\varepsilon$;
-    lossless on fp32.
-  \item \textbf{Found:} entropy \val{h5.entropy.centre}{offline} bits, ideal gain
-    \val{h5.gain.n1e6}{offline}; prediction raises entropy to
-    \val{h5.entropy.prev}{offline} (lag-1 \val{h5.lag1.dims}{offline}); shuffle
-    \val{h5.shuffle.max}{offline}; SZ3 \val{h5.sz3.min}{offline} to
-    \val{h5.sz3.max}{offline}; SZx \val{h5.szx.min}{offline} to \val{h5.szx.max}{offline}
-    at \val{h5.szx.errfrac}{offline} of allowed error; lossless fp32
-    \val{h5.zstdfp32.max}{offline}.
-  \item \textbf{Means:} no local structure for a predictor; variable-length output
-    cannot be scored in place. Fixed rate on HBM; compression is a PCIe-side
-    experiment. Verdict: holds, by 0.003.
-\end{itemize}
-
-\subsection*{Slide G. H8 pilot, the index}
-\begin{itemize}
-  \item \textbf{Ran:} FAISS 1.15.1 HNSW, $M = 16$, efConstruction 64, efSearch 10 to
-    640, two insertion orders; IVF-Flat 1,000 lists, nprobe 1 to 128; $10^5$ slice, same
-    1,000 queries. Typed from \texttt{results/offline/ann\_rows0100000\_summary.csv}.
-    The $10^6$ run is registered and pending.
-  \item \textbf{Found:} efSearch 40: recall@10 0.93, 371/1,000 queries missed, 825 rows
-    read per query. efSearch 640: recall 0.997, 30 missed, 7,520 rows read. IVF nprobe 1:
-    recall 0.50. Gate (exhaustive over the index's own vectors): 10/10 for every query.
-    Median shortfall of a missed neighbour 0.0046 in cosine at the default.
-  \item \textbf{Means:} an index at common settings misses on a third of queries; no
-    effort on the grid is miss-free; the certified scan missed none. Not a speed claim;
-    in-distribution queries.
-\end{itemize}
-
-\subsection*{Slide H. Build and validation on an H100}
-\begin{itemize}
-  \item \textbf{Ran:} nvcc 12.8, one flag set for
-    every translation unit: \texttt{-O3 -std=c++17 -arch=sm\_90}, with
-    \texttt{-lineinfo}, \texttt{-march=sapphirerapids} and \texttt{-fopenmp}. Jobs 1193398 and 1193834, one H100:
-    \texttt{--validate} at $N \in \{100, 1{,}000, 4{,}097\}$; compute-sanitizer memcheck,
-    racecheck, synccheck.
-  \item \textbf{Found:} zero warnings. 64 checks, 0 failed, every arm in both formats,
-    launch batching, exception path, \texttt{two\_stage} exact, \texttt{gpu\_shard} on
-    both data paths. Encoder bit-exact on 64 golden rows. Sanitizers clean.
-  \item \textbf{Means:} the correctness gate for reading any timing is passed. Written
-    without local CUDA; first GPU run was clean.
-\end{itemize}
-
-\subsection*{Slide I. Job C0, calibration}
-\begin{itemize}
-  \item \textbf{Ran:} job 1198738, g011, 11 October, placement local (cores 16 to 31,
-    NUMA node 1); 30 repetitions each of launch constant, pinned copy rates at 256~MiB
-    and 1~GiB, read bandwidth with the warp kernel's access pattern.
-  \item \textbf{Found:} $t_0$ = \val{cal.t0}{job C0}; $B_{\mathrm{read}}$ =
-    \val{cal.bread}{job C0} (8-bit data: 3.16~TB/s, ratio 0.985); $B_{\mathrm{h2d}}$ =
-    \val{cal.bh2d}{job C0}; $B_{\mathrm{d2h}}$ = \val{cal.bd2h}{job C0}; batched launch
-    1.90~$\mu$s; event floor 2.82~$\mu$s (typed from the calibration file).
-  \item \textbf{Means:} HBM/PCIe = 58; one read bandwidth for both formats, as the model
-    assumed; 96\% of HBM3 peak with a plain strided kernel.
-\end{itemize}
-
-\subsection*{Slide J. Predictions committed before C1}
-\begin{itemize}
-  \item \textbf{Ran:} \texttt{analysis/predict\_times.py} on the C0 file; output
-    committed 11 October before C1 was submitted (typed from the predictions file).
-  \item \textbf{Found:} $N = 10^6$: kernel 1.92~ms fp32 / 0.48~ms 8-bit, ratio 3.97;
-    resident 2.00 / 0.56~ms; streamed 113 / 28~ms. Ratio 3.74 at $10^5$, 3.99 at
-    $3\times10^6$.
-  \item \textbf{Means:} C1 is judged against these. H1 refuted if measured time exceeds
-    the model by 20\% or the ratio's interval tops out below 3. No threshold has moved
-    since its data was seen.
-\end{itemize}
-
-\subsection*{Slide K. Not yet run}
-\begin{itemize}
-  \item C1, single-GPU sweep: H1, H2, H6, the tree ablation.
-  \item C2, four GPUs: H7, device capacity.
-  \item Task 008 phase 3, the $10^6$ index run (laptop): the H8 cells.
-\end{itemize}
-
-\clearpage
-\section*{Numbers still pending}
-
-\begin{center}
-\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.44\linewidth}
-                   >{\raggedright\arraybackslash}p{0.14\linewidth}
-                   >{\raggedright\arraybackslash}p{0.34\linewidth}@{}}
-\toprule
-What & Waits for & Where I say it \\
-\midrule
-Index miss share at default effort, $10^6$ rows & Task 008 (laptop) & Parts 1 and 8 \\
-Tree kernel against warp kernel & job C1 & Part 5 \\
-8-bit against fp32 scan time, $10^6$ and $10^3$ & job C1 & Part 9 \\
-Measured time against the model & job C1 & Part 9 \\
-GPU against 16-thread CPU, streamed & job C1 & Part 9 \\
-Two-stage pipeline against one fp32 scan & job C1 & Part 9 \\
-Four-GPU efficiency, both formats & job C2 & Part 6 \\
-Weak scaling on four GPUs & job C2 & Part 6 \\
-Usable rows per device & job C2 & Part 6 \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Everything else in Part 8 and the calibration constants in Parts 1 to 3 are measured.
-
-\section*{Questions I should expect}
+\textbf{Why is H2 unresolved rather than confirmed?}\\
+Order A confirms it at every size. Order B's CPU rows at one size were two to four
+times slower than order A's with no change in the GPU rows and no other tenant in the
+log. The rule says both orders must agree, and I cannot explain the anomaly, so I do
+not count the order that agrees with me.
 
 \textbf{Every database ships an index. Why scan at all?}\\
 An index returns fewer than $k$ true neighbours by design, and the omissions are not
-random: sparse regions, neighbours that sit apart from the query's other neighbours,
-points left unreachable by updates, anything behind a selective filter. On this corpus
-the default configuration missed on a third of the queries. A scan has no such regime.
-I do not claim it is faster per query than an index on easy queries; I claim it is the
-right tool when the answer must be exact, when queries are out of distribution, or
-when a filter is selective, and the 8-bit code makes it four times cheaper in bytes
-and capacity.
+random. On this corpus the default configuration missed on a third of the queries.
+The scan is the right tool when the answer must be exact, when queries are out of
+distribution, or when a filter is selective, and the 8-bit code makes it four times
+cheaper in bytes and capacity. I do not claim it is faster per query than an index on
+easy queries.
 
-\textbf{Why not cuBLAS, or a GEMM with tensor cores?}\\
+\textbf{Why not cuBLAS, or tensor cores?}\\
 With one query there is no matrix to multiply; it is a GEMV at intensity 1, and no
-library changes the bytes. Batches of queries turn it into a GEMM and are the final
-project's first extension. A library ceiling beyond a link probe is deferred for the
-same reason.
-
-\textbf{Why not \code{\_\_dp4a} or int8 tensor cores for the 8-bit scan?}\\
-\code{\_\_dp4a} quantizes the query too, which changes the error bound; the current
-kernel keeps the query in fp32 and the bound exact. It is a registered experiment, and
-on a memory-bound kernel it changes instruction count, not bytes, so the model predicts
-little from it at large $N$.
+library changes the bytes. Batches of queries turn it into a GEMM and are the final's
+first extension.
 
 \textbf{Why reject lossless compression when SZ3 reaches 5$\times$?}\\
-Because the kernel scores rows in place at a fixed stride, and a variable-length
-format needs a decompression pass at HBM rates before any load coalesces. On the fast
-link fixed rate wins. On PCIe, compressing fp32 and decompressing on the device would
-cut the streamed copy by the ratio; that is the experiment I would run next, in the
-streamed scope only.
-
-\textbf{What would refute the thesis?}\\
-H1: measured time more than 20\% above the model, or the fp32/8-bit ratio's 95\%
-interval topping out below 3 at $N \ge 10^5$. H4: a median certified window above 100K
-at $10^6$. H2 is a prediction that the GPU loses when streamed; the GPU winning with
-non-overlapping intervals refutes it.
+The kernel scores rows in place at a fixed stride, and a variable-length format needs
+a decompression pass before any load coalesces. On HBM fixed rate wins. On PCIe,
+compressing fp32 and decompressing on the device would cut the streamed copy by the
+ratio; that is a streamed-scope experiment I have not run.
 
 \textbf{Is the certificate a guarantee under floating point?}\\
 In exact arithmetic, yes. The fp32 encoder adds a term of order $d\,2^{-24}$ per score
 that the validation predicate includes; the measured worst error was 12\% of $\delta$,
-so the margin is large. The window widths were computed without the term and I report
-that.
+so the margin is large. The window widths were computed without the term and I say so.
 
 \textbf{Why keep the tree kernel?}\\
-It is the proposal's design and the course's shared-memory pattern. Its byte traffic
-is within 2\% of the warp kernel's, so the measured gap isolates the cost of barriers,
-shared-memory round trips and a second launch on a memory-bound kernel. It is an
-ablation row, not an arm under optimization.
-
-\textbf{Isn't ``needle in a haystack'' an LLM benchmark?}\\
-The original is: the whole haystack sits in the model's context. I use it for the
-step before: when the haystack is a vector store, the needle must survive the index
-first. The registered study for the final plants three-part answers spread across the
-embedding space and measures which part the index drops, with the certified scan as
-ground truth and no LLM in the loop.
-
-\textbf{How was AI used?}\\
-As disclosed in the acknowledgment: Claude Code produced the first draft of the text
-and generated the benchmark and analysis code to my specification. I set the design,
-submit the GPU jobs, check every number against the raw CSV, and I am responsible for
-the content.
+It is the proposal's design and the course's shared-memory pattern. Its traffic is
+within 2\% of the warp kernel's and it measured 5.6 times slower: the cleanest
+demonstration I have that a bandwidth-bound problem can be lost to latency.
 
 \section*{Glossary}
 
 \begin{description}[leftmargin=3.0cm,style=sameline,itemsep=1pt,font=\sffamily\bfseries\small]
-  \item[arithmetic intensity] Flops per byte moved; sets which roof applies.
+  \item[arithmetic intensity] Operations per byte moved; decides which roof applies.
+  \item[bandwidth-bound] Time set by bytes delivered, not by arithmetic.
   \item[certified window] The candidates the bound cannot exclude; rescored in fp32.
-  \item[coalescing] A warp's 32 loads to contiguous addresses served as one transaction.
+  \item[coalescing] A warp's 32 loads to adjacent addresses served as one transaction.
   \item[$\delta$] $\varepsilon\lVert q\rVert_1$, the bound on a coarse score's error.
-  \item[exception] An element outside $\pm127$ bins, kept exactly in a host-side list.
-  \item[HNSW] Hierarchical navigable small world graph; greedy beam search with effort efSearch.
-  \item[launch constant $t_0$] Fixed cost per kernel launch, measured by an empty kernel.
+  \item[entropy] The fewest bits per value any lossless coder can reach.
+  \item[exception] An element outside $\pm127$ bins, kept exactly on the host.
+  \item[HNSW] The usual index: a graph of near neighbours, searched greedily with effort efSearch.
+  \item[I2F] Integer-to-float conversion; quarter-rate on sm\_90.
+  \item[latency] Time for one memory request to return; hidden only by many in flight.
+  \item[launch constant $t_0$] Fixed cost per kernel launch.
+  \item[NUMA] Each CPU socket has its own memory; the GPU is wired to one of them.
   \item[pinned memory] Page-locked host memory the DMA engine addresses directly.
   \item[recall@$k$] Share of the true $k$ nearest neighbours an index returns.
   \item[resident / streamed] Scopes: data already on the device, or copied per query.
-  \item[ridge point] Peak flops over peak bandwidth; below it a kernel is memory-bound.
-  \item[scope] Which phases a reported time includes: kernel, resident or streamed.
+  \item[ridge point] Peak operations over peak bandwidth; below it a kernel is memory-bound.
   \item[shard] One equal slice of the corpus scanned by one device.
-  \item[shuffle reduction] \code{\_\_shfl\_down\_sync} over five halvings, registers only.
+  \item[shuffle] A warp instruction that passes register values between lanes.
   \item[SZ] Error-bounded lossy compressor family: predict, quantize, entropy-code.
+  \item[two-order rule] A verdict needs the same outcome in both sweep orders.
+  \item[warp] 32 GPU threads that execute in lockstep.
 \end{description}
 
 \end{document}

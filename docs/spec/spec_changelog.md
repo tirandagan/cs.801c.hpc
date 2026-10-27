@@ -11,6 +11,7 @@ On 2026-10-06 the files were renamed when `ai_docs/docs/tiran_project/` became `
 | v1 | `spec_v1.md` | commit `26ede37`, moved in `c38324a` | superseded for the midterm; kept as the record of the original design |
 | v2 | `spec_v2.md` | 2026-10-04 | current, and the base that v3 amends |
 | v3 | `spec_v3_delta.md` | approved 2026-10-05 | current, as a delta over v2: §1, §16, §20 and §25 change, the rest is read from v2 |
+| v4 | `spec_v4_delta.md` | drafted 2026-10-27, not yet approved | a delta over v3: §16, §17, §20 and §25 change (C14, C15) |
 
 ## v1 → v2 (2026-10-04)
 
@@ -59,3 +60,31 @@ column of the results CSV changes.
 **Status.** Approved by the author on 2026-10-05, with the thresholds of H8 kept as written. The
 pointers in `CLAUDE.md` are updated. The commit `spec-v3 C13` is the author's to make. The branch
 `spec-update/2026-10-05` was not created, because another session was working in the same tree.
+
+## v3 → v4 (drafted 2026-10-27)
+
+Asked for by the author on 2026-10-27: the index's time per query is "a critical metric" for the
+paper, and the window width should come with a rule that relates it to K. The tasks that build the
+changes are `../tasks/009_add_hnsw_query_timing_jarvis.md` (C14) and work package A of
+`../tasks/011_build_gpu_selection_pipeline.md` (C15). IDs continue from C13. Task 011's later
+changes (device selection, real corpora on the device, query batches, N = 10^7) are reserved as
+C16 onwards and are not part of v4.
+
+| ID | Cat. | v3 | v4 | Change | Reason | Evidence |
+|---|---|---|---|---|---|---|
+| C14 | 🟡 | §16, §17, §20, §25 | §16, §17, §20, §25 | The index comparator of C13 is also timed: build A of the HNSW index and the IVF-Flat index, rebuilt in job C3 on a `gpu-h100sxm` node, searched on one core of the GPU's NUMA node, one query per call. Three results file kinds are added; the efSearch grid is widened to H8's, ANN-Benchmarks' and the window check's efforts, and nprobe to 1,000. H8 gains clause (c) | A reader's first question is what the index costs at each accuracy, on the machine whose GPU ran the scan. The laptop times of the window-check note span two machines and are not paper numbers | `../research/2026-10-27_hnsw_window_check/README.md`; `../research/2026-10-27_hnsw_benchmark_search/README.md` §2, §7; `midterm_predictions.md` H8 (c) |
+| C15 | 🟡 | §16, §25 | §16, §25 | H10 added: the certified window measured at K ∈ {1, 2, 5, 10, 20, 50, 100} on the 10^4, 10^5 and 10^6 corpora, against the model W_cert ≈ K·e^{2δλ} of `midterm_predictions.md` §5, with a capacity table for a fixed-size buffer | The author asked whether W ≈ r·K holds ("9.5 × K" at K = 10). The recorded K = 10 and K = 100 summaries suggest it does at the median; a rule needs more K, more N and a per-query test of the model | `../../results/offline/window_rows1000000_chosen_summary.csv`; `midterm_predictions.md` §5, H10 |
+
+**Gate for C14 and C15.** Neither changes a file under `src/`, `include/`, `Makefile` or `jobs/c0`
+to `c2`, so the binary that ran C1 is unchanged and the `make` and `--validate` gate is not
+applicable. `ruff` and `mypy` on `analysis/` are the gates that apply, inside the two tasks. C14 adds
+`jobs/c3_hnsw_time.sbatch`, which `measurement-auditor` reviews before the author submits it.
+
+**Baselines.** No timing-relevant requirement of the GPU benchmark changes, so no experiment
+baseline goes stale. No column of the results CSV changes.
+
+**Status.** Drafted 2026-10-27. Both changes need the author's approval, and their predictions
+(H8 (c), H10) must be committed before the data they judge exists: H8 (c) before job C3 is
+submitted, H10 before the window study runs at the new K. The branch `spec-update/2026-10-27` is not
+created, because other sessions have uncommitted work in the same tree; the commits go to `main`
+with the prefixes `spec-v4 C14:` and `spec-v4 C15:` on the author's word.

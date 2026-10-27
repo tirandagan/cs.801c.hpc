@@ -703,6 +703,33 @@ holds the section 8 predictions. The scripts were unchanged since the measuremen
 is the one time a measurement job was submitted by Claude rather than by the author, and it is
 recorded here so the run header's `job_id` can be traced to it.
 
+**Jobs C1 and C2 ran on 2026-10-15** (1203713 and 1203714, both on g011, commit `f574f18`), pulled
+and ingested on 2026-10-20. C1: `VALIDATION=PASS`, `placement=local` (CPUs 16-31), calibration and
+both sweep orders complete, 1,560 rows each. C2: `VALIDATION=PASS`, `placement=SPLIT` (the
+allocation was cores 0-7 and 32-39; C2 holds no CPU rows, so this excludes nothing), 390 rows.
+Verdicts from the readers: H1 refuted (R(10^6) = 2.35 against a model 3.97; the fp32 kernel is
+within 1.2% of the bytes model at every shard size, the int8 kernel 70% above it), H2 unresolved
+(order A holds, order B refuted at N = 3×10^5 in both formats, where the 16-thread CPU rows of that
+order were two to four times slower than in order A), H6 holds (executed within 0.2% of the sum),
+H7 holds (efficiency 0.95 fp32, 0.89 int8). The paper now defines 168 keys; only the H8 keys of
+Task 008 are pending.
+
+Two defects of the record, found on these files and left in place (results files are immutable):
+
+- **`cpus_allowed` is cut at its first `-`.** The column and the run header hold `16` where the
+  process's list was 16-31 (C1) and `0` for 0-7,32-39 (C2). `read_cpus_allowed()` in `main.cpp`
+  reads `/proc/self/status` whole, so the cause is not yet known. The job log's `bind_command=`
+  line and the binary's own `placement=` verdict carry the list, and `analysis/gpu_keys.py`
+  reads those instead (`read_placement`, 2026-10-20). Find and fix the cause before the final;
+  the schema does not change.
+- **Order B's 16-thread CPU rows at N = 3×10^5 are noisy** (fp32 median 53.7 ms against 14.3 ms
+  in order A, int8 35.7 ms against 4.2 ms), and order A's int8 row at 3×10^6 (97 ms, minimum
+  41.9 ms). The job had the whole node; the cause is not recorded. This is what makes H2
+  unresolved under rule 4.
+
+The platform table of the paper is now read from the C1 job log (`read_log_facts`), and `cap.*`
+from the device memory in the run header.
+
 **To continue on a machine with CUDA.** The build commands are in the comment at the top of the
 `Makefile`. In short:
 

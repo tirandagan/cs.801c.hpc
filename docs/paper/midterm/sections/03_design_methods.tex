@@ -71,12 +71,18 @@ $3\times10^{-5}$, so strictly the bound holds with $\delta$ enlarged by that fac
 the element errors are roughly uniform on $[-\varepsilon, \varepsilon]$, the
 root-mean-square of the score error is $\varepsilon/\sqrt{3}$.
 
-\textbf{Certified window.} Let $\tilde{s}_{(K)}$ be the $K$-th largest coarse score. The
-$K$ candidates at or above it have exact scores of at least $\tilde{s}_{(K)} - \delta$.
-A candidate whose coarse score is below $\tilde{s}_{(K)} - 2\delta$ has an exact score
-below that value and therefore cannot belong to the exact top $K$. We call the set of
+\textbf{Certified window.} The window follows from~\eqref{eq:bound} in two steps. Let
+$\tilde{s}_{(K)}$ be the $K$-th largest coarse score. The $K$ candidates at or above it
+all have exact scores of at least $\tilde{s}_{(K)} - \delta$, so the $K$-th largest
+exact score is at least $\tilde{s}_{(K)} - \delta$. A member of the exact top $K$
+therefore has an exact score of at least $\tilde{s}_{(K)} - \delta$, and its coarse
+score is at least $\tilde{s}_{(K)} - 2\delta$. A candidate whose coarse score is below
+$\tilde{s}_{(K)} - 2\delta$ cannot belong to the exact top $K$. One $\delta$ covers the
+uncertain cutoff and the other covers the candidate's own score. We call the set of
 candidates at or above $\tilde{s}_{(K)} - 2\delta$ the certified window and write its
-size as $W_{\mathrm{cert}}$ (Fig.~\ref{fig:window}). Rescoring the window in
+size as $W_{\mathrm{cert}}$ (Fig.~\ref{fig:window}). The width is not a parameter we
+choose. It is the number of candidates whose coarse scores fall inside that band, so it
+depends on how closely the scores of each query crowd below the $K$-th. Rescoring the window in
 \code{fp32} returns the top $K$ that a full \code{fp32} scan would return. We also
 report $W_{99}$, the window that was
 large enough for 99\% of the queries in our data. The first is a guarantee and the second

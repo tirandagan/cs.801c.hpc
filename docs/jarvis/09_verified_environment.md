@@ -135,6 +135,7 @@ These numbers are hardware facts and plumbing checks, never benchmark results.
 | PCIe | Gen 5 x16 max and current |
 | State | ECC on, persistence on, MIG off, compute mode Default, power limit 700 W |
 | Copy engines | `asyncEngineCount = 5` |
+| Profiling counters | **Admin only**: `RmProfilingAdminOnly: 1` (read on g012, 2026-10-20), so `ncu` and `nsys --gpu-metrics-devices` are refused (`ERR_NVGPUCTRPERM`) unless HPC support changes it. `nsys` CUDA tracing needs no counters. Nsight Compute 2025.3.1 and Systems 2025.3.2 come from `cuda13.0/nsight/13.0.2` (`/cm/shared/apps/cuda13.0/visual-tools/13.0.2/bin/`); `cuda12.8` has no nsight module |
 
 ### Host (g013)
 

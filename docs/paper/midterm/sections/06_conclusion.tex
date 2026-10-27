@@ -10,7 +10,9 @@ guarantees the exact top ten, and the rest of the SZ pipeline would add a factor
 \result{h5.gain.n1e6}. The fixed-rate code gives up that factor so that it can be
 scored in place. The timed runs address the first question. At $N = 10^6$ the 8-bit
 scan ran \result{h1.ratio.n1e6} times faster than the full-precision scan, and H1
-\result{h1.verdict.s}. For data streamed from the host, H2 \result{h2.verdict.s}. Four
+\result{h1.verdict.s}: the model held for \code{fp32} and the 8-bit kernel ran slower than
+its bytes predict. For data streamed from the host, H2 \result{h2.verdict.s}, because the
+two sweep orders disagreed at one size. Four
 GPUs scanned four shards at an efficiency of \result{h7.eff.int8}, and H7
 \result{h7.verdict.s}.
 

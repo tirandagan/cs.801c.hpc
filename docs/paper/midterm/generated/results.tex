@@ -11,13 +11,15 @@
 % [PENDING: <key>] marker while the key is undefined.
 %
 \defresult{cal.bd2h}{55.3~GB/s}
-\defresult{cal.bd2h.ci}{55.34 to 55.35~GB/s}
+\defresult{cal.bd2h.ci}{55.336 to 55.342~GB/s}
 \defresult{cal.bh2d}{55.4~GB/s}
 \defresult{cal.bh2d.ci}{55.39 to 55.41~GB/s}
 \defresult{cal.bread}{3.20~TB/s}
-\defresult{cal.bread.ci}{3.203 to 3.205~TB/s}
-\defresult{cal.t0}{4.64~\ensuremath{\mu}s}
-\defresult{cal.t0.ci}{4.61 to 4.70~\ensuremath{\mu}s}
+\defresult{cal.bread.ci}{3.202 to 3.205~TB/s}
+\defresult{cal.t0}{4.67~\ensuremath{\mu}s}
+\defresult{cal.t0.ci}{4.54 to 4.70~\ensuremath{\mu}s}
+\defresult{cap.fp32}{13.8 million}
+\defresult{cap.int8}{55.4 million}
 \defresult{data.queries}{1{,}000}
 \defresult{data.rows.n1e4}{9{,}897}
 \defresult{data.rows.n1e5}{99{,}000}
@@ -26,6 +28,48 @@
 \defresult{eps.delta}{0.0216}
 \defresult{eps.sigmabins}{17.4}
 \defresult{eps.value}{\ensuremath{6.99\times10^{-4}}}
+\defresult{h1.dev.fp32.max}{1.2\%}
+\defresult{h1.dev.fp32.max.a}{1.2\%}
+\defresult{h1.dev.fp32.max.b}{1.1\%}
+\defresult{h1.dev.fp32.min}{0.1\%}
+\defresult{h1.dev.fp32.min.a}{0.1\%}
+\defresult{h1.dev.fp32.min.b}{0.2\%}
+\defresult{h1.dev.int8.max}{70.3\%}
+\defresult{h1.dev.int8.max.a}{70.1\%}
+\defresult{h1.dev.int8.max.b}{70.3\%}
+\defresult{h1.dev.int8.min}{68.5\%}
+\defresult{h1.dev.int8.min.a}{68.5\%}
+\defresult{h1.dev.int8.min.b}{69.2\%}
+\defresult{h1.dev.max}{70.3\%}
+\defresult{h1.dev.max.a}{70.1\%}
+\defresult{h1.dev.max.b}{70.3\%}
+\defresult{h1.dev.resident.max}{88.9\%}
+\defresult{h1.dev.resident.max.a}{86.1\%}
+\defresult{h1.dev.resident.max.b}{88.9\%}
+\defresult{h1.ratio.model.n1e6}{3.97}
+\defresult{h1.ratio.n1e3}{1.08}
+\defresult{h1.ratio.n1e3.a}{1.08}
+\defresult{h1.ratio.n1e3.b}{1.06}
+\defresult{h1.ratio.n1e6}{2.35}
+\defresult{h1.ratio.n1e6.a}{2.35}
+\defresult{h1.ratio.n1e6.b}{2.34}
+\defresult{h1.ratio.n1e6.ci}{2.34 to 2.35}
+\defresult{h1.ratio.n1e6.ci.a}{2.34 to 2.35}
+\defresult{h1.ratio.n1e6.ci.b}{2.344 to 2.345}
+\defresult{h1.verdict}{Refuted}
+\defresult{h1.verdict.s}{is refuted}
+\defresult{h2.placement}{16 cores on the GPU's NUMA node (CPUs 16--31)}
+\defresult{h2.rel.max}{389}
+\defresult{h2.rel.max.a}{119}
+\defresult{h2.rel.max.b}{389}
+\defresult{h2.rel.min}{0.242}
+\defresult{h2.rel.min.a}{0.881}
+\defresult{h2.rel.min.b}{0.242}
+\defresult{h2.resident.rel.n1e6}{0.0424}
+\defresult{h2.resident.rel.n1e6.a}{0.0424}
+\defresult{h2.resident.rel.n1e6.b}{0.0423}
+\defresult{h2.verdict}{Unresolved}
+\defresult{h2.verdict.s}{is unresolved}
 \defresult{h3.pairs.n1e5}{\ensuremath{9.90\times10^{7}}}
 \defresult{h3.pairs.n1e6}{\ensuremath{9.99\times10^{8}}}
 \defresult{h3.rms.max}{1.000}
@@ -78,6 +122,47 @@
 \defresult{h5.verdict}{Holds}
 \defresult{h5.verdict.s}{holds}
 \defresult{h5.zstdfp32.max}{1.20}
+\defresult{h6.breakeven.n1e6}{12}
+\defresult{h6.breakeven.n1e6.a}{12}
+\defresult{h6.breakeven.n1e6.b}{12}
+\defresult{h6.device.n1e6}{960~\ensuremath{\mu}s}
+\defresult{h6.device.n1e6.a}{960~\ensuremath{\mu}s}
+\defresult{h6.device.n1e6.b}{960~\ensuremath{\mu}s}
+\defresult{h6.diff.n1e6}{0.2\%}
+\defresult{h6.diff.n1e6.a}{0.2\%}
+\defresult{h6.diff.n1e6.b}{0.2\%}
+\defresult{h6.diff.n3e6}{0.1\%}
+\defresult{h6.diff.n3e6.a}{0.1\%}
+\defresult{h6.diff.n3e6.b}{0.1\%}
+\defresult{h6.exec.n1e6}{11.23~ms}
+\defresult{h6.exec.n1e6.a}{11.23~ms}
+\defresult{h6.exec.n1e6.b}{11.22~ms}
+\defresult{h6.rel.fp32.n1e6}{556.8\%}
+\defresult{h6.rel.fp32.n1e6.a}{556.8\%}
+\defresult{h6.rel.fp32.n1e6.b}{555.9\%}
+\defresult{h6.select.n1e6}{10.2~ms}
+\defresult{h6.select.n1e6.a}{10.2~ms}
+\defresult{h6.select.n1e6.b}{10.2~ms}
+\defresult{h6.sum.n1e6}{11.21~ms}
+\defresult{h6.sum.n1e6.a}{11.21~ms}
+\defresult{h6.sum.n1e6.b}{11.20~ms}
+\defresult{h6.verdict}{Holds}
+\defresult{h6.verdict.s}{holds}
+\defresult{h7.eff.fp32}{0.95}
+\defresult{h7.eff.int8}{0.89}
+\defresult{h7.verdict}{Holds}
+\defresult{h7.verdict.s}{holds}
+\defresult{h7.weak.rel}{1.07}
+\defresult{platform.cores}{16 cores, the GPU's NUMA node (CPUs 16--31), bound with numactl, memory on the same node}
+\defresult{platform.cpu}{Intel Xeon Platinum 8462Y+, 2 sockets of 32 cores}
+\defresult{platform.cuda}{12.8}
+\defresult{platform.cxx}{GCC 13.1.0}
+\defresult{platform.driver}{580.82.07}
+\defresult{platform.flags}{\texttt{-O3 -std=c++17 -arch=sm\_90 -lineinfo -Xcompiler -Wall,\allowbreak{}-Wextra,\allowbreak{}-march=sapphirerapids,\allowbreak{}-fopenmp}; link \texttt{-lgomp}}
+\defresult{platform.gpu}{NVIDIA H100 80GB HBM3}
+\defresult{platform.link}{PCIe Gen5 x16}
+\defresult{platform.mem}{503 GB on the node, 64 GB allocated to the job}
+\defresult{platform.os}{Rocky Linux release 9.3 (Blue Onyx), kernel 5.14.0-284.11.1.el9\_2.x86\_64}
 \defresult{red.b1.bytes}{192}
 \defresult{red.b1.delta}{none}
 \defresult{red.b1.ratio}{32}
@@ -108,3 +193,6 @@
 \defresult{red.sz3.ratio}{5.10}
 \defresult{red.szx.bytes}{3{,}691}
 \defresult{red.szx.ratio}{1.66}
+\defresult{tree.rel.n1e5}{5.62}
+\defresult{tree.rel.n1e5.a}{5.62}
+\defresult{tree.rel.n1e5.b}{5.63}

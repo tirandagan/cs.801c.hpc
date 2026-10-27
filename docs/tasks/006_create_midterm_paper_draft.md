@@ -25,6 +25,9 @@
 | **006** (this file) Paper draft, figures, results pipeline | **In progress.** State on 2026-10-05: a full draft of every section builds, with the offline results in and the GPU keys pending; the status line above has the detail | Phases 4 and 5 once 005's jobs have run | 2, then 3 |
 | [007](007_create_proposal_deck_v3.md) Proposal deck v3 | Approved, **not started** | Implement when you want the revised proposal presented; needs 003 only, no results | any time after 1 |
 | [008](008_add_index_recall_comparator.md) Index recall comparator (H8) | **In progress.** Approved 2026-10-05. Spec v3 (change C13) and H8 are committed (`0fff431`). Phases 1 and 2 done: library, typed wrapper, study module, and a pilot on the 10^5 corpus with every instrument check passing | Say proceed for the 10^6 run on the laptop. It is context for H4, not a contribution, and first on the cut order | after 004; never ahead of job C0 |
+| [009](009_add_hnsw_query_timing_jarvis.md) HNSW query timing on a JARVIS node | Created 2026-10-27, **awaiting A/B/C**. Needs spec change C14 and job C3 | Choose A, B, C or D | after 008 Phase 3 |
+| [010](010_build_iwbdr6_ieee_paper.md) IWBDR-6 IEEE workshop paper | **Awaiting approval** (created 2026-10-27). Ports this paper onto IEEE's conference template for IWBDR-6 at IEEE BigData 2026, due 30 Oct AoE: 10 pages including references, reframed for data-reduction reviewers | A/B/C on Task 010, then its §2 decisions (framing; whether 008's 10^6 run goes first) | after C0 to C2 (done); 008 Phase 3 first if chosen |
+| [011](011_build_gpu_selection_pipeline.md) GPU selection pipeline and use-case map (final) | Created 2026-10-27, **awaiting A/B/C**. Freezes C1 as experiment 001's baseline; needs spec changes C15 to C18 and jobs C4, C5 (and C6 in a follow-on task) | Decide D1, D5, D6 and the arm names; its window rule (WP-A) can start on the laptop at once | after C1; WP-D after 009 |
 
 ```
 003 ──┬──► 004 ───────────────┐

@@ -34,7 +34,7 @@ were written against v1 (see "Known stale content" at the bottom).
 says which task files to implement and in what order, lists every deviation from the original
 proposal, and indexes the research files. Midterm report is due about 2026-10-17; the talk is
 2026-10-20. `README.md` (root) and `docs/README.md` are the human-facing maps of the repository,
-written for the co-author, Stephane Morcos Douaihy; `docs/README.md` also holds the old→new path
+written for a reader new to it; `docs/README.md` also holds the old→new path
 table for the 2026-10-06 reorganization (`ai_docs/` became `docs/`, `report/midterm/` became
 `docs/paper/midterm/`), which is how to read the old paths still inside `results/` and git history.
 

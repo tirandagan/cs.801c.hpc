@@ -105,12 +105,24 @@ exact search over a shard, the largest deviation of measured from modeled time w
 \code{resident} scope. At $N = 10^6$ the \code{fp32}-to-\code{int8} kernel ratio was
 \result{h1.ratio.n1e6} (95\% interval \result{h1.ratio.n1e6.ci}), where the model gives
 \result{h1.ratio.model.n1e6}. At $N = 10^3$, where the launch constant dominates, the
-ratio was \result{h1.ratio.n1e3}, and H1 \result{h1.verdict.s}.
+ratio was \result{h1.ratio.n1e3}, and H1 \result{h1.verdict.s}. The verdict comes from
+one format. The \code{fp32} kernel stayed within \result{h1.dev.fp32.max} of the model at
+every shard size, so the bytes model describes the format it was calibrated on. The
+\code{int8} kernel ran between \result{h1.dev.int8.min} and \result{h1.dev.int8.max} above
+its model at those sizes. Reading a quarter of the bytes did not take a quarter of the
+time, so something other than bytes limits the 8-bit scan. We did not profile it, and we
+report the cause as not tested.
 
 In the \code{streamed} scope, the GPU's time relative to \code{cpu\_simd\_omp} at 16
 threads ranged from \result{h2.rel.min} to \result{h2.rel.max} over the sweep and both
 formats. With the CPU threads placed on \result{h2.placement}, H2
-\result{h2.verdict.s}. When the data is already resident on the device, the same
+\result{h2.verdict.s}. The two sweep orders disagree. In order A the ratio never fell
+below \result{h2.rel.min.a}, so the CPU was never beaten. In order B it fell to
+\result{h2.rel.min.b} at $N = 3\times10^5$, in both formats, because the 16-thread CPU
+rows of that order ran far slower there than their counterparts in order A while the GPU
+rows did not move. The job held the whole node and the log records no other tenant, so we
+cannot name the cause, and by our rule the verdict stays open rather than counting one
+order. When the data is already resident on the device, the same
 comparison gives \result{h2.resident.rel.n1e6} at $N = 10^6$, which shows how much the
 conclusion depends on the scope. At its single measured point the tree kernel took
 \result{tree.rel.n1e5} times as long as \code{gpu\_warp} in the \code{kernel} scope.
@@ -286,8 +298,13 @@ executed time was \result{h6.exec.n1e6} and the sum of the seven timed phases wa
 inside the same run, so this difference is the time the pipeline spends between them. At $N = 3\times10^6$ the
 difference was \result{h6.diff.n3e6}, so H6 \result{h6.verdict.s}. Compared with a single
 \code{fp32} scan in the \code{resident} scope, the pipeline took
-\result{h6.rel.fp32.n1e6} of the time. Widening the window to
-\result{h6.breakeven.n1e6} candidates removed that advantage.
+\result{h6.rel.fp32.n1e6} of the time, and one phase accounts for it. Selecting the
+window on the host, one thread over $N$ coarse scores, took \result{h6.select.n1e6} of
+the \result{h6.exec.n1e6}. The five device phases, the scan, the two copies, the window
+upload and the rescore, sum to \result{h6.device.n1e6}, less than the scan they are
+compared with. The pipeline is slower than a plain scan because its selection runs on
+the host, not because of anything the device does, and selecting on the device is the
+change this measurement argues for.
 
 % ----------------------------------------------------------------------------- IV-E
 \subsection{Shard Scan on Several GPUs (H7)}

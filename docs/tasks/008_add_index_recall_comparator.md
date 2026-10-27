@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 10, 11 of `python_task_template.md`; section 3 skipped, the approach was decided with the author on 2026-10-05; section 7 does not apply, the GPU results CSV is not touched)
 **Created:** 2026-10-05
-**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phases 1 and 2 are complete** (2026-10-05). **Gate opened:** the author committed H8 in `0fff431` (2026-10-05 11:47), before any index was built on corpus data, and the pilot ran after it. Next: Phase 3, the 10^6 run, on the author's "proceed"
+**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phases 1 and 2 are complete** (2026-10-05). **Gate opened:** the author committed H8 in `0fff431` (2026-10-05 11:47), before any index was built on corpus data, and the pilot ran after it. **Phase 3 done 2026-10-27:** H8 (a) invalid by its recall floor (build B 0.8974 < 0.90; build A holds), H8 (b) holds. Next: Phase 4 on the author's "proceed", and the author's decision on the registered consequence for the paper
 **Spec baseline:** `docs/spec/spec_v3_delta.md` (approved 2026-10-05, not yet committed; a delta over v2, commit `636869a`)
 **Roadmap phase:** roadmap not yet generated; an addition to the offline study of Task 004
 **Decision record:** [dossier section 8](../literature/related_work.md) (the literature verdict), [spec change log, C13](../spec/spec_changelog.md), [predictions file, H8 and its section 9 entry](../spec/midterm_predictions.md)
@@ -380,9 +380,32 @@ runs on JARVIS. The author commits H8 and approves each gate.
 
 ### Phase 3: The 10^6 run
 
-- [ ] **3.1** Parts `hnsw_a`, `hnsw_b`, `ivf`, one process each, under `nohup`.
-- [ ] **3.2** `--summarise`: the summary file and `results/offline/VERDICT_H8.md`, with the verdicts
+- [x] **3.1** Parts `hnsw_a`, `hnsw_b`, `ivf`, one process each, under `nohup`. ✓ 2026-10-27, on the
+  author's "proceed" of that day (18:49 to 18:56, laptop, FAISS 1.15.1, 18 threads). Every gate
+  passed: ten hits for every query, largest FP32 score difference 1.01e-7 (HNSW) and 1.38e-7 (IVF),
+  no query differing by row identity. Builds took 87 s (A), 119 s (B) and 28 s (IVF). Build A's
+  graph hash `957c2ed81ab9…` equals the window-check build's. Files:
+  `results/offline/ann_rows1000000_{hnsw_a,hnsw_b,ivf}.{csv,json}`.
+- [x] **3.2** `--summarise`: the summary file and `results/offline/VERDICT_H8.md`, with the verdicts
   of (a) and (b) by the registered rules, both builds, and the limits of what was measured.
+  ✓ 2026-10-27. **H8 (a): invalid** by its registered instrument floor. Build A holds (411 of 1,000
+  queries miss at efSearch 40, Wilson 38.1% to 44.2%, mean recall 0.9031). Build B misses on 415
+  (38.5% to 44.6%), but its mean recall is 0.8974, below the floor of 0.90
+  (`config.ANN_INSTRUMENT_RECALL_FLOOR`), and the rule reports (a) as invalid when either build is
+  below it. **H8 (b): holds** in both builds (fewest misses 105 and 103, at efSearch 640).
+  - *Re-examination the floor requires (metric, parameters, row mapping), 2026-10-27:* both sidecars
+    record `IndexHNSWFlat`, inner product, M = 16, efConstruction = 64. Build B adds the corpus in
+    `default_rng(810).permutation` order, and its gate searched the index's own stored vectors
+    through the same row map with no query differing by row identity and every FP32 score within
+    0.0014 of its tolerance. So the metric, the parameters and the row map are as registered. No
+    fault was found, and build B's recall is 0.006 below build A's. The verdict stays "invalid":
+    the rule does not depend on what the re-examination finds, and no threshold is changed after
+    the data.
+  - *Registered consequence* (`midterm_predictions.md`, H8): "If the gate fails, or (a) is refuted or
+    invalid: the paper carries one sentence in its threats and no result paragraph." How the
+    midterm-derived IWBDR-6 paper (Task 010) and Phase 7 below handle this is the author's decision;
+    any departure from the registered consequence is logged in section 9 of the predictions file
+    before the text is written.
 
 ### Phase 4: Numbers into the pipeline
 

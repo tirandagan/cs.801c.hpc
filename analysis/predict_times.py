@@ -264,11 +264,9 @@ def notes(calibration: Calibration, gpu_index: int) -> str:
         f"Model inputs, as rows of the calibration file: t0 = {config.MODEL_T0}, "
         f"B_read = {config.MODEL_B_READ} for both formats (predictions file, "
         "section 9, 2026-10-05),",
-        f"B_h2d = {config.MODEL_B_H2D}, B_d2h = {config.MODEL_B_D2H}. The "
-        "predictions file measures copies of 256 MiB and 1 GiB and does not say "
-        "which the model uses;",
-        "the 1 GiB rows are used here (analysis/config.py, MODEL_B_H2D and "
-        "MODEL_B_D2H). Enter that choice in section 9 before job C0 is submitted.",
+        f"B_h2d = {config.MODEL_B_H2D}, B_d2h = {config.MODEL_B_D2H} (the 1 GiB "
+        "copy rows, registered in section 9 on 2026-10-05; analysis/config.py, "
+        "MODEL_B_H2D and MODEL_B_D2H).",
     ]
     if len(devices) > 1:
         lines.append(

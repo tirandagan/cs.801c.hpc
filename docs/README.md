@@ -31,7 +31,7 @@ Each document has one of four statuses:
 | [`course/`](course/) | The course's requirements and taught principles | Current |
 | [`spec/`](spec/) | The specification (three versions), its change log, and the pre-registered predictions | v2 + v3 current, v1 superseded |
 | [`proposal/`](proposal/) | The September proposal deck and a readable extract of it | Frozen record |
-| [`paper/`](paper/) | The midterm paper and talk (LaTeX); the final paper will go beside it | Current |
+| [`paper/`](paper/) | The midterm paper and talk (LaTeX), and the IEEE venue paper with IEEE's conference template; the final paper will go beside them | Current |
 | [`literature/`](literature/) | Every reference we cite, each checked at its source | Current |
 | [`research/`](research/) | Dated research records: the design debate and the prior-art search | Frozen records |
 | [`jarvis/`](jarvis/) | How to use JARVIS, the Stevens GPU cluster | Current |
@@ -51,6 +51,7 @@ Each document has one of four statuses:
 | --- | --- | --- |
 | `spec_v2.md` | The benchmark specification: six implementations, the sweep, the 8-bit quantizer, the CSV schema, the timing rules. The single source of truth. | Current |
 | `spec_v3_delta.md` | A delta on v2 (sections 1, 16, 20, 25 only): adds an offline index-recall comparator and hypothesis H8. Touches nothing in the GPU benchmark. | Current |
+| `spec_v4_delta.md` | A delta on v3 (sections 16, 17, 20, 25): times the index on a JARVIS core (C14, H8 clause c) and adds the window-width rule (C15, H10). Touches nothing in the GPU benchmark. | Draft, awaiting the author's approval (2026-10-27) |
 | `spec_v1.md` | The original specification from the September proposal (was named `…_spec_final.md`, though it is the first version) | Superseded |
 | `spec_changelog.md` | What changed from v1 to v2 to v3, change by change (C1 to C13), and why | Current |
 | `midterm_predictions.md` | Hypotheses H1 to H8 with numeric refutation thresholds, committed to git before any timed run. Its commit history is part of the evidence: thresholds are never changed after the data they judge has been seen. | Current, append-only |
@@ -86,6 +87,16 @@ Build with `make pdf` (paper) or `make talk` (talk script) in this folder; TeX L
 | `draft_2026-10-05.pdf` | An earlier compiled snapshot, from 2026-10-05 | Frozen record |
 | `Makefile`, `latexmkrc`, `.gitignore` | Build setup. `main.pdf` itself is not in git; build it. | Current |
 
+### `paper/ieee/`
+
+The paper for submission to [IWBDR-6](https://mercury-hpg.github.io/IWBDR-6/), the 6th International
+Workshop on Big Data Reduction at IEEE BigData 2026: due 30 October 2026 (Anywhere on Earth), 6 or
+10 pages including references, no appendix, single-blind. The draft itself is not written yet.
+
+| File | What it is | Status |
+| --- | --- | --- |
+| `template/` | IEEE's LaTeX conference template, unmodified: the sample `IEEE-conference-template-062824.tex` (template version of 2024-06-27) with its PDF and `fig1.png`, `IEEEtran.cls` V1.8b, and `IEEEtran_HOWTO.pdf`, the class manual. Downloaded 2026-10-27 from the "Template (ZIP)" link on [IEEE's template page](https://www.ieee.org/conferences/publishing/templates). The class file matches TeX Live 2026's copy apart from line endings. | Source material, never edited |
+
 ### `literature/`
 
 | File | What it is | Status |
@@ -102,6 +113,9 @@ disagrees with the current spec, the spec wins, and a later record wins over an 
 | --- | --- |
 | `2026-10-04_midterm_debate/` | Why spec v1 became spec v2. Five position papers (IEEE reviewer, GPU literature, retrieval literature, course fit, feasibility), three debate rounds, a tally, the verdict (`40_verdict.md`) and the approved plan (`50_approved_plan.md`). |
 | `2026-10-06_novelty_search/` | The prior-art search: what in the paper is new, the closest published work, wording fixes, and candidate IEEE venues. Start with `novelty_report.md` (also as PDF); the six numbered files are the search agents' reports. |
+| `2026-10-27_hnsw_window_check/` | Whether the H8 comparison was unfair because HNSW was judged on its top 10 while the scan rescored a window of 31: a LaTeX note (`hnsw_window_check.tex` and PDF) with a one-build FAISS HNSW follow-up at 10⁶ rows (rescoring HNSW's top 31 or 101, the rank, in-degree and efSearch needed for every missed neighbour) and laptop per-query HNSW times at efSearch 10 to 5,120, beside the C1 H100 times. Scripts and data inside. Not the registered H8 run of Task 008, and its HNSW times are laptop times, never paper numbers (Task 009 is the JARVIS timing). |
+| `2026-10-27_hnsw_benchmark_search/` | Which published HNSW and efSearch benchmarks fit our shape (ANN-Benchmarks, Katz's pgvector curves, cuVS Bench, VIBE, VectorDBBench, FAISS's own sweep), opened at source at page-summary depth, with a check showing that ANN-Benchmarks' `dbpedia-openai-1000k-angular` holds the same 1,000,000 documents as our corpus (embedded with ada-002, rows in another order), and proposals for Task 009. Nothing in it changes a task or the paper. |
+| `2026-10-20_pgvector_hardware/` | What hardware published pgvector HNSW numbers come from (Supabase add-ons, Katz's 64-vCPU AWS runs, AWS Aurora), opened at source, with the 20 October laptop pilot (FAISS HNSW and IVF against an exact scan at 10⁶ rows) placed against them. Context for slide 6 of the midterm deck; never a paper timing. |
 | `2026-10-15_index_recall_motivation/` | Whether "HNSW drops records an exact scan keeps" should become a focus: what the H8 pilot already shows, why the needle-in-a-haystack benchmarks test the generator and not the retriever, the hard-query and OOD literature, and a recommendation (motivation for the midterm, a registered H9 for the final). |
 
 ### `jarvis/`
@@ -126,11 +140,18 @@ line; section 0 of Task 006 is the task map that orders them.
 | `006_create_midterm_paper_draft.md` | In progress: full draft builds; GPU results pending |
 | `007_create_proposal_deck_v3.md` | Approved, not started |
 | `008_add_index_recall_comparator.md` | In progress: H8, the offline FAISS recall comparator |
+| `009_add_hnsw_query_timing_jarvis.md` | Awaiting approval: HNSW query time on a JARVIS core (job C3) |
+| `010_build_iwbdr6_ieee_paper.md` | Awaiting approval: the IWBDR-6 paper on IEEE's conference template, due 30 Oct 2026 |
+| `011_build_gpu_selection_pipeline.md` | Awaiting approval: selection on the GPU, the window-width rule, the real corpus on the GPU, the index comparison and the records × questions map (final project) |
 
 ### `experiments/`
 
-Empty until the first performance change after job C1. Each experiment gets a folder
-`NNN_short_name/` with `rollback.md`, `baseline.csv` and optional `notes.md`.
+Each experiment gets a folder `NNN_short_name/` with `rollback.md`, `baseline.csv` and optional
+`notes.md`.
+
+| Folder | What it is | Status |
+| --- | --- | --- |
+| `001_device_selection/` | Selection on the GPU (Task 011, WP-B). Job C1 frozen as its baseline: every timed row of the arms C4 re-measures, per-run medians and "within noise" bands, generated by `make_baseline.py`; `notes.md` holds the host-selection telemetry (92% of the 8-bit pipeline at 10^6, and a host-side disagreement between C1's two runs) | Planned; the change itself waits for the final |
 
 ## Conventions
 
