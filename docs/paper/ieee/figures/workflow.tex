@@ -10,7 +10,7 @@
 %     results/offline/workflow_sample_rows1000000.json.
 % The only typed values are design facts: 1,536 dimensions, bytes per value, K = 10, and
 % the gigabyte sizes, which are rows times bytes per row.
-\documentclass[tikz,border=6pt]{standalone}
+\documentclass[tikz,border=4pt]{standalone}
 \usepackage{newtxtext,newtxmath}
 \usepackage[scaled=0.86]{zi4}
 \usepackage{array}
@@ -26,7 +26,7 @@
 \makeatother
 \input{../../midterm/generated/results}
 \input{workflow_sample}
-\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\usetikzlibrary{arrows.meta,calc}
 
 % The palette of the paper's data figures (analysis/benchmark.mplstyle).
 \definecolor{fp}{HTML}{2F80D6}      % FP32
@@ -35,34 +35,38 @@
 \definecolor{ink}{HTML}{1F1F1F}
 \definecolor{muted}{HTML}{575757}
 \definecolor{rule}{HTML}{C8C8C8}
-\definecolor{wash}{HTML}{F5F5F5}
+\definecolor{wash}{HTML}{F4F4F4}
 
-\newcommand{\boxw}{3.25cm}
-\newcommand{\boxh}{5.15cm}
-\newcommand{\gap}{0.48cm}
-\newcommand{\sample}[1]{{\ttfamily\fontsize{5.9}{7.0}\selectfont #1}}
-\newcommand{\stat}[1]{{\fontsize{6.4}{7.6}\selectfont #1}}
+% Five boxes of 3.2 cm with gaps of 0.42 cm: 17.68 cm, inside IEEE's 18.1 cm text width.
+\newcommand{\boxw}{3.2cm}
+\newcommand{\boxh}{5.45cm}
+\newcommand{\pitch}{3.62}
+\newcommand{\stat}[1]{{\fontsize{6.3}{7.5}\selectfont #1}}
+\newcommand{\smp}{\fontsize{5.8}{6.8}\selectfont}
+% A sample block: an italic title line over one row of aligned values.
+\newcommand{\samplerow}[2]{%
+  \multicolumn{4}{@{}l@{}}{\textit{#1}}\\[-0.5pt]
+  #2 & \ldots\\[2pt]}
 
 \begin{document}
 \begin{tikzpicture}[
-  font=\fontsize{6.6}{7.9}\selectfont, color=ink,
+  font=\fontsize{6.4}{7.6}\selectfont, color=ink,
   stage/.style={draw=rule, line width=0.5pt, rounded corners=2pt, fill=white,
                 minimum width=\boxw, minimum height=\boxh, inner sep=0pt},
-  bar/.style={rounded corners=2pt, minimum width=\boxw, minimum height=0.55cm,
-              text=white, font=\fontsize{7.3}{8.4}\selectfont\bfseries, inner xsep=4pt,
-              align=left, text width=\boxw-8pt},
+  bar/.style={rounded corners=2pt, minimum width=\boxw, minimum height=0.52cm,
+              text=white, font=\fontsize{7.2}{8.4}\selectfont\bfseries, inner xsep=5pt,
+              align=left, text width=\boxw-10pt},
   body/.style={anchor=north west, text width=\boxw-10pt, align=left, inner sep=0pt},
   foot/.style={anchor=south, fill=wash, minimum width=\boxw-1pt, text width=\boxw-10pt,
-               inner xsep=4pt, inner ysep=3pt, align=left, rounded corners=1.5pt},
+               inner xsep=4.5pt, inner ysep=3pt, align=left, rounded corners=1.5pt},
   flow/.style={-{Stealth[length=5pt,width=4pt]}, line width=1.1pt, color=muted},
-  lane/.style={font=\fontsize{6.1}{7.2}\selectfont\itshape, color=muted, align=center,
-               text width=2.7cm},
+  lane/.style={font=\fontsize{6.0}{7.1}\selectfont\itshape, color=muted, align=center,
+               text width=2.9cm},
 ]
 
 % ---- the five stages ---------------------------------------------------------------------
-\foreach \i in {1,...,5} {
-  \node[stage] (s\i) at ({(\i-1)*(3.25+0.48)}, 0) {};
-}
+\foreach \i in {1,...,5}
+  \node[stage] (s\i) at ({(\i-1)*\pitch}, 0) {};
 \node[bar, fill=fp,    anchor=north] at (s1.north) {1\enspace Stored embeddings};
 \node[bar, fill=eight, anchor=north] at (s2.north) {2\enspace 8-bit SZ code};
 \node[bar, fill=eight, anchor=north] at (s3.north) {3\enspace Scan every row};
@@ -70,131 +74,133 @@
 \node[bar, fill=fp,    anchor=north] at (s5.north) {5\enspace Exact rescore};
 
 % 1. Stored embeddings ---------------------------------------------------------------------
-\node[body] at ($(s1.north west)+(5pt,-0.78cm)$) {%
-  \stat{\result{data.rows.n1e6} passages $\times$ 1{,}536 dims, FP32, unit length}\\[3pt]
-  \textit{\wfRowATitle}\\ \sample{\wfRowAFp\,\ldots}\\[2pt]
-  \textit{\wfRowBTitle}\\ \sample{\wfRowBFp\,\ldots}\\[2pt]
-  \textit{\wfRowCTitle}\\ \sample{\wfRowCFp\,\ldots}};
+\node[body] at ($(s1.north west)+(5pt,-0.72cm)$) {%
+  \stat{\result{data.rows.n1e6} passages, each a vector of 1{,}536 FP32 values}\\[3pt]
+  {\smp\begin{tabular}{@{}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{3pt}}l@{}}
+    \samplerow{\wfRowATitle}{\wfRowAFpCells}
+    \samplerow{\wfRowBTitle}{\wfRowBFpCells}
+    \samplerow{\wfRowCTitle}{\wfRowCFpCells}
+  \end{tabular}}};
 \node[foot] at ($(s1.south)+(0,0.5pt)$) {\stat{6{,}144 bytes per row\\
-  \textbf{6.14 GB} in all}};
+  \textbf{6.14 GB} for the corpus}};
 
 % 2. 8-bit code ------------------------------------------------------------------------------
-\node[body] at ($(s2.north west)+(5pt,-0.78cm)$) {%
-  \stat{Once, offline. Per dimension $j$:}\\[1pt]
-  $k_j = \mathrm{clamp}\bigl(\mathrm{round}\bigl(\tfrac{x_j-\mu_j}{2\varepsilon}\bigr),\pm127\bigr)$\\[1pt]
-  \stat{$\varepsilon = \result{eps.value}$; one signed byte}\\[3pt]
-  \textit{\wfRowATitle}\\ \sample{\wfRowACode\,\ldots}\\[2pt]
-  \textit{\wfRowBTitle}\\ \sample{\wfRowBCode\,\ldots}\\[2pt]
-  \textit{\wfRowCTitle}\\ \sample{\wfRowCCode\,\ldots}};
-\node[foot] at ($(s2.south)+(0,0.5pt)$) {\stat{1{,}536 bytes per row:
-  \textbf{1.53 GB}, ratio \result{red.b8.ratio}, \textbf{75\% fewer bytes}.
-  Out-of-range values of \result{h4.exceptions.n1e6} rows kept in a side list}};
+\node[body] at ($(s2.north west)+(5pt,-0.72cm)$) {%
+  \stat{Once, offline, for each value:}\\[2pt]
+  $k_j = \mathrm{round}\bigl((x_j-\mu_j)/2\varepsilon\bigr)$\\[2pt]
+  \stat{clamped to $\pm127$, one signed byte; $\mu_j$ is the mean of dimension $j$,
+  $\varepsilon = \result{eps.value}$}\\[3pt]
+  {\smp\begin{tabular}{@{}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{3pt}}l@{}}
+    \samplerow{\wfRowATitle}{\wfRowACodeCells}
+    \samplerow{\wfRowBTitle}{\wfRowBCodeCells}
+    \samplerow{\wfRowCTitle}{\wfRowCCodeCells}
+  \end{tabular}}};
+\node[foot] at ($(s2.south)+(0,0.5pt)$) {\stat{1{,}536 bytes per row: \textbf{1.53 GB},
+  ratio \result{red.b8.ratio}, \textbf{75\% fewer bytes}. Rare out-of-range values
+  (\result{h4.exceptions.n1e6} rows) go to a side list}};
 
 % 3. GPU scan ------------------------------------------------------------------------------
-\node[body] at ($(s3.north west)+(5pt,-0.78cm)$) {%
-  \stat{One warp per row; the codes are scored as stored, never decompressed:}\\[2pt]
-  $\tilde{s} = q\cdot\mu + \sum_j (2\varepsilon q_j)\,k_j$\\[4pt]
-  \stat{Error bound for every row:}\\[1pt]
-  $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[4pt]
-  \stat{Sample query \textit{\wfQueryTitle}:}\\
-  \stat{$\delta = \wfBound$; best coarse score \wfTopACoarse, tenth \wfKth}};
-\node[foot] at ($(s3.south)+(0,0.5pt)$) {\stat{Reads 1.53 GB, not 6.14 GB.
+\node[body] at ($(s3.north west)+(5pt,-0.72cm)$) {%
+  \stat{One warp per row scores the codes as stored, with no decompression:}\\[3pt]
+  $\tilde{s} = q\cdot\mu + \sum_j (2\varepsilon q_j)\,k_j$\\[5pt]
+  \stat{The coarse score of every row is within}\\[2pt]
+  $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[2pt]
+  \stat{of its exact score. For the sample query below, $\delta = \wfBound$.}};
+\node[foot] at ($(s3.south)+(0,0.5pt)$) {\stat{Reads 1.53 GB, not 6.14 GB:
   \result{data.rows.n1e6} scores in \textbf{\result{sel.scan8.n1e6.ms}\,ms}$^{*}$}};
 
 % 4. Certified window ----------------------------------------------------------------------
-\node[body] at ($(s4.north west)+(5pt,-0.78cm)$) {%
-  \stat{On the GPU, keep every row with}\\[1pt]
-  $\tilde{s} \ge \tilde{s}_{(10)} - 2\delta = \wfThreshold$\\[2pt]
-  \stat{No row below that line can be in the exact top 10.}};
+\node[body] at ($(s4.north west)+(5pt,-0.72cm)$) {%
+  \stat{Keep every row with}\\[2pt]
+  $\tilde{s} \ge \tilde{s}_{(10)} - 2\delta$\\[2pt]
+  \stat{($\tilde{s}_{(10)}$: the tenth-best coarse score). No row below this cutoff can be in
+  the exact top 10.}};
 % the sample query's coarse scores on a number line
 \pgfmathsetmacro{\wlo}{\wfThreshold-0.012}
 \pgfmathsetmacro{\whi}{\wfTopACoarse+0.012}
 \pgfmathsetmacro{\wrng}{\whi-\wlo}
-\pgfmathsetmacro{\xcut}{(\wfThreshold-\wlo)/\wrng*2.85}
-\pgfmathsetmacro{\xkth}{(\wfKth-\wlo)/\wrng*2.85}
-\begin{scope}[shift={($(s4.west)+(5pt,-0.55cm)$)}]
+\pgfmathsetmacro{\xcut}{(\wfThreshold-\wlo)/\wrng*2.8}
+\pgfmathsetmacro{\xkth}{(\wfKth-\wlo)/\wrng*2.8}
+\begin{scope}[shift={($(s4.west)+(5pt,-0.48cm)$)}]
   \fill[win!14] (\xcut,0) rectangle (\xkth,0.30);
-  \draw[rule, line width=0.6pt] (0,0) -- (2.85,0);
-  \draw[win, line width=0.8pt, dashed] (\xcut,-0.1) -- (\xcut,0.42);
+  \draw[rule, line width=0.6pt] (0,0) -- (2.8,0);
+  \draw[win, line width=0.8pt, dashed] (\xcut,-0.08) -- (\xcut,0.40);
   \foreach \v in {\wfTopACoarse,\wfTopBCoarse,\wfTopCCoarse,\wfTopDCoarse,\wfTopECoarse,
                   \wfTopFCoarse,\wfTopGCoarse,\wfTopHCoarse,\wfTopICoarse,\wfTopJCoarse} {
-    \pgfmathsetmacro{\xv}{(\v-\wlo)/\wrng*2.85}
+    \pgfmathsetmacro{\xv}{(\v-\wlo)/\wrng*2.8}
     \fill[fp] (\xv,0.12) circle (1.15pt);
   }
-  \draw[|-|, muted, line width=0.4pt] (\xcut,-0.22) -- node[below=-1pt,
-        font=\fontsize{5.6}{6.4}\selectfont] {$2\delta$} (\xkth,-0.22);
-  \node[font=\fontsize{5.6}{6.4}\selectfont, color=win, anchor=south west, align=left,
-        inner sep=1pt] at (\xcut,0.42) {cutoff};
+  \draw[|-|, muted, line width=0.4pt] (\xcut,-0.2) -- node[below=-1.5pt,
+        font=\fontsize{5.6}{6.4}\selectfont] {$2\delta$} (\xkth,-0.2);
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=win, anchor=south west,
+        inner sep=1pt] at (\xcut,0.40) {cutoff \wfThreshold};
   \node[font=\fontsize{5.6}{6.4}\selectfont, color=fp, anchor=south east, inner sep=1pt]
-        at (2.85,0.24) {top 10};
+        at (2.8,0.24) {top 10};
 \end{scope}
-\node[body] at ($(s4.west)+(5pt,-1.05cm)$) {%
-  \stat{This query: \textbf{\wfWindow{} of \result{data.rows.n1e6} rows} pass, the ten
-  dots and the rows in the shaded band}};
-\node[foot] at ($(s4.south)+(0,0.5pt)$) {\stat{Selection \textbf{\result{sel.h11a.ms}\,ms}$^{*}$.
-  Window over \result{real.queries} queries: median \result{real.res.wmed}, largest
-  \result{real.res.wmax} rows}};
+\node[body] at ($(s4.west)+(5pt,-0.98cm)$) {%
+  \stat{Sample query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass: the ten
+  dots and \the\numexpr\wfWindow-10\relax{} more in the band.}};
+\node[foot] at ($(s4.south)+(0,0.5pt)$) {\stat{On the GPU in
+  \textbf{\result{sel.h11a.ms}\,ms}$^{*}$. Over \result{real.queries} queries: median
+  \result{real.res.wmed} rows, largest \result{real.res.wmax}}};
 
 % 5. Exact rescore -------------------------------------------------------------------------
-\node[body] at ($(s5.north west)+(5pt,-0.78cm)$) {%
-  \stat{Read the \wfWindow{} rows in FP32 (6{,}144 bytes each), score them exactly and keep
-  the best 10:}\\[3pt]
-  \stat{1.\ \wfTopATitle\hfill\wfTopAExact}\\
-  \stat{2.\ \wfTopBTitle\hfill\wfTopBExact}\\
-  \stat{3.\ \wfTopCTitle\hfill\wfTopCExact}\\
-  \stat{\quad\ldots\ (all ten below)}\\[3pt]
-  \stat{The same ten rows as a full FP32 scan of every row.}};
-\node[foot] at ($(s5.south)+(0,0.5pt)$) {\stat{Whole query, \result{hw.gpu}:
+\node[body] at ($(s5.north west)+(5pt,-0.72cm)$) {%
+  \stat{Read the \wfWindow{} window rows in FP32, 6{,}144 bytes each, and score them
+  exactly.}\\[4pt]
+  \stat{Return the best 10 row IDs and their exact scores to the host.}\\[4pt]
+  \stat{They are the ten rows a full FP32 scan of all \result{data.rows.n1e6} rows
+  returns: the certificate guarantees it.}};
+\node[foot] at ($(s5.south)+(0,0.5pt)$) {\stat{Whole query on an \result{hw.gpu}:
   \textbf{\result{real.res.ms}\,ms} median. Exact top 10 for \result{real.res.exactq} of
-  \result{real.queries} queries}};
+  \result{real.queries} real queries}};
 
 % ---- flow between the stages, with what crosses each step -------------------------------
 \foreach \a/\b in {1/2,2/3,3/4,4/5}
   \draw[flow] (s\a.east) -- (s\b.west);
-\path (s1.north east) -- (s2.north west) node[midway, lane, above=3pt] {encode once};
+\path (s1.north east) -- (s2.north west) node[midway, lane, above=3pt]
+  {encode once};
 \path (s2.north east) -- (s3.north west) node[midway, lane, above=3pt]
-  {1.53 GB of codes stay in GPU memory};
+  {the 1.53 GB of codes stay in GPU memory};
 \path (s3.north east) -- (s4.north west) node[midway, lane, above=3pt]
-  {\result{data.rows.n1e6} scores never leave the GPU};
+  {\result{data.rows.n1e6} coarse scores never leave the GPU};
 \path (s4.north east) -- (s5.north west) node[midway, lane, above=3pt]
   {\wfWindow{} row IDs};
 
 % ---- the sample query's answer -------------------------------------------------------------
-\coordinate (tabtop) at ($(s1.south west)+(0,-0.55cm)$);
-\node[anchor=north west, inner sep=0pt, text width=17.6cm, align=left] (tabhead) at (tabtop)
-  {\fontsize{7.2}{8.6}\selectfont\textbf{Sample query} (a held-out passage):
-   \textit{\wfQueryTitle}.\enspace Exact top 10 returned to the host, with each row's exact
-   FP32 score and its score from the 8-bit codes.};
-\node[anchor=north west, inner sep=0pt] (tabA) at ($(tabhead.south west)+(0,-4pt)$) {%
-  \fontsize{6.6}{8.0}\selectfont
-  \begin{tabular}{@{}r@{\hspace{5pt}}p{4.6cm}@{\hspace{6pt}}r@{\hspace{8pt}}r@{}}
-    \multicolumn{1}{@{}r}{\color{muted}\#} & {\color{muted}Passage} &
-      {\color{muted}Exact} & {\color{muted}8-bit} \\[-1pt]
+\node[anchor=north west, inner sep=0pt, text width=17.6cm, align=left] (tabhead)
+  at ($(s1.south west)+(0,-0.45cm)$)
+  {\fontsize{7.0}{8.4}\selectfont\textbf{Sample query} (a held-out passage):
+   \textit{\wfQueryTitle}. The exact top 10 returned to the host, with each row's exact
+   FP32 score and its coarse score from the 8-bit codes:};
+\newcommand{\toptable}[1]{%
+  \fontsize{6.4}{7.8}\selectfont
+  \begin{tabular}{@{}r@{\hspace{5pt}}p{4.75cm}@{\hspace{6pt}}r@{\hspace{9pt}}r@{}}
+    \textcolor{muted}{\#} & \textcolor{muted}{Passage} &
+      \textcolor{muted}{Exact} & \textcolor{muted}{8-bit} \\[-0.5pt]
     \hline\noalign{\vskip 2pt}
+    #1
+  \end{tabular}}
+\node[anchor=north west, inner sep=0pt] (tabA) at ($(tabhead.south west)+(0,-3pt)$) {%
+  \toptable{%
     1 & \textit{\wfTopATitle} & \wfTopAExact & \wfTopACoarse \\
     2 & \textit{\wfTopBTitle} & \wfTopBExact & \wfTopBCoarse \\
     3 & \textit{\wfTopCTitle} & \wfTopCExact & \wfTopCCoarse \\
     4 & \textit{\wfTopDTitle} & \wfTopDExact & \wfTopDCoarse \\
-    5 & \textit{\wfTopETitle} & \wfTopEExact & \wfTopECoarse \\
-  \end{tabular}};
-\node[anchor=north west, inner sep=0pt] (tabB) at ($(tabA.north east)+(0.9cm,0)$) {%
-  \fontsize{6.6}{8.0}\selectfont
-  \begin{tabular}{@{}r@{\hspace{5pt}}p{4.6cm}@{\hspace{6pt}}r@{\hspace{8pt}}r@{}}
-    \multicolumn{1}{@{}r}{\color{muted}\#} & {\color{muted}Passage} &
-      {\color{muted}Exact} & {\color{muted}8-bit} \\[-1pt]
-    \hline\noalign{\vskip 2pt}
+    5 & \textit{\wfTopETitle} & \wfTopEExact & \wfTopECoarse \\}};
+\node[anchor=north west, inner sep=0pt] (tabB) at ($(tabA.north east)+(1.1cm,0)$) {%
+  \toptable{%
     6 & \textit{\wfTopFTitle} & \wfTopFExact & \wfTopFCoarse \\
     7 & \textit{\wfTopGTitle} & \wfTopGExact & \wfTopGCoarse \\
     8 & \textit{\wfTopHTitle} & \wfTopHExact & \wfTopHCoarse \\
     9 & \textit{\wfTopITitle} & \wfTopIExact & \wfTopICoarse \\
-    10 & \textit{\wfTopJTitle} & \wfTopJExact & \wfTopJCoarse \\
-  \end{tabular}};
+    10 & \textit{\wfTopJTitle} & \wfTopJExact & \wfTopJCoarse \\}};
 \node[anchor=north west, inner sep=0pt, text width=17.6cm, align=left,
-      font=\fontsize{6.1}{7.3}\selectfont, color=muted] at ($(tabA.south west)+(0,-5pt)$)
-  {Here the 8-bit scores already rank the ten in the exact order. Across
-   \result{real.queries} queries the 8-bit scan alone gets the top 10 wrong for
-   \result{ann.scan8.missq}, and the rescore of the window corrects every one.
-   $^{*}$\,Scan and selection times are medians on synthetic data at $10^6$ rows; the whole
-   query is the median over the real queries. All times from run \result{c4.run}.};
+      font=\fontsize{6.0}{7.2}\selectfont, color=muted] at ($(tabA.south west)+(0,-5pt)$)
+  {For this query the coarse scores already rank the ten in the exact order. Over
+   \result{real.queries} queries the 8-bit scan alone returns a wrong top 10 for
+   \result{ann.scan8.missq}, and rescoring the window corrects every one.
+   $^{*}$\,Scan and selection: medians on synthetic data at $10^6$ rows. Whole query:
+   median over the real queries. All times from run \result{c4.run}.};
 \end{tikzpicture}
 \end{document}

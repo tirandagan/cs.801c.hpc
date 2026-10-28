@@ -20,7 +20,7 @@ ifneq ($(TEXBIN),)
 export PATH := $(TEXBIN):$(PATH)
 endif
 
-.PHONY: pdf check clean
+.PHONY: pdf check clean workflow
 
 pdf:
 	latexmk -pdf $(DOC).tex
@@ -32,5 +32,12 @@ check: pdf
 	@printf 'hyperref loaded: '; grep -c hyperref $(DOC).fls || true
 	@pdffonts $(DOC).pdf | awk 'NR > 2 && ($$(NF-4) != "yes" || $$(NF-3) != "yes") { bad++ } END { print "fonts not embedded and subset:", bad + 0 }'
 
+# The workflow figure (figures/workflow.tex): a vector PDF for the paper and a PNG for the
+# README. Its sample comes from analysis/workflow_sample.py; run that first if it changed.
+workflow:
+	cd figures && latexmk -pdf -interaction=nonstopmode -halt-on-error workflow.tex
+	pdftoppm -r 300 -png -singlefile figures/workflow.pdf figures/workflow
+
 clean:
 	latexmk -C $(DOC).tex
+	cd figures && latexmk -c workflow.tex   # -c keeps the tracked workflow.pdf

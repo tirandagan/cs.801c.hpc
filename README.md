@@ -43,18 +43,14 @@ papers read. Each hypothesis, its refutation rule and any logged departure is in
 
 ## How the code works
 
-```
- corpus (N rows x 1,536 dims, FP32)
-     | encode once:  k_j = clamp(round((x_j - mu_j) / 2eps), -127, 127); out-of-range -> side list
-     v
- 8-bit codes (1,536 bytes per row)  ---- GPU scan (gpu_warp): coarse score of every row
-     |                                    |coarse - exact| <= eps * ||q||_1
-     v
- selection: every row within 2*eps*||q||_1 of the K-th best coarse score (certified window)
-     |   on the host (two_stage) or on the device (two_stage_gpu, two_stage_gpu_res)
-     v
- exact FP32 rescore of the window  ->  top K, equal to a full FP32 scan
-```
+![The GPU query, step by step: stored FP32 embeddings, the 8-bit SZ code, the scan of every row, the certified window and the exact rescore, with one real query's top ten](docs/paper/ieee/figures/workflow.png)
+
+*The query on the GPU, with one real query from the corpus. Box statistics are measured
+results; the sample rows, the query's window and its top ten were computed by
+`analysis/workflow_sample.py` and checked against the offline study's records. Vector version:
+[`workflow.pdf`](docs/paper/ieee/figures/workflow.pdf); source:
+[`workflow.tex`](docs/paper/ieee/figures/workflow.tex), rebuilt with
+`make -C docs/paper/ieee workflow`.*
 
 **The benchmark binary** (`bin/vecsim`, CUDA C++17, sources in `src/` and `include/`) takes one
 query against N candidates. Synthetic data is generated once from a seeded generator in `main.cpp`
