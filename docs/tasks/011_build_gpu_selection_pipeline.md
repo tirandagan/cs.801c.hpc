@@ -4,7 +4,7 @@
 real-data mode, new results files, four or five spec changes and three measurement jobs, and it changes what
 the final paper can claim)
 **Created:** 2026-10-27
-**Status:** WP-0 and WP-A approved 2026-10-27 (the author's answer when the IWBDR-6 timeline was raised: "Window rule now, rest later"). **2026-10-28 06:10, the author reversed the deferral of device selection** ("DO NOT DEFER the GPU based selection - i want to prove we can get the performance numbers way down and better than hnsw in terms of wall time"): WP-B and a minimal WP-C move into the IWBDR-6 timeline as the fast path of section 0.5. **Fast path approved 2026-10-28 06:25** with the author's choices: real queries plus synthetic in one job; C4 submitted twice, a whole-node version and a 1-GPU version, neither `--exclusive` (the author asked whether several GPUs could be requested without exclusivity: yes; the `gpu-h100` NVL partition is a different GPU model and is decided at submission, labelled if used); Claude submits the validate job and C4 (deviation recorded in Phase 7); no new scan kernel. WP-D's figure follows from them; WP-E and the rest of WP-C stay with the final. In progress: Phase 0 done, Phase 1 (C15, H10).
+**Status:** WP-0 and WP-A approved 2026-10-27 (the author's answer when the IWBDR-6 timeline was raised: "Window rule now, rest later"). **2026-10-28 06:10, the author reversed the deferral of device selection** ("DO NOT DEFER the GPU based selection - i want to prove we can get the performance numbers way down and better than hnsw in terms of wall time"): WP-B and a minimal WP-C move into the IWBDR-6 timeline as the fast path of section 0.5. **Fast path approved 2026-10-28 06:25** with the author's choices: real queries plus synthetic in one job; C4 submitted twice, a whole-node version and a 1-GPU version, neither `--exclusive` (the author asked whether several GPUs could be requested without exclusivity: yes; the `gpu-h100` NVL partition is a different GPU model and is decided at submission, labelled if used); Claude submits the validate job and C4 (deviation recorded in Phase 7); no new scan kernel. WP-D's figure follows from them; WP-E and the rest of WP-C stay with the final. **State 2026-10-28 12:10 EDT:** Phases 0 to 4 done for the fast path (spec C15 to C17 and predictions H10, H11, H12, H14 committed before the data they judge; WP-A run, H10 holds; the device pipeline and the real mode built at `aba9733`); the C4 readers, verdicts, keys and figures built ahead of the data and committed (`6a5c924`). Waiting on job C4 (1216260 whole node, estimated start 22:00 today; 1216261 one GPU, 23:30), then Phase 7.4.
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit
 `6f9dcfd`). WP-A needs spec change **C15**, drafted 2026-10-27 in `docs/spec/spec_v4_delta.md`
 beside Task 009's C14. The later work packages need **C16 to C19**, and C20 if D8 B (section 2,
@@ -439,12 +439,15 @@ with the indexes on one machine, and no statement of when the GPU approach is th
 
 ### Success Criteria
 
-- [ ] **WP-0.** `docs/experiments/001_device_selection/` holds `rollback.md` (status `planned`,
+- [x] **WP-0.** `docs/experiments/001_device_selection/` holds `rollback.md` (status `planned`,
   `baseline_commit: f574f18`), `baseline.csv` extracted by script from the C1 files (not typed), and
   `notes.md` with the host-selection telemetry of section 0.4. No file in `results/` is touched.
-- [ ] **WP-A.** For K ∈ {1, 2, 5, 10, 20, 50, 100} and N ∈ {10^4, 10^5, 10^6}: per-query W_cert,
+  ✓ 2026-10-27 (Phase 0; `make_baseline.py` writes `baseline.csv` and `baseline_summary.csv`).
+- [x] **WP-A.** For K ∈ {1, 2, 5, 10, 20, 50, 100} and N ∈ {10^4, 10^5, 10^6}: per-query W_cert,
   w_needed, δ_q, λ_q and the model K·e^{2δ_qλ_q}; the quantiles of W_cert/K; the capacity X needed
   for a fallback rate of at most 1%, 0.1% and zero in the sample; and a verdict on H10.
+  ✓ 2026-10-28: `results/offline/window_rule_rows*` (columns `capacity_0.01`, `capacity_0.001`,
+  `capacity_0`, rounded up to a multiple of 32); H10 holds (Phase 2.2).
 - [ ] **WP-B.** `--validate` passes for the three new arms at N ∈ {100, 1,000, 4,097} and at every
   timed point. The device window equals the host window row for row in the fixed and certified
   modes, with and without exceptions. A forced fallback (X = K) returns the same answer.
@@ -881,10 +884,25 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
 ### Phase 1: Spec changes and predictions
 
 - [x] **1.1a** C15 drafted in `docs/spec/spec_v4_delta.md` and `spec_changelog.md` ✓ 2026-10-27. 👤 The author approves and commits `spec-v4 C15:`.
+  ✓ 2026-10-27 19:06: C15 committed in `da45fdd`. For the fast path, C16 (device selection, with
+  `kernel2_ms` as one span, a stated departure from one event pair per kernel) and C17 (the real
+  corpus, shard hashes checked by the job script) were committed as amendments to spec v4 in
+  `eb00091` (2026-10-28 08:12), before C4 was submitted.
 - [ ] **1.1b** For the final: `spec_v5_delta.md` with C16 to C19, and C20 if D8 B (section 2, D7). Changelog entries. One commit each,
   prefixed `spec-v4 C<k>:`, on the author's word.
-- [ ] **1.2** Draft for `midterm_predictions.md` (the author sets every threshold and commits before
+- [x] **1.2** Draft for `midterm_predictions.md` (the author sets every threshold and commits before
   the job it judges; proposals here):
+  ✓ 2026-10-28 for the fast path. H10 was committed in `da45fdd` (2026-10-27 19:06), before WP-A ran
+  (2026-10-28 08:19). H11, H12 and H14 were committed in `613dab2` (08:12), before C4 was
+  submitted, with the author's thresholds (07:55). As registered:
+  - H11: (a) selection span ≤ 0.1 ms; (b) whole query ≤ 1.2 × the int8 scan; (c) frozen
+    `two_stage` ≥ 8 × `two_stage_gpu_res`.
+  - H12: exact on every query and repetition, judged across C4's two runs instead of C5.
+  - H14 (new, GPU against HNSW): (a) at least 10% of queries wrong for HNSW at the GPU's time;
+    (b) HNSW's most accurate setting (efSearch 5,120) at least 10 × the GPU's time.
+  - One run judges (rule 4 departure, approved): the whole-node run if it completes by 2026-10-30
+    12:00 EDT, otherwise c4b.
+  H13 stays with the follow-on task and C6.
   - **H10, window rule** (before WP-A runs at the new K): at N = 10^6, the median W_cert/K for every
     K in {5, 20, 50} is within 25% of its value at K = 10, and W_model predicts W_cert within a factor
     of 2 for at least 90% of queries. Written knowing the K = 10 and K = 100 summaries, and it says
@@ -915,15 +933,28 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
   which is why the pipeline counts the certified window and keeps a fallback pass. Capacity at
   10^6, K = 10: 96 for zero fallbacks in the sample (fallback rate below 0.3% at 95%, rule of
   three), so C4's registered 101 needs no change.
-- [ ] **2.3** The figure and the capacity table; X(K = 10) becomes `--capacity`'s default.
+- [x] **2.3** The figure and the capacity table; X(K = 10) becomes `--capacity`'s default.
   2026-10-28: the figure is drawn by `study_window_rule --figure PATH` (checked by eye; medians flat
   near 3 × K at every N, the model on top of them, the largest falling from about 20 × K to 6–8 × K);
   its paper copy and `rule.*` keys wait until the C4 keys work in `make_results_tex.py` and
   `plot_paper.py` is finished, to avoid two writers in those files.
+  ✓ 2026-10-28, committed in `6a5c924`:
+  - `study_window_rule.h10()` and the `H10` dataclass hold the verdict.
+  - `make_results_tex.add_rule_keys` writes the `rule.*` keys: per N and K, ratio, ratiomax, wmed,
+    wmax and model; the worst case at K = 10; capacity zero and 1%; the rule-of-three bound; and both
+    H10 clauses with their verdicts.
+  - `plot_paper.draw_rule_figure` writes `docs/paper/midterm/figures/results-7-window-rule.pdf`.
+  - Capacity: X(K = 10) at 10^6 is 96 for zero fallbacks in the sample, which is ≤ 101. So
+    `--capacity` keeps its default of 101, the value registered for C4.
+  - 12:05: `results.tex` regenerated (216 → 546 keys; additions only, no existing key changed) and
+    `results-4` and `results-7` drawn. Not committed yet; on disk for the IEEE session.
+  - The author asked for the plain reading of the chart to go in the paper (memory
+    `window-rule-findings-2026-10`); it was sent to the IEEE session with the key names.
 - [ ] **2.4** If D5 B: download `KShivendu/dbpedia-entities-openai-1M`, rebuild ANN-Benchmarks' split,
   confirm the `_id` set equals ours again (the check was a one-off), shard it, choose its ε by the
   registered rule, compute its oracle, and run WP-A's rule on it as the transfer test.
-- [ ] **2.5** `ruff`, `mypy`.
+- [x] **2.5** `ruff`, `mypy`. ✓ 2026-10-28: ruff check, ruff format and strict mypy clean on all
+  25 files in `analysis/`; `make_results_tex --check` reports 0 undefined keys.
 
 ### Phase 3: Device pipeline (WP-B)
 
@@ -967,15 +998,26 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
   `RealRun` readers in `analysis/load_results.py`, tested on fixtures (pass and fail cases); ruff and
   strict mypy clean. `analysis/analyze.py` gives the three new arms their wall time so it no longer
   stops on part 1's file.
-- [ ] **4.3** Push `data/shards/` and the oracle files to JARVIS once (shared with Task 009 Phase
+- [x] **4.3** Push `data/shards/` and the oracle files to JARVIS once (shared with Task 009 Phase
   4.2; whichever runs first does it), and the ada-002 shards and oracle if D5 B.
+  ✓ Done by Task 009 Phase 4.2 (shards, `query_sample.json`, the 10^6 oracle). C4 checks the shard
+  hashes before it reads them (`time_ann.verify_shards`). D5 B is not part of the fast path.
 - [ ] **4.4** 👤 A validate-sized real run (`--queries 10`) to exercise every path.
+  2026-10-28: folded into C4, which runs a 5-query real smoke run (files to `jobs/logs/`, never
+  `results/`) after `--validate` and the sanitizers, and before it times anything. Checked when C4
+  runs.
 
 ### Phase 5: Basic code validation (AI-only)
 
-- [ ] **5.1** `uv run --project analysis ruff check analysis/` and `mypy analysis/`.
-- [ ] **5.2** The grep audit of `task_review.md` §2.3 (unchecked calls, launches, frees).
-- [ ] **5.3** `measurement-auditor` on the sources and `c4_select_sweep.sbatch`, `c5_real.sbatch`.
+- [x] **5.1** `uv run --project analysis ruff check analysis/` and `mypy analysis/`. ✓ 2026-10-28
+  (Phase 2.5).
+- [ ] **5.2** The grep audit of `task_review.md` §2.3 (unchecked calls, launches, frees). Not run as
+  a separate step. `measurement-auditor` (5.3) checked CUDA_CHECK coverage, launch checks and frees,
+  but the grep itself is still to do.
+- [x] **5.3** `measurement-auditor` on the sources and `c4_select_sweep.sbatch`, `c5_real.sbatch`.
+  ✓ 2026-10-28 before submission, on `src/`, `include/` and `jobs/c4_select.sbatch`. The planned
+  sweep and real-data scripts became this one script for the fast path. 22 findings, none blocking;
+  the should-fix items were applied before `aba9733` (list in 7.1).
 
 ### Phase 6: Comprehensive code review (on the author's go-ahead)
 
@@ -1011,6 +1053,11 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
   match). Job **1216260** (`C4_KIND=c4`, 64 cores, 96G) and job **1216261** (`C4_KIND=c4b`, 16 cores,
   64G), both on `gpu-h100sxm,gpu-h100`, pending (Resources / Priority); a test submission of a
   20-minute 1-GPU job an hour earlier had estimated 2026-10-30 07:16.
+  2026-10-28 12:07 EDT, `squeue`: 1216260 estimated to start 22:00 today and 1216261 at 23:30, both
+  inside the 2026-10-30 12:00 cutoff. Task 009's C3 (1216040) slipped to 2026-10-29 12:45. Until it
+  runs, the HNSW side of H14 comes from the run that judges H8 (c) (Task 009), currently C3b's
+  preliminary run. Do not push `analysis/` to JARVIS before these jobs start: C3 checks
+  `ANALYSIS_INFO` when it starts.
   The plan as first written: two shuffled orders as in C1; `two_stage` (frozen), `gpu_warp` fp32 and int8,
   `two_stage_gpu`, `two_stage_gpu_res`, `gpu_warp_topk` at N ∈ {10^4, 10^5, 3×10^5, 10^6, 3×10^6},
   fixed W ∈ {12, 38, 101, 1,000}, 30 repetitions or more; telemetry on. Compare the re-measured C1
@@ -1020,6 +1067,27 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
 - [ ] **7.3** 👤 C5 on one `gpu-h100sxm` node, then again on another node or another of g011's GPUs.
 - [ ] **7.4** Pull, ingest, `check_answers.py`, keys, figures: the stacked phase bars (frozen against
   new, at 10^6 and 3×10^6), and H11 and H12's verdicts.
+  2026-10-28: the code was built ahead of the data and committed in `6a5c924`. A forked session
+  wrote it and this session reviewed it.
+  - `analysis/c4_results.py` (new): readers `C4Run`, `read_c4_run`, `judging_c4`; verdicts
+    `h11a`, `h11b`, `h11c`, `h12`, `h14a`, `h14b`; `rule_of_three` for a zero-failure bound.
+  - `make_results_tex.add_c4_keys` writes the `c4.*`, `hw.*` (the hardware record), `sel.*`,
+    `real.*`, `real.h12.*` and `cmp.*` keys.
+  - `plot_paper.draw_c4_figures` draws `results-5-gpu-vs-index.pdf` and `results-6-phases.pdf`.
+  - `check_answers.py` fails on any `violations` > 0.
+  - Tested on fixture C4 files for every case: both runs, one run, a run with violations, runs that
+    disagree, an incomplete run. With today's `results/`, the C4 keys are left out (PENDING) and
+    the figures are not drawn.
+  - The key names were sent to the IEEE session (Task 010 §2 records them).
+
+  Readings the code takes, recorded here so the verdicts can be checked against them:
+  - H12's "the two runs agree" is literal: identical answer hashes for every query.
+  - The 2026-10-30 12:00 cutoff is America/New_York. The binary's `iso_timestamp` uses local time,
+    and JARVIS logs show −04:00.
+  - A run with any violation never judges.
+
+  Left to do: when C4 lands, pull, read the job log's validation, sanitizer and smoke lines, then
+  run `check_answers.py`, `make_results_tex` and `plot_paper`, and notify the IEEE session.
 
 ### Phase 8: Comparison and use-case map (WP-D, WP-E)
 
