@@ -32,12 +32,13 @@ check: pdf
 	@printf 'hyperref loaded: '; grep -c hyperref $(DOC).fls || true
 	@pdffonts $(DOC).pdf | awk 'NR > 2 && ($$(NF-4) != "yes" || $$(NF-3) != "yes") { bad++ } END { print "fonts not embedded and subset:", bad + 0 }'
 
-# The workflow figure (figures/workflow.tex): a vector PDF for the paper and a PNG for the
-# README. Its sample comes from analysis/workflow_sample.py; run that first if it changed.
+# The workflow figures: workflow_compact.pdf is Fig. 1 of the paper, workflow.pdf and .png the
+# full-width version in the README. Their sample comes from analysis/workflow_sample.py; run
+# that first if it changed. Rebuild the paper afterwards.
 workflow:
-	cd figures && latexmk -pdf -interaction=nonstopmode -halt-on-error workflow.tex
+	cd figures && latexmk -pdf -interaction=nonstopmode -halt-on-error workflow.tex workflow_compact.tex
 	pdftoppm -r 300 -png -singlefile figures/workflow.pdf figures/workflow
 
 clean:
 	latexmk -C $(DOC).tex
-	cd figures && latexmk -c workflow.tex   # -c keeps the tracked workflow.pdf
+	cd figures && latexmk -c workflow.tex workflow_compact.tex   # -c keeps the tracked PDFs

@@ -1,0 +1,77 @@
+% workflow_compact.tex -- the GPU query in one column, for the paper (Fig. 1).
+%
+% Build:  make -C docs/paper/ieee workflow   (writes workflow_compact.pdf here)
+% The same five steps and the same real query as workflow.tex, the full-width version in
+% the README. Where the numbers come from: figure_preamble.tex.
+\documentclass[tikz,border=0.5pt]{standalone}
+\input{figure_preamble}
+
+\newcommand{\bandw}{8.75}  % cm: one IEEE column is 8.89 cm
+\newcommand{\tabw}{1.95}
+\newcommand{\stat}[1]{{\color{muted}\fontsize{6.4}{7.6}\selectfont #1}}
+\newcommand{\cells}[2]{%
+  \begin{tabular}{@{}l@{\hspace{5pt}}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r%
+                  @{\hspace{4pt}}>{\ttfamily}r@{\hspace{3pt}}l@{}}
+    \textit{#1} & #2 & \ldots
+  \end{tabular}}
+% \band{y top}{height}{colour}{tab text}{content}
+\newcommand{\band}[5]{%
+  \fill[wash, rounded corners=2pt] (0,#1) rectangle (\bandw,#1-#2);
+  \fill[#3] (\tabw,#1) [rounded corners=2pt] -- (0,#1) -- (0,#1-#2) [sharp corners]
+            -- (\tabw,#1-#2) -- cycle;
+  \node[anchor=west, text=white, font=\fontsize{7.2}{8.2}\selectfont\bfseries, align=left,
+        inner sep=0pt] at (0.13,#1-#2/2) {#4};
+  \node[anchor=west, align=left, inner sep=0pt, text width=\bandw cm-\tabw cm-0.3cm]
+        at (\tabw+0.15,#1-#2/2) {#5};}
+
+\begin{document}
+\begin{tikzpicture}[font=\fontsize{7}{8.3}\selectfont, color=ink]
+\band{0}{0.96}{fp}{1\enspace Stored\\[-1pt]\phantom{1}\enspace embeddings}{%
+  \cells{\wfRowATitle}{\wfRowAFpCells}\\[1pt]
+  \stat{\result{data.rows.n1e6} rows of 1{,}536 FP32 values: 6{,}144 bytes per row,
+  6.14 GB}}
+\band{-1.14}{1.20}{eight}{2\enspace 8-bit\\[-1pt]\phantom{2}\enspace SZ code}{%
+  $k_j = \mathrm{round}\bigl((x_j-\mu_j)/2\varepsilon\bigr)$, clamped to $\pm127$, once\\[1pt]
+  \cells{\wfRowATitle}{\wfRowACodeCells}\\[1pt]
+  \stat{1{,}536 bytes per row: \textbf{1.53 GB}, ratio \result{red.b8.ratio},
+  \textbf{75\% fewer bytes}}}
+\band{-2.52}{1.02}{eight}{3\enspace GPU scan\\[-1pt]\phantom{3}\enspace of every row}{%
+  $\tilde{s} = q\cdot\mu + \sum_j (2\varepsilon q_j)\,k_j$,\quad
+  $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[2pt]
+  \stat{Reads 1.53 GB, not 6.14 GB: \result{data.rows.n1e6} scores in
+  \result{sel.scan8.n1e6.ms}\,ms$^{*}$}}
+\band{-3.72}{1.00}{win}{4\enspace Certified\\[-1pt]\phantom{4}\enspace window}{%
+  Keep $\tilde{s} \ge \tilde{s}_{(10)} - 2\delta$\\[6pt]
+  \stat{This query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass, on the GPU
+  in \result{sel.h11a.ms}\,ms$^{*}$}}
+% the sample query's coarse scores on a number line, right of the rule
+\pgfmathsetmacro{\wlo}{\wfThreshold-0.010}
+\pgfmathsetmacro{\whi}{\wfTopACoarse+0.010}
+\pgfmathsetmacro{\wrng}{\whi-\wlo}
+\pgfmathsetmacro{\xcut}{(\wfThreshold-\wlo)/\wrng*3.5}
+\pgfmathsetmacro{\xkth}{(\wfKth-\wlo)/\wrng*3.5}
+\begin{scope}[shift={(5.05,-4.10)}]
+  \fill[win!16] (\xcut,0) rectangle (\xkth,0.24);
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=win, inner sep=0pt]
+        at ({(\xcut+\xkth)/2},0.12) {$2\delta$};
+  \draw[rule, line width=0.5pt] (0,0) -- (3.5,0);
+  \draw[win, line width=0.7pt, dashed] (\xcut,-0.05) -- (\xcut,0.30);
+  \foreach \v in {\wfTopACoarse,\wfTopBCoarse,\wfTopCCoarse,\wfTopDCoarse,\wfTopECoarse,
+                  \wfTopFCoarse,\wfTopGCoarse,\wfTopHCoarse,\wfTopICoarse,\wfTopJCoarse} {
+    \pgfmathsetmacro{\xv}{(\v-\wlo)/\wrng*3.5}
+    \fill[fp] (\xv,0.09) circle (1.0pt);
+  }
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=fp, anchor=south east, inner sep=1pt]
+        at (3.5,0.15) {top 10};
+\end{scope}
+\band{-4.90}{1.22}{fp}{5\enspace Exact\\[-1pt]\phantom{5}\enspace rescore}{%
+  Top 10: \textit{\wfTopATitle} \wfTopAExact, \ldots\\[2pt]
+  \stat{The same ten rows as a full FP32 scan. Whole query \textbf{\result{real.res.ms}\,ms}
+  on an \result{hw.gpu}; exact for \result{real.res.exactq} of \result{real.queries}
+  queries}}
+% the flow between the steps
+\foreach \y in {-0.96,-2.34,-3.54,-4.72}
+  \draw[-{Stealth[length=3.2pt,width=3pt]}, muted, line width=0.7pt]
+    (\tabw/2,\y) -- (\tabw/2,\y-0.18);
+\end{tikzpicture}
+\end{document}

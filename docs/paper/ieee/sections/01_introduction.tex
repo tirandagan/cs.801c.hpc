@@ -56,7 +56,8 @@ We treat the reduced copy as error-bounded data reduction. We take the quantizer
 SZ compressor~\cite{tao2017sz} and hold its rate at eight bits. That is a fixed compression
 ratio of four: a vector shrinks from 6{,}144 to 1{,}536 bytes, so the scan reads 75\% fewer
 bytes. The codes can be scored without decompression, and each coarse score is within a known
-bound of the exact one. A query then has three steps. A reduced scan scores the codes of all $N$ rows. A
+bound of the exact one. A query then has three steps (Fig.~\ref{fig:workflow}). A reduced
+scan scores the codes of all $N$ rows. A
 selection keeps the certified window, every row whose coarse score lies close enough to
 the $K$-th best that the bound cannot exclude it. An exact rescore computes the
 \code{fp32} scores of the window and returns its top $K$, which equals the top $K$ of a
@@ -66,6 +67,21 @@ old~\cite{weber1998vafile,li2017fexipro}, and so is arithmetic on quantized code
 knowledge, the width of the window that such a bound certifies on 1{,}536-dimensional text
 embeddings at a million rows, beside the window the data needed, has not been reported for
 a GPU.
+
+% Fig. 1: figures/workflow_compact.tex, built by "make workflow". Its sample values are
+% \wf... macros from figures/workflow_sample.tex (analysis/workflow_sample.py).
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/workflow_compact.pdf}
+  \caption{The query on the GPU, with one real query: the held-out passage
+  \textit{\wfQueryTitle}. Each band shows a sample from the data and the measured cost of
+  the step. Steps 1 and 2 show the first values of one stored passage and their 8-bit codes.
+  Step 4 places the query's coarse scores on a line: the ten best (dots), the cutoff
+  (dashed) and the band of width $2\delta$ below the tenth, whose rows are rescored too.
+  $^{*}$Median on synthetic data at $10^6$ rows; the whole query is the median over the
+  \result{real.queries} real queries (run \result{c4.run}).}
+  \label{fig:workflow}
+\end{figure}
 
 Exactness matters where an omission is expensive, and the cost of an exact query matters
 where one corpus is asked many questions. One example of the latter is generating training

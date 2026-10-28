@@ -32,18 +32,8 @@ coder then shortens the indices. SZ3 makes the predictor and the coder
 modular~\cite{liang2023sz3}, SZx trades ratio for speed with bitwise and additive
 operations only~\cite{yu2022szx}, and FZ-GPU runs quantization and encoding on the
 GPU~\cite{zhang2023fzgpu}. We keep SZ's quantizer and leave out the rest of its pipeline
-(Fig.~\ref{fig:quantizer} and Table~\ref{tab:sz}), so that each vector has the same length
-and can be scored where it lies.
-
-\begin{figure}[t]
-  \centering
-  \paperfig{concept-2-quantizer}{\columnwidth}{2.35in}
-  \caption{One vector through the error-bounded quantizer~\cite{tao2017sz}. At the top, a
-  strip of 4-byte cells becomes a strip of 1-byte cells. Below, each element is measured
-  from the center of its dimension, placed in a bin of width $2\varepsilon$ and stored as
-  an 8-bit code. An element outside the code range is kept as an exception.}
-  \label{fig:quantizer}
-\end{figure}
+(step 2 of Fig.~\ref{fig:workflow}, and Table~\ref{tab:sz}), so that each vector has the
+same length and can be scored where it lies.
 
 \subsection{Filter and Refine With Bounds}
 \label{sec:bg-refine}

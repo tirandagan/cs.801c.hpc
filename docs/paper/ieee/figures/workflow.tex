@@ -1,41 +1,10 @@
 % workflow.tex -- the GPU query, step by step, with one real query (Task 010).
 %
 % Build:  make -C docs/paper/ieee workflow   (writes workflow.pdf and workflow.png here)
-%
-% Every number in this figure is read, never typed:
-%   - measured statistics come from \result{key} in ../../midterm/generated/results.tex,
-%     the file both papers read;
-%   - the sample (stored passages, codes, the query's window and its top ten) comes from
-%     workflow_sample.tex, written by analysis/workflow_sample.py from
-%     results/offline/workflow_sample_rows1000000.json.
-% The only typed values are design facts: 1,536 dimensions, bytes per value, K = 10, and
-% the gigabyte sizes, which are rows times bytes per row.
+% The full-width version, for the README. workflow_compact.tex is the one-column version
+% the paper uses. Where the numbers come from: figure_preamble.tex.
 \documentclass[tikz,border=4pt]{standalone}
-\usepackage{newtxtext,newtxmath}
-\usepackage[scaled=0.86]{zi4}
-\usepackage{array}
-\usepackage{xcolor}
-% \defresult and \result as in ../macros.tex, which cannot be input here: its amssymb
-% clashes with newtxmath. An undefined key prints a red PENDING tag, as in the paper.
-\DeclareRobustCommand{\pending}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
-\makeatletter
-\newcommand{\defresult}[2]{\expandafter\gdef\csname res:#1\endcsname{#2}}
-\DeclareRobustCommand{\result}[1]{%
-  \ifcsname res:#1\endcsname\csname res:#1\endcsname
-  \else\wlog{PENDING result key: #1}\pending{\detokenize{#1}}\fi}
-\makeatother
-\input{../../midterm/generated/results}
-\input{workflow_sample}
-\usetikzlibrary{arrows.meta,calc}
-
-% The palette of the paper's data figures (analysis/benchmark.mplstyle).
-\definecolor{fp}{HTML}{2F80D6}      % FP32
-\definecolor{eight}{HTML}{F79646}   % 8-bit
-\definecolor{win}{HTML}{A32638}     % the certified window
-\definecolor{ink}{HTML}{1F1F1F}
-\definecolor{muted}{HTML}{575757}
-\definecolor{rule}{HTML}{C8C8C8}
-\definecolor{wash}{HTML}{F4F4F4}
+\input{figure_preamble}
 
 % Five boxes of 3.2 cm with gaps of 0.42 cm: 17.68 cm, inside IEEE's 18.1 cm text width.
 \newcommand{\boxw}{3.2cm}
