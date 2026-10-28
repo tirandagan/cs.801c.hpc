@@ -68,7 +68,7 @@ do_push() {
 }
 
 # What job C3 reads besides the corpus shards: the code, the job script, its inputs.
-C3_TRACKED="analysis jobs/c3_hnsw_time.sbatch docs/spec results/offline/query_sample.json results/offline/oracle_rows1000000_top100.npz results/offline/oracle_rows1000000_top100.json"
+C3_TRACKED="analysis jobs/c3_hnsw_time.sbatch jobs/c3b_hnsw_time_shared.sbatch docs/spec results/offline/query_sample.json results/offline/oracle_rows1000000_top100.npz results/offline/oracle_rows1000000_top100.json"
 
 analysis_tag() {
     # "-dirty" when the code, the job script, the spec and predictions, or an input is
@@ -96,7 +96,7 @@ do_push_analysis() {
         --exclude '.venv/' --exclude '__pycache__/' --exclude '.mypy_cache/' --exclude '.ruff_cache/' \
         analysis "${HOST}:${REMOTE_DIR}/"
     rsync -az -e "ssh $SSH_OPTS" -R \
-        jobs/c3_hnsw_time.sbatch results/offline/query_sample.json \
+        jobs/c3_hnsw_time.sbatch jobs/c3b_hnsw_time_shared.sbatch results/offline/query_sample.json \
         results/offline/oracle_rows1000000_top100.npz results/offline/oracle_rows1000000_top100.json \
         "${HOST}:${REMOTE_DIR}/"
     # 5.7 GB once; later pushes send only what changed. --partial resumes a broken transfer.
@@ -104,7 +104,8 @@ do_push_analysis() {
     export_requirements "$req"
     rsync -az -e "ssh $SSH_OPTS" "$req" "${HOST}:${REMOTE_DIR}/analysis/requirements-jarvis.txt"
     # The job checks every pushed file against this list (sha256sum -c).
-    shasum -a 256 analysis/*.py analysis/pyproject.toml analysis/uv.lock jobs/c3_hnsw_time.sbatch \
+    shasum -a 256 analysis/*.py analysis/pyproject.toml analysis/uv.lock \
+        jobs/c3_hnsw_time.sbatch jobs/c3b_hnsw_time_shared.sbatch \
         results/offline/query_sample.json results/offline/oracle_rows1000000_top100.npz \
         results/offline/oracle_rows1000000_top100.json data/shards/manifest.json > "$sums"
     printf '%s  analysis/requirements-jarvis.txt\n' "$(shasum -a 256 "$req" | cut -c1-64)" >> "$sums"

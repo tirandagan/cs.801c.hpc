@@ -83,6 +83,12 @@ because with the provenance in every row the file would be about 110 MB, over th
 25 ms get 3 timed passes instead of 10, recorded per effort in the sidecar, so that the IVF searches
 of 256 to 1,000 lists fit the job's time limit.
 
+**Second amendment to C14, 2026-10-27, 22:50, before it ran.** A fallback run C3b, without a GPU on
+16 cores of a shared `gpu-h100sxm` node, because job C3 (1216040) had no start estimate before the
+IWBDR-6 deadline with every H100 allocated. Its files are of kind `c3b`. The predictions file
+registers which run judges H8 (c) (section 9, 22:50). Approved by the author ("both so we can have
+preliminary results").
+
 **Gate for C14 and C15.** Neither changes a file under `src/`, `include/`, `Makefile` or `jobs/c0`
 to `c2`, so the binary that ran C1 is unchanged and the `make` and `--validate` gate is not
 applicable. `ruff` and `mypy` on `analysis/` are the gates that apply, inside the two tasks. C14 adds

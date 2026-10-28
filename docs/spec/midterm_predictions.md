@@ -551,3 +551,16 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
   - *What the clock holds.* FAISS's own per-call work is inside it: the Python wrapper's two output
     arrays, and, in the HNSW search, the per-call table of visited nodes. The cost of the call alone
     is measured on its own (the null calls) and reported beside the times, never subtracted.
+- **2026-10-27, 22:50. Which run judges H8 (c): job C3, or its fallback C3b.** Registered before C3b
+  was submitted and before any C3 or C3b number existed. No threshold changed. Job C3 (1216040, a whole
+  `gpu-h100sxm` node with one GPU allocated, as registered) was pending with no start estimate: every
+  H100 of both GPU partitions was allocated. The author chose to run a fallback beside it ("both so
+  we can have preliminary results"): job C3b, the same code at a whole commit, without a GPU and on
+  16 cores of a `gpu-h100sxm` node other jobs share (spec v4 §17 as amended the same day).
+  - **H8 (c) is judged on C3** if C3 completes by 2026-10-29 18:00 EDT. Otherwise it is judged on C3b,
+    and every C3b number in the paper says "16 cores of a shared `gpu-h100sxm` node, no GPU
+    allocated", with a threats sentence on the neighbours' load.
+  - If both complete, both are reported; the paper uses the one this rule names and gives the other
+    beside it, with the difference between them.
+  - C3b's results are preliminary until that cutoff. They may be read and shared, but no threshold,
+    reference time, grid or rule above changes because of them.

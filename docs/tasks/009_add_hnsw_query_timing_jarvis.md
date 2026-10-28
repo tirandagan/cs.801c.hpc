@@ -337,8 +337,29 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 
 ### Phase 8: 👤 Job C3
 
-- [ ] **8.1** 👤 The author runs `sbatch jobs/c3_hnsw_time.sbatch` from `~/cs801c`, after the
+> **🚨 Deviation from "Who runs what" (2026-10-27, 22:46).** `CLAUDE.md` makes `sbatch` the author's
+> for every measurement job; the only standing exception is Task 005's validate job. The author
+> asked Claude to submit job C3 in this session ("you can run it"). It was acceptable because the
+> submission changes nothing the job measures: the same script, at commit `d085624`, refuses
+> uncommitted or altered files and a mismatched venv, binds itself to the GPU's NUMA node and pins
+> its own core, so the numbers do not depend on who typed `sbatch`; and the author's predictions
+> were committed first. The authorization covers this one submission of job C3 only, not a
+> resubmission, another job or another task.
+
+
+- [x] **8.1** 👤 The author runs `sbatch jobs/c3_hnsw_time.sbatch` from `~/cs801c`, after the
   Phase 1 commits.
+  ✓ 2026-10-27 22:46: submitted by Claude on the author's instruction (deviation above) as job
+  **1216040**, from `ANALYSIS_INFO` `git=d085624`, after `push-analysis` and a remote check that all 29
+  pushed files and all 29 packages matched. Pending on Resources at submission; g011 was draining,
+  so C3 runs on another `gpu-h100sxm` node than C1.
+- [ ] **8.1b** Fallback job C3b, `jobs/c3b_hnsw_time_shared.sbatch`, chosen by the author on
+  2026-10-27 ("both so we can have preliminary results") when 1216040 had no start estimate with
+  every H100 allocated: no GPU, 16 cores of a shared `gpu-h100sxm` node, files of kind `c3b`. Which run
+  judges H8 (c) is registered in the predictions file, section 9 (23:10): C3 if it completes by
+  2026-10-29 18:00 EDT, otherwise C3b, labelled as shared. Submitted by Claude on the author's
+  instruction; the deviation block above extends to this one submission of C3b, under the same
+  reasoning, and to nothing else.
 - [ ] **8.2** Pull with jarvis-sync; ingest with results-ingest; regenerate `results.tex`.
 
 ### Phase 9: Documents, from the recorded numbers only

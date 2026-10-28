@@ -21,7 +21,8 @@ Provenance that is constant over the job is in the sidecar; each row holds
 only what varies, so that the per-search file stays within a git host's file
 limit (spec v4 section 17, amended 2026-10-27).
 
-Outputs under --out-dir (never overwritten), named by the job's --stamp:
+Outputs under --out-dir (never overwritten), named by the job's --stamp and --kind
+(c3 below; c3b, the shared-node fallback, writes the same files as c3b...):
   <stamp>_c3hnsw_h100.csv   family, effort, rep, query, search_ns
   <stamp>_c3acc_h100.csv    family, effort, query, tol_hits, strict_hits, ndis,
                             coarse_ndis
@@ -87,6 +88,10 @@ GRIDS: Final[Mapping[str, tuple[int, ...]]] = {
     "ivf": config.ANN_TIME_NPROBE,
 }
 STAMP_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]+")
+# c3: a whole gpu-h100sxm node with its GPU allocated, the run spec v4 registers.
+# c3b: the fallback without a GPU, on cores of a node other jobs share (spec v4 §17,
+# amended 2026-10-27); its files carry their own kind so the two never mix.
+KINDS: Final = ("c3", "c3b")
 ANALYSIS_INFO: Final = config.REPO_ROOT / "ANALYSIS_INFO"  # written by jarvis-sync
 TIME_COLUMNS: Final = ("family", "effort", "rep", "query", "search_ns")
 ACC_COLUMNS: Final = (
@@ -427,11 +432,12 @@ def run(args: argparse.Namespace) -> None:
     stamp: str = args.stamp
     out_dir: Path = args.out_dir
     cap: int | None = args.passes_cap
+    kind: str = args.kind
     paths = {
-        "time": out_dir / f"{stamp}_c3hnsw_h100.csv",
-        "acc": out_dir / f"{stamp}_c3acc_h100.csv",
-        "cal": out_dir / f"{stamp}_c3cal_h100.csv",
-        "sidecar": out_dir / f"{stamp}_c3hnsw_h100.json",
+        "time": out_dir / f"{stamp}_{kind}hnsw_h100.csv",
+        "acc": out_dir / f"{stamp}_{kind}acc_h100.csv",
+        "cal": out_dir / f"{stamp}_{kind}cal_h100.csv",
+        "sidecar": out_dir / f"{stamp}_{kind}hnsw_h100.json",
     }
     for path in paths.values():
         if path.exists():
@@ -537,6 +543,7 @@ def run(args: argparse.Namespace) -> None:
         ),
         "spec": "spec v4 C14; predictions file, H8 clause (c)",
         "stamp": stamp,
+        "kind": kind,
         "started_utc": started_at,
         "job_id": os.environ.get("SLURM_JOB_ID", "none"),
         "hostname": socket.gethostname(),
@@ -610,7 +617,7 @@ def run(args: argparse.Namespace) -> None:
     tmp = paths["sidecar"].with_name(paths["sidecar"].name + ".tmp")
     write_json_atomic(tmp, sidecar)
     publish(tmp, paths["sidecar"])
-    print(f"c3: wrote {', '.join(p.name for p in paths.values())}", flush=True)
+    print(f"{kind}: wrote {', '.join(p.name for p in paths.values())}", flush=True)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -621,6 +628,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--rows", type=int, required=True, choices=config.OFFLINE_CORPUS_ROWS
     )
     parser.add_argument("--stamp", required=True, help="file-name prefix from the job")
+    parser.add_argument(
+        "--kind",
+        choices=KINDS,
+        default="c3",
+        help="c3: the registered run; c3b: the shared-node fallback",
+    )
     parser.add_argument("--out-dir", type=Path, default=config.RESULTS_DIR)
     parser.add_argument(
         "--search-cpu", type=int, default=None, help="core to pin the searches to"

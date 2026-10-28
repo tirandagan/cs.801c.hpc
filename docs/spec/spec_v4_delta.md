@@ -70,6 +70,12 @@ each effort's count. The cost of the call itself is measured on its own, 30 pass
 to an index of one vector, as the analogue of the launch constant. Summaries are those of v2 §17:
 the median with its order-statistic 95% interval, and the minimum.
 
+**Fallback run C3b** (amended 2026-10-27, 22:50, before it ran). The same module and grids, the files
+of kind `c3b` (`results/<stamp>_c3b{hnsw,acc,cal}_h100.csv`, `results/<stamp>_c3bhnsw_h100.json`), from
+`jobs/c3b_hnsw_time_shared.sbatch`: 16 cores of a `gpu-h100sxm` node with no GPU allocated, bound to
+the NUMA node holding most of them, the searching thread on the last of those cores, on a node other
+jobs may share. Which of C3 and C3b judges H8 (c) is registered in the predictions file, section 9.
+
 *Amended 2026-10-27, before job C3 existed* (change log, C14): the first draft put the job's
 provenance in every row. At about 580,000 timed searches that file would be near 110 MB, over the
 100 MB a file may have on the repository's host, so the constant columns moved to the sidecar. The
