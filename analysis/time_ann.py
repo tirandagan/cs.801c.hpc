@@ -91,19 +91,11 @@ STAMP_PATTERN: Final = re.compile(r"[A-Za-z0-9_-]+")
 # c3: a whole gpu-h100sxm node with its GPU allocated, the run spec v4 registers.
 # c3b: the fallback without a GPU, on cores of a node other jobs share (spec v4 §17,
 # amended 2026-10-27); its files carry their own kind so the two never mix.
-KINDS: Final = ("c3", "c3b")
+KINDS: Final = config.ANN_TIME_KINDS
 ANALYSIS_INFO: Final = config.REPO_ROOT / "ANALYSIS_INFO"  # written by jarvis-sync
-TIME_COLUMNS: Final = ("family", "effort", "rep", "query", "search_ns")
-ACC_COLUMNS: Final = (
-    "family",
-    "effort",
-    "query",
-    "tol_hits",
-    "strict_hits",
-    "ndis",
-    "coarse_ndis",
-)
-CAL_COLUMNS: Final = ("rep", "call", "null_ns")
+TIME_COLUMNS: Final = tuple(config.C3_TIME_COLUMNS)
+ACC_COLUMNS: Final = tuple(config.C3_ACC_COLUMNS)
+CAL_COLUMNS: Final = tuple(config.C3_CAL_COLUMNS)
 NS_PER_MS: Final = 1_000_000
 
 
@@ -461,7 +453,7 @@ def run(args: argparse.Namespace) -> None:
     truth = load_truth(rows, loaded.dataset_rows, k)
     info = ann_faiss.library()
     print(
-        f"c3: {corpus.n_rows:,} rows, {queries.shape[0]:,} queries, faiss "
+        f"{kind}: {corpus.n_rows:,} rows, {queries.shape[0]:,} queries, faiss "
         f"{info.version}, {info.max_threads} threads to build, commit {commit}; "
         f"{len(shards)} shards match the manifest",
         flush=True,
@@ -613,6 +605,8 @@ def run(args: argparse.Namespace) -> None:
         "load_average_after": [round(v, 2) for v in load_after],
         "peak_rss_bytes": peak_rss_bytes(),
         "files": {key: path.name for key, path in paths.items()},
+        # When the measurement ended: which run judges H8 (c) depends on it.
+        "finished_utc": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     tmp = paths["sidecar"].with_name(paths["sidecar"].name + ".tmp")
     write_json_atomic(tmp, sidecar)

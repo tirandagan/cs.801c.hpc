@@ -14,6 +14,10 @@ From the GPU jobs, each drawn only when its results file is in results/:
                                  and both formats (job C1: <stamp>_c1a, _c1b)
   results-3-shard-scaling.pdf    gpu_shard's scan time against the number of
                                  GPUs at a fixed total (job C2: <stamp>_c2)
+  results-4-index-time.pdf       H8 (c): FAISS HNSW and IVF on one CPU core, time
+                                 per query against the share of queries with a
+                                 wrong top 10, beside the GPU's registered times
+                                 (job C3 or its fallback C3b, by the registered rule)
 
 A model line is drawn only from the calibration file of the job that wrote the
 measurements beside it (<stamp>_c1cal, <stamp>_c2cal). Without that file the
@@ -61,7 +65,15 @@ from matplotlib.typing import FillStyleType
 from . import config
 from . import offline_tables as tables
 from .analyze import scope_times, summarize, wall_times
-from .load_results import Block, Calibration, Run, Sources, load_sources
+from .index_times import EffortTime, effort_times
+from .load_results import (
+    Block,
+    Calibration,
+    Run,
+    Sources,
+    judging_index_timing,
+    load_sources,
+)
 from .predict_times import Constants, constants, model_ms
 
 TIME_FIGURE: Final = "results-1-time-vs-n.pdf"
@@ -82,6 +94,15 @@ SECOND_RUN_MARK_PT: Final = 4.6
 AXIS_MARGIN: Final = 1.8  # factor of room beyond the extreme values, log axes
 PLAIN_TICK_DECADES: Final = 2.5  # up to this span a log axis gets plain tick labels
 WINDOW_FIGURE: Final = "results-2-window-vs-bits.pdf"
+INDEX_TIME_FIGURE: Final = "results-4-index-time.pdf"
+INDEX_TIME_FIGURE_HEIGHT_IN: Final = 2.7
+INDEX_MARKERS: Final = {"hnsw": "o", "ivf": "s"}
+INDEX_LABELS: Final = {
+    "hnsw": "HNSW, FAISS, 1 CPU core",
+    "ivf": "IVF-Flat, FAISS, 1 CPU core",
+}
+INDEX_NAMED_EFFORTS: Final = {"hnsw": (40, 640, 5_120), "ivf": (1, 128, 1_000)}
+REFERENCE_MARK_PT: Final = 4.0
 WINDOW_FIGURE_HEIGHT_IN: Final = 2.55
 # The one production over-fetch factor the paper cites: rescore r K candidates.
 OVERFETCH_FACTOR: Final = 8
@@ -724,6 +745,134 @@ def plot_shard_scaling(
     return fig
 
 
+def plot_index_time(
+    efforts: Sequence[EffortTime], where: str, out_path: Path
+) -> Figure:
+    """H8 (c): median time per query against the share of queries that miss.
+
+    One mark per search effort, the horizontal bar its 95% interval over queries;
+    a few efforts are named. The GPU's two registered reference times (job C1)
+    stand at zero misses: the 8-bit pipeline's whole query and the FP32 scan's
+    resident time, which does not include picking the top 10.
+    """
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"hnsw": tokens.accent, "ivf": tokens.neutral}
+    fig, _ = _band_figure(INDEX_TIME_FIGURE_HEIGHT_IN, rows=2)
+    ax = fig.add_subplot()
+    xs_all: list[float] = [config.ANN_TIME_T_PIPE_MS, config.ANN_TIME_T_SCAN_MS]
+    top = 0.0
+    for family, colour in colours.items():
+        rows = sorted(
+            (e for e in efforts if e.family == family), key=lambda e: e.effort
+        )
+        if not rows:
+            continue
+        xs = [e.median_ms for e in rows]
+        ys = [100.0 * e.miss_share for e in rows]
+        ax.plot(xs, ys, color=colour, linewidth=0.5, zorder=2)
+        for e, y in zip(rows, ys, strict=True):
+            ax.plot(
+                [e.lower_ms, e.upper_ms],
+                [y, y],
+                color=colour,
+                linewidth=INTERVAL_LINEWIDTH,
+                solid_capstyle="butt",
+                zorder=2,
+            )
+            if e.effort in INDEX_NAMED_EFFORTS[family]:
+                ax.annotate(
+                    str(e.effort),
+                    (e.median_ms, y),
+                    xytext=(3.0, 3.0),
+                    textcoords="offset points",
+                    fontsize="x-small",
+                    color=colour,
+                )
+        ax.add_line(
+            Line2D(
+                xs,
+                ys,
+                linestyle="none",
+                marker=INDEX_MARKERS[family],
+                markersize=FIRST_RUN_MARK_PT,
+                color=colour,
+                markerfacecolor=colour,
+                zorder=4,
+            )
+        )
+        xs_all.extend(e.lower_ms for e in rows)
+        xs_all.extend(e.upper_ms for e in rows)
+        top = max(top, *ys)
+    references = (
+        (config.ANN_TIME_T_PIPE_MS, tokens.reduced, True),
+        (config.ANN_TIME_T_SCAN_MS, tokens.fp32, False),
+    )
+    for x, colour, filled in references:
+        ax.add_line(
+            Line2D(
+                [x],
+                [0.0],
+                linestyle="none",
+                marker="D",
+                markersize=REFERENCE_MARK_PT,
+                color=colour,
+                markeredgecolor=colour,
+                markerfacecolor=colour if filled else "none",
+                zorder=5,
+            )
+        )
+    ax.set_xscale("log")
+    ax.set_xlim(*_log_limits(xs_all))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.set_ylim(-0.05 * max(top, 10.0), 1.08 * max(top, 10.0))
+    ax.grid(axis="both", which="major")
+    # The place on its own line: the shared node's wording is wider than the column.
+    ax.set_xlabel(f"Median time per query (ms)\nIndexes: {where}")
+    ax.set_ylabel("Queries with a wrong top 10 (%)")
+    handles = [
+        _mark_handle(colours[f], INDEX_MARKERS[f], FIRST_RUN_MARK_PT, filled=True)
+        for f in colours
+    ] + [
+        _mark_handle(tokens.reduced, "D", REFERENCE_MARK_PT, filled=True),
+        _mark_handle(tokens.fp32, "D", REFERENCE_MARK_PT, filled=False),
+    ]
+    labels = [INDEX_LABELS[f] for f in colours] + [
+        "H100 8-bit, whole query",
+        "H100 fp32, top 10 untimed",
+    ]
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=2,
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def draw_index_time_figure(results_dir: Path, figures_dir: Path) -> list[str]:
+    """results-4-index-time.pdf from the run the registered rule names."""
+    path = figures_dir / INDEX_TIME_FIGURE
+    judged = judging_index_timing(results_dir)
+    if judged.run is None:
+        return _not_drawn(path, judged.reason)
+    where = (
+        "one core of an H100 node"
+        if judged.run.kind == "c3"
+        else "one core of a shared H100 node"
+    )
+    plot_index_time(effort_times(judged.run), where, path)
+    return [
+        f"wrote {shown_path(path)} from {judged.run.path.name} ({judged.reason})"
+        + ("; PRELIMINARY until the cutoff" if judged.preliminary else "")
+    ]
+
+
 def _not_drawn(path: Path, why: str) -> list[str]:
     """What to say for a figure that was not drawn; an older file is left alone."""
     said = [f"not drawn: {path.name} ({why})"]
@@ -829,6 +978,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"wrote {shown_path(path)}")
     print(f"GPU result files: {shown_path(results_dir)}")
     for line in draw_gpu_figures(load_sources(results_dir), figures_dir):
+        print(f"  {line}")
+    for line in draw_index_time_figure(results_dir, figures_dir):
         print(f"  {line}")
     return 0
 

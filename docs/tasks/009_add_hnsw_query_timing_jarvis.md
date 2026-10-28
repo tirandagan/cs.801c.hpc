@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 4, 6, 9, 10, 11 of `task_template.md`; section 3 is Task 008 §2, which this reuses unchanged; sections 5, 7 and 8 do not apply: no device code, no GPU buffer, no kernel. It is 🔴 because it changes what the paper claims and adds a measurement job)
 **Created:** 2026-10-27
-**Status:** Approved 2026-10-27: option A, with proposals (1) and (2) of the update below (wider efSearch grid, IVF timed in the same job) and this task's own timing module (Task 011 D8 A). Proposal (3), the harness check, was not chosen. Target: job C3 submitted by the author on 2026-10-28, for the IWBDR-6 paper (Task 010). Phase 1 committed by the author in `da45fdd`; Phases 2, 3.1 and 4 done 2026-10-27; 3.2 (`measurement-auditor`) in progress. Next: the author commits the code, `sync.sh push-analysis`, and submits job C3.
+**Status:** Approved 2026-10-27: option A, with proposals (1) and (2) of the update below (wider efSearch grid, IVF timed in the same job) and this task's own timing module (Task 011 D8 A). Proposal (3), the harness check, was not chosen. Target: job C3 submitted by the author on 2026-10-28, for the IWBDR-6 paper (Task 010). Phase 1 committed by the author in `da45fdd`; Phases 2, 3, 4 done 2026-10-27; Phase 5 and 6 done 2026-10-28 (uncommitted). **State at 2026-10-28 05:52 EDT:** job C3b (1216060) ran last night and its files are pulled; on them H8 (c1) and (c2) both hold, PRELIMINARY (8.1b). Job C3 (1216040) is pending on Priority, estimated to start 2026-10-28 18:39 EDT and to end by 22:39, well before the 2026-10-29 18:00 EDT cutoff, so C3 judges H8 (c) if it completes. Next: the author's "commit and push" of the Phase 5 code, then `sync.sh push-analysis` before C3 starts (so C3's sidecar records `finished_utc`); after C3, 8.2.
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit `6f9dcfd`). This task needs spec change **C14** (§20, §17, §25), routed through `update_spec_workflow.md` in Phase 1
 **Roadmap phase:** roadmap not yet generated; extends Task 008 (H8)
 **Cluster baseline:** `docs/jarvis/09_verified_environment.md`
@@ -94,23 +94,27 @@ with the index's time at each accuracy.
 
 ### Success Criteria
 
-- [ ] Spec change C14 and a dated pre-registration in `docs/spec/midterm_predictions.md` are
+- [x] Spec change C14 and a dated pre-registration in `docs/spec/midterm_predictions.md` are
   committed before job C3 is submitted, and `git log` shows that order. H8's existing thresholds
-  are unchanged.
-- [ ] `measurement-auditor` has reviewed `jobs/c3_hnsw_time.sbatch` and `analysis/time_ann.py`
-  before the job goes to the author, and every finding is fixed or answered.
-- [ ] The author submits the job. Claude never runs `sbatch` or `srun` for it.
-- [ ] One row per timed search, never aggregated; the warmup pass is untimed and never in the
+  are unchanged. ✓ `d085624` at 22:39 on 2026-10-27; C3 submitted at 22:46.
+- [x] `measurement-auditor` has reviewed `jobs/c3_hnsw_time.sbatch` and `analysis/time_ann.py`
+  before the job goes to the author, and every finding is fixed or answered. ✓ 3.2.
+- [x] The author submits the job. Claude never runs `sbatch` or `srun` for it. ✓ With the
+  disclosed deviation of Phase 8: Claude submitted C3 and C3b on the author's explicit instruction.
+- [x] One row per timed search, never aggregated; the warmup pass is untimed and never in the
   timing file; the timed passes of each effort follow spec v4 §17's tiers (30 at an untimed median
   of at most 2.5 ms, 10 up to 25 ms, 3 above), and each effort's count is in the log and the sidecar.
-- [ ] Accuracy (hits under H8's tie rule) comes from the same build in the same job.
-- [ ] Each effort is reported as the predictions file defines it (section 9, 2026-10-27): the
+  ✓ On C3b's files (8.1b); C3's are checked again at 8.2.
+- [x] Accuracy (hits under H8's tie rule) comes from the same build in the same job. ✓ C3b.
+- [x] Each effort is reported as the predictions file defines it (section 9, 2026-10-27): the
   median over all its timed searches with a percentile-bootstrap 95% interval over queries, the
-  minimum, and the 99th percentile over per-query medians.
-- [ ] Keys under `ann.time.` are generated, and `make_results_tex --check` lists none as undefined.
+  minimum, and the 99th percentile over per-query medians. ✓ `analysis/index_times.py` (5.1).
+- [x] Keys under `ann.time.` are generated, and `make_results_tex --check` lists none as undefined.
+  ✓ 6.2, on C3b.
 - [ ] No sentence, key, label or file calls the index pgvector, and the threats say what was timed:
-  one core, one query per call, FAISS as a library, no database.
-- [ ] `ruff` and strict `mypy` are clean with no `Any` and no `# type: ignore`.
+  one core, one query per call, FAISS as a library, no database. Code, keys and figure: none does
+  (2026-10-28). The paper's sentences wait for Phase 9 and Task 010.
+- [x] `ruff` and strict `mypy` are clean with no `Any` and no `# type: ignore`. ✓ 6.1.
 
 ---
 
@@ -188,12 +192,18 @@ one thread and 10^6 rows (about 415 ms on g011); a large gap points at the core 
 
 The GPU results schema of spec v2 §17 is untouched.
 
-### Keys (`analysis/make_results_tex.py`, group `ann.time.`)
+### Keys (`analysis/make_results_tex.py`, group `ann.time.`, as built 2026-10-27)
 
-`ann.time.ef<E>.ms`, `.lo`, `.hi`, `.p99` for every efSearch; `ann.time.null.us`;
-`ann.time.match.ef`, the largest efSearch whose median time does not exceed the GPU FP32 resident
-median at 10^6 (from C1), with `ann.time.match.ms` and `ann.time.match.missq`; `ann.time.cpu`, the
-CPU model.
+From the run the registered rule names (C3 if it completed by 2026-10-29 18:00 EDT, else C3b;
+`load_results.judging_index_timing`): `ann.time.run` (C3 or C3b), `ann.time.place.s` (where it was
+timed, as the end of a sentence), `ann.time.host`, `ann.time.cpu`, `ann.time.null.us`; for every
+effort `ann.time.ef<E>.{ms, lo, hi, p99, min, missq, passes}` and `ann.time.np<P>.{…}` (median over
+all timed searches, its interval from resampling queries, the 99th percentile of per-query medians,
+the minimum, the queries that miss, the timed passes); for H8 (c1) `ann.time.pipe.{ref, threshold,
+ef, ms, missq, missshare, missshare.lo, missshare.hi}` and `ann.h8c1.verdict(.s)`; for H8 (c2) the
+same under `ann.time.scan` and `ann.h8c2`. Notes, not keys: which file was read and why, PRELIMINARY
+before the cutoff, warnings for uncommitted code, a non-SLURM file or another corpus size, and the
+instrument check against Task 008's build A at efSearch 40.
 
 ### Paper
 
@@ -248,19 +258,21 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 
 ### Phase 1: Spec change and pre-registration
 
-- [ ] **1.1** `docs/spec/spec_v4_delta.md`: C14 moves "an index comparator timed on a JARVIS CPU
+- [x] **1.1** `docs/spec/spec_v4_delta.md`: C14 moves "an index comparator timed on a JARVIS CPU
   node" from deferred to in scope, limited to FAISS HNSW build A, one core, one query per call;
   §17 gains the three files of section 9; §25 gains the timing. Changelog entry. Commit
   `spec-v4 C14:` on the author's word. ✓ 2026-10-27 drafted (`docs/spec/spec_v4_delta.md`, `spec_changelog.md`), with IVF-Flat
-  and the wider grids in scope. 👤 The author approves and commits.
-- [ ] **1.2** Draft the C3 entry of the predictions file: predicted median time at efSearch 40 and
+  and the wider grids in scope. 👤 The author approves and commits. ✓ 2026-10-27: approved ("approve
+  C14 and C15"), committed in `d085624`.
+- [x] **1.2** Draft the C3 entry of the predictions file: predicted median time at efSearch 40 and
   640 on one Xeon core, and the refutable statement for the paper (proposed: "at the largest
   efSearch whose median time does not exceed the GPU FP32 scan's resident median, at least 5% of
   queries have a wrong top 10"). Written knowing the laptop times. 👤 The author sets the threshold
   and commits it before the job. ✓ 2026-10-27 drafted as H8 clause (c) in `docs/spec/midterm_predictions.md` §4 and §9: two
   reference times from C1 (the 8-bit pipeline's whole query, 11.22 ms, headline, threshold 1%; the
   FP32 scan's resident time, 2.016 ms, threshold 5%), with a note that both are expected to hold
-  on the laptop's numbers.
+  on the laptop's numbers. ✓ Committed in `d085624` before C3's submission, with the section 9
+  entries; the rule for C3 or C3b followed in `4f65c5c`, before either job started.
 
 ### Phase 2: The timing module
 
@@ -323,12 +335,39 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 
 ### Phase 5: Readers, keys and figure
 
-- [ ] **5.1** Readers, `add_ann_time_keys`, the figure; run against the Phase 2.2 file.
+- [x] **5.1** Readers, `add_ann_time_keys`, the figure; run against the Phase 2.2 file.
+  ✓ 2026-10-27, on the author's "proceed". `analysis/load_results.py`: `IndexTiming`,
+  `read_index_timing` (the four files of a run must exist and cover the same efforts),
+  `judging_index_timing` (the registered rule; C3b preliminary before the cutoff; for a sidecar with no
+  `finished_utc` a lower bound on the end, said in the reason). `analysis/analyze.py`:
+  `median_interval_over_clusters` (the registered interval, resampling queries) and `h8c_verdict`.
+  `analysis/index_times.py` (new): per-effort summaries, the matched effort, the null-call median.
+  `analysis/make_results_tex.py`: `add_ann_time_keys` (section 9's keys). `analysis/plot_paper.py`:
+  `results-4-index-time.pdf`, drawn only from the judged run. `analysis/config.py`: the column maps
+  (moved from `time_ann.py`, the audit's note), the registered reference times, thresholds and
+  cutoff. `analysis/time_ann.py`: the sidecar gains `finished_utc`. Tested on a fresh 10^5 laptop
+  pilot with `finished_utc` in three set-ups: C3 alone (C3 judges), C3 and C3b (C3 judges, C3b listed
+  as not used), C3b alone before the cutoff (C3b, PRELIMINARY, the shared-node wording); and on an
+  older pilot without `finished_utc` (the lower bound, said). With `results/` as it is, the keys are
+  left out with a note and the midterm paper has no undefined key. ruff, format and strict mypy clean
+  on 22 files. The figure was checked by eye at 220 dpi: legend within the column, plain axis labels.
+  **Not yet on JARVIS:** the queued jobs run commit `2cf1258`, whose sidecar has no `finished_utc`;
+  the reader's lower bound covers that, or a commit and `push-analysis` before C3 starts adds it.
+  ✓ 2026-10-28 05:50, run on the real C3b files (8.1b), into the scratchpad only: the readers, the
+  rule (C3b, PRELIMINARY, the end time a lower bound as designed), every `ann.time.*` key and the
+  figure. Two fixes from that run, both uncommitted: `analysis/plot_paper.py`, the x label put the
+  place on a second line, because the shared-node wording ran past the column at the exact save
+  size (the 10^5 test had checked C3b's keys, not its figure); `analysis/time_ann.py`, the first log
+  line names the run's kind (C3b's log opened with "c3:"). Neither changes a measured value.
 
 ### Phase 6: Basic code validation (AI-only)
 
-- [ ] **6.1** `uv run --project analysis ruff check analysis/` and `mypy analysis/`.
-- [ ] **6.2** `uv run --project analysis python -m analysis.make_results_tex --check`.
+- [x] **6.1** `uv run --project analysis ruff check analysis/` and `mypy analysis/`.
+  ✓ 2026-10-28 05:51: ruff, `ruff format --check` and strict mypy clean on 22 files, after the
+  two 5.1 fixes.
+- [x] **6.2** `uv run --project analysis python -m analysis.make_results_tex --check`.
+  ✓ 2026-10-28 05:51: 423 keys defined, 0 used but undefined in the midterm paper. The midterm
+  `generated/results.tex` was deliberately not regenerated: it would take the PRELIMINARY C3b keys.
 
 ### Phase 7: Comprehensive code review (on the author's go-ahead)
 
@@ -353,7 +392,9 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
   **1216040**, from `ANALYSIS_INFO` `git=d085624`, after `push-analysis` and a remote check that all 29
   pushed files and all 29 packages matched. Pending on Resources at submission; g011 was draining,
   so C3 runs on another `gpu-h100sxm` node than C1.
-- [ ] **8.1b** Fallback job C3b, `jobs/c3b_hnsw_time_shared.sbatch`, chosen by the author on
+  2026-10-28 05:47: still pending (reason Priority), estimated start 18:39 EDT, end limit 22:39.
+  The job checks `ANALYSIS_INFO` when it starts, so it runs whatever was last pushed (now `2cf1258`).
+- [x] **8.1b** Fallback job C3b, `jobs/c3b_hnsw_time_shared.sbatch`, chosen by the author on
   2026-10-27 ("both so we can have preliminary results") when 1216040 had no start estimate with
   every H100 allocated: no GPU, 16 cores of a shared `gpu-h100sxm` node, files of kind `c3b`. Which run
   judges H8 (c) is registered in the predictions file, section 9 (22:50): C3 if it completes by
@@ -365,7 +406,29 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
   with the rule "cancel it if it's still queued when C3 starts". The script carries that rule: given
   `C3_PRIMARY_JOB=1216040` at submission, it exits without measuring if C3 is running or done when
   C3b starts.
+  ✓ 2026-10-27 23:00: submitted as job **1216060** from `ANALYSIS_INFO` `git=2cf1258` (all 30 pushed
+  files matched), pending on Priority behind C3.
+  ✓ 2026-10-28 00:15: **ran** at once despite the estimate (backfill), 23:00:27 to 00:15:37 EDT on
+  g014, `rc=0`, stamp `2026-10-27_230027`. The stand-down check saw C3 PENDING, so C3b measured.
+  Log `results/slurm-1216060.out`. Identity `git=2cf1258`, 30 files matched, 29 packages matched,
+  FAISS with `AVX512_SPR`. Allocation cores 12-27: 12 on NUMA node 1, 4 on node 0; bound to node 1
+  (16-27, memory on node 1), search core 27, governor `performance`, about 3.6 GHz before and after.
+  Tenants: three NAMD array tasks of another user (4 GPUs, about 24 busy cores, load about 24 to 25
+  through the run). Builds: HNSW 97.2 s, IVF 38.7 s, both through H8's gate. Timed tiers as
+  registered (30 / 10 / 3). Files: `results/2026-10-27_230027_c3b{hnsw,acc,cal}_h100.csv` and
+  `..._c3bhnsw_h100.json`, pulled 2026-10-28 05:47.
+  **PRELIMINARY reading** (registered rule: C3 judges if it completes by the cutoff; none of this is
+  quoted while C3 can still run). Null call 2.9 µs. Instrument check: efSearch 40 misses on 411
+  queries here and 411 in Task 008's laptop build A. (c1), T_pipe = 11.22 ms: the matched effort is
+  efSearch 1,280 (median 5.69 ms); 63 of 1,000 queries miss (6.3%, Wilson 5.0% to 8.0%) against 1%:
+  **holds**. (c2), T_scan = 2.016 ms: efSearch 400 (1.90 ms); 137 of 1,000 miss (13.7%, 11.7% to
+  16.0%) against 5%: **holds**. Robustness to C3's faster node: efSearch 2,560 took 11.35 ms here,
+  1.2% over T_pipe; if C3 brings it under, it becomes (c1)'s matched effort with 32 misses (3.2%),
+  still above 1%. IVF at the same budgets: nprobe 32 (9.89 ms, 347 miss) and nprobe 4 (1.42 ms, 665
+  miss). Only nprobe 1,000, all lists at 337 ms, has no miss.
 - [ ] **8.2** Pull with jarvis-sync; ingest with results-ingest; regenerate `results.tex`.
+  C3b's files pulled 2026-10-28 05:47 (above); C3's still to come. The keys and the figure were built
+  into the scratchpad only, never into `docs/paper/`.
 
 ### Phase 9: Documents, from the recorded numbers only
 
@@ -379,7 +442,7 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 **Cut rule.** If job C3 cannot run before the paper's text freeze, the paper keeps "we did not time
 it", and the laptop times stay in the research note only.
 
-**Relation to Task 008.** H8's verdict comes from Task 008's registered laptop run (Phase 3, still
-waiting on the author's "proceed"). The figure of this task pairs C3's times with C3's own accuracy,
+**Relation to Task 008.** H8's verdict comes from Task 008's registered laptop run (Phase 3, done
+2026-10-27). C3b's accuracy agrees with it exactly at efSearch 40 (411 queries miss in both). The figure of this task pairs C3's times with C3's own accuracy,
 from one build on one machine. If the two accuracies differ by more than a few queries, the paper
 says which build each number comes from.

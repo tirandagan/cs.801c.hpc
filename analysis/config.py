@@ -113,6 +113,44 @@ ANN_TIME_REPS_COSTLY: Final = 10  # at most ANN_TIME_COSTLY_MS
 ANN_TIME_REPS_COSTLIEST: Final = 3  # above it; stated in the sidecar
 ANN_TIME_NULL_CALLS: Final = 1_000  # null calls per pass of the calibration
 ANN_TIME_RAW_WARMUP: Final = 10  # untimed calls of the timed path, per effort
+# The reference times of H8 (c), registered before job C3 (predictions file, H8 (c)):
+# the median executed total of two_stage at N = 10^6, W = 101, and the median
+# resident time of gpu_warp fp32 at N = 10^6, both from job C1. Constants, not
+# recomputed: a reference fixed before the data is not fitted to it.
+ANN_TIME_T_PIPE_MS: Final = 11.22
+ANN_TIME_T_SCAN_MS: Final = 2.016
+ANN_TIME_MISS_PIPE: Final = 0.01  # H8 (c1): share of queries with a miss, at least
+ANN_TIME_MISS_SCAN: Final = 0.05  # H8 (c2)
+# Which run judges H8 (c) (predictions file, section 9, 2026-10-27 22:50): C3 if it
+# completes by 2026-10-29 18:00 EDT, otherwise the fallback C3b.
+ANN_TIME_CUTOFF_UTC: Final = "2026-10-29T22:00:00+00:00"
+
+# --- Job C3 and its fallback C3b: files (jobs/c3*_hnsw_time*.sbatch) ----------
+# results/<stamp>_<kind>{hnsw,acc,cal}_h100.csv and <stamp>_<kind>hnsw_h100.json,
+# kind "c3" or "c3b" (spec v4 section 17). The suffix names the node type although
+# the times are of one CPU core.
+ANN_TIME_KINDS: Final = ("c3", "c3b")
+C3_TIME_COLUMNS: Final[Mapping[str, str]] = {
+    "family": "string",
+    "effort": "int64",
+    "rep": "int64",
+    "query": "int64",
+    "search_ns": "int64",
+}
+C3_ACC_COLUMNS: Final[Mapping[str, str]] = {
+    "family": "string",
+    "effort": "int64",
+    "query": "int64",
+    "tol_hits": "int64",
+    "strict_hits": "int64",
+    "ndis": "int64",
+    "coarse_ndis": "int64",
+}
+C3_CAL_COLUMNS: Final[Mapping[str, str]] = {
+    "rep": "int64",
+    "call": "int64",
+    "null_ns": "int64",
+}
 
 # --- GPU measurements: files (jobs/*.sbatch) ---------------------------------
 # Every job writes results/<stamp>_<kind>_h100.csv with one stamp for all of its

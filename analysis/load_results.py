@@ -25,6 +25,7 @@ Results files are lab records. Nothing in this module writes.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,7 @@ import numpy.typing as npt
 import pandas as pd
 
 from . import config
+from .data_real import JsonValue, read_json_object
 
 # How the Makefile marks a binary built from a tree with uncommitted changes.
 DIRTY_SUFFIX = "-dirty"
@@ -489,3 +491,150 @@ def load_sources(results_dir: Path) -> Sources:
         c0_calibration=None if c0_cal is None else read_calibration(c0_cal),
         notes=tuple(notes),
     )
+
+
+# --- Job C3 and its fallback C3b (spec v4 section 17) ------------------------------
+# One CPU core timing H8's FAISS indexes. Each run writes four files with one stamp:
+# <stamp>_<kind>hnsw_h100.csv (one row per timed search), <kind>acc (the untimed
+# pass's accuracy), <kind>cal (the null calls) and <stamp>_<kind>hnsw_h100.json.
+@dataclass(frozen=True, slots=True)
+class IndexTiming:
+    """The four files of one run of job C3 or C3b."""
+
+    kind: str  # "c3" or "c3b"
+    stamp: str
+    path: Path  # the per-search file
+    times: pd.DataFrame  # config.C3_TIME_COLUMNS
+    accuracy: pd.DataFrame  # config.C3_ACC_COLUMNS
+    null_calls: pd.DataFrame  # config.C3_CAL_COLUMNS
+    sidecar: dict[str, JsonValue]
+    finished_utc: datetime | None
+    finished_source: str  # "recorded", or how it was derived for an older sidecar
+
+    def text(self, key: str) -> str:
+        """A text field of the sidecar; anything else is an error of the file."""
+        value = self.sidecar.get(key)
+        if not isinstance(value, str):
+            raise ValueError(f"{self.path.name}: sidecar field {key!r} is not text")
+        return value
+
+
+def index_timing_path(results_dir: Path, kind: str) -> Path | None:
+    """The newest per-search file of a kind that holds rows, by name."""
+    if kind not in config.ANN_TIME_KINDS:
+        raise ValueError(f"unknown index timing kind {kind!r}")
+    return newest(results_dir, f"{kind}hnsw").path
+
+
+def read_index_timing(path: Path, kind: str) -> IndexTiming:
+    """Read one run; its other three files must exist and agree with it."""
+    stamp = stamp_of(path, f"{kind}hnsw")
+    acc_path = path.with_name(stamp + kind_tail(f"{kind}acc"))
+    cal_path = path.with_name(stamp + kind_tail(f"{kind}cal"))
+    side_path = path.with_name(f"{stamp}_{kind}hnsw_h100.json")
+    for other in (acc_path, cal_path, side_path):
+        if not other.is_file():
+            raise FileNotFoundError(f"{other} is missing beside {path.name}")
+    times = _read(path, config.C3_TIME_COLUMNS)
+    accuracy = _read(acc_path, config.C3_ACC_COLUMNS)
+    null_calls = _read(cal_path, config.C3_CAL_COLUMNS)
+    sidecar = read_json_object(side_path)
+    recorded_kind = sidecar.get("kind", "c3")
+    if recorded_kind != kind:
+        raise ValueError(
+            f"{side_path.name}: kind {recorded_kind!r}, file says {kind!r}"
+        )
+    finished_utc, finished_source = _finished(sidecar)
+    timed = set(
+        zip(_texts(times, "family"), _ints(times, "effort").tolist(), strict=True)
+    )
+    scored = set(
+        zip(_texts(accuracy, "family"), _ints(accuracy, "effort").tolist(), strict=True)
+    )
+    if timed != scored:
+        raise ValueError(
+            f"{path.name} and {acc_path.name} cover different efforts: "
+            f"timed only {sorted(timed - scored)}, scored only {sorted(scored - timed)}"
+        )
+    return IndexTiming(
+        kind,
+        stamp,
+        path,
+        times,
+        accuracy,
+        null_calls,
+        sidecar,
+        finished_utc,
+        finished_source,
+    )
+
+
+def _finished(sidecar: Mapping[str, JsonValue]) -> tuple[datetime | None, str]:
+    """When the measurement ended. A sidecar written before 2026-10-28 holds no
+    ``finished_utc``. For it, the start plus the timed seconds is used: a lower
+    bound only, earlier than the true end by the builds, the gates and the
+    untimed pass before the timed passes (tens of minutes at 10^6) and by the
+    writing after them. The reason the rule gives says so whenever it is used."""
+    finished = sidecar.get("finished_utc")
+    if isinstance(finished, str):
+        return datetime.fromisoformat(finished), "recorded"
+    started = sidecar.get("started_utc")
+    seconds = sidecar.get("timed_seconds")
+    if isinstance(started, str) and isinstance(seconds, (int, float)):
+        derived = datetime.fromisoformat(started) + timedelta(seconds=float(seconds))
+        return derived, "a lower bound: started_utc + timed_seconds (no finished_utc)"
+    return None, "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class JudgedTiming:
+    """The run that judges H8 (c) under the registered rule, and why."""
+
+    run: IndexTiming | None
+    other: IndexTiming | None  # the run not used, when both exist
+    reason: str
+    preliminary: bool  # True while the rule could still choose the other run
+
+
+def judging_index_timing(
+    results_dir: Path, now: datetime | None = None
+) -> JudgedTiming:
+    """C3 if it completed by the cutoff; otherwise C3b (predictions file, section 9).
+
+    Before the cutoff, with no completed C3, C3b's numbers are preliminary.
+    """
+    found: dict[str, IndexTiming | None] = {}
+    for kind in config.ANN_TIME_KINDS:
+        path = index_timing_path(results_dir, kind)
+        found[kind] = None if path is None else read_index_timing(path, kind)
+    c3, c3b = found["c3"], found["c3b"]
+    cutoff = datetime.fromisoformat(config.ANN_TIME_CUTOFF_UTC)
+    moment = datetime.now(UTC) if now is None else now
+    if c3 is not None and c3.finished_utc is not None and c3.finished_utc <= cutoff:
+        return JudgedTiming(
+            c3,
+            c3b,
+            f"C3 completed by the cutoff ({c3.stamp}; end {c3.finished_source})",
+            False,
+        )
+    if c3b is not None:
+        if moment < cutoff:
+            return JudgedTiming(
+                c3b,
+                c3,
+                f"C3b ({c3b.stamp}); C3 has not completed, before the cutoff",
+                True,
+            )
+        return JudgedTiming(
+            c3b, c3, f"C3b ({c3b.stamp}); C3 did not complete by the cutoff", False
+        )
+    if c3 is not None:
+        when = (
+            "after the cutoff"
+            if c3.finished_utc is not None
+            else "at an unrecorded time"
+        )
+        return JudgedTiming(
+            c3, None, f"C3 ({c3.stamp}) completed {when} and no C3b exists", False
+        )
+    return JudgedTiming(None, None, "no *_c3hnsw_h100.csv or *_c3bhnsw_h100.csv", True)

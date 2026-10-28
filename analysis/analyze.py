@@ -168,6 +168,50 @@ def h8b_verdict(miss_queries: Sequence[int]) -> str:
     return "holds" if all(count >= 1 for count in miss_queries) else "refuted"
 
 
+def h8c_verdict(miss_queries: int, queries: int, threshold: float) -> str:
+    """H8 (c1) or (c2) at its matched effort: at least ``threshold`` of queries miss.
+
+    Refuted only when the upper end of the 95% Wilson interval is below the
+    threshold; a share below it whose interval still reaches it is unresolved.
+    """
+    if miss_queries / queries >= threshold:
+        return "holds"
+    _, upper = wilson_interval(miss_queries, queries)
+    return "refuted" if upper < threshold else "unresolved"
+
+
+def median_interval_over_clusters(
+    values: npt.NDArray[np.float64], clusters: npt.NDArray[np.int64]
+) -> tuple[float, float]:
+    """95% interval of the median of all values, resampling whole clusters.
+
+    Job C3 repeats each query in every pass, so its timed searches are not
+    independent; the registered interval (predictions file, section 9,
+    2026-10-27) resamples the queries, with every timed search of a drawn
+    query, 10,000 times from the registered seed. Each resample's median is
+    the lower middle value of its weighted sample.
+    """
+    if values.size == 0 or values.size != clusters.size:
+        raise ValueError("values and clusters must be non-empty and the same size")
+    names, cluster_of = np.unique(clusters, return_inverse=True)
+    order = np.argsort(values, kind="stable")
+    ordered = values[order]
+    owner = cluster_of[order]
+    count = names.size
+    rng = np.random.default_rng(config.BOOTSTRAP_SEED)
+    resamples = config.BOOTSTRAP_RESAMPLES
+    chunk = max(1, 3_000_000 // values.size)
+    medians = np.empty(resamples, dtype=np.float64)
+    for start in range(0, resamples, chunk):
+        size = min(chunk, resamples - start)
+        drawn = rng.multinomial(count, np.full(count, 1.0 / count), size=size)
+        cumulative = np.cumsum(drawn[:, owner], axis=1)
+        half = cumulative[:, -1] / 2.0
+        middle = np.argmax(cumulative >= half[:, None], axis=1)
+        medians[start : start + size] = ordered[middle]
+    return percentile_interval(medians)
+
+
 def h8_combined(verdicts: Sequence[str]) -> str:
     """Both builds must agree; one build alone is reported as one build."""
     if "invalid" in verdicts:

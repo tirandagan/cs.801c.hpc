@@ -37,8 +37,15 @@ from typing import Final
 
 from . import config, gpu_keys, quantize
 from . import offline_tables as tables
-from .analyze import h8_combined, h8a_verdict, h8b_verdict, wilson_interval
-from .load_results import Sources, load_sources
+from .analyze import (
+    h8_combined,
+    h8a_verdict,
+    h8b_verdict,
+    h8c_verdict,
+    wilson_interval,
+)
+from .index_times import EffortTime, effort_times, matched_effort, null_call_us
+from .load_results import IndexTiming, Sources, judging_index_timing, load_sources
 from .offline_tables import Table, code_row
 from .study_window import KS, predicted_widths
 
@@ -96,6 +103,7 @@ H8_VERDICT_WORDS: Final[Mapping[str, tuple[str, str]]] = {
         "is unresolved, the two builds disagreeing",
     ),
     "invalid": ("Invalid", "is invalid by its registered recall floor"),
+    "not tested": ("Not tested", "was not tested"),
 }
 ONE_BUILD: Final = " (one build)"
 
@@ -573,6 +581,142 @@ def add_ann_keys(out: Definitions, inputs: Inputs) -> list[str]:
     return notes
 
 
+TEX_SPECIALS: Final = str.maketrans(
+    {"#": r"\#", "%": r"\%", "&": r"\&", "_": r"\_", "$": r"\$"}
+)
+# Where each run timed its searches, as the end of a sentence ("timed on ...").
+INDEX_TIME_PLACE: Final[Mapping[str, str]] = {
+    "c3": "one core of an H100 node that ran nothing else",
+    "c3b": "one core of an H100 node shared with other jobs, with no GPU allocated",
+}
+EFFORT_TAGS: Final[Mapping[str, str]] = {"hnsw": "ef", "ivf": "np"}
+INSTRUMENT_DRIFT_QUERIES: Final = 20  # H8 (c): two percentage points of 1,000
+
+
+def add_effort_keys(out: Definitions, effort: EffortTime) -> None:
+    tag = f"ann.time.{EFFORT_TAGS[effort.family]}{effort.effort}"
+    out.add(f"{tag}.ms", tex_significant(effort.median_ms, 3))
+    out.add(f"{tag}.lo", tex_significant(effort.lower_ms, 3))
+    out.add(f"{tag}.hi", tex_significant(effort.upper_ms, 3))
+    out.add(f"{tag}.p99", tex_significant(effort.p99_query_ms, 3))
+    out.add(f"{tag}.min", tex_significant(effort.min_ms, 3))
+    out.add(f"{tag}.missq", tex_count(effort.miss_queries))
+    out.add(f"{tag}.passes", tex_count(effort.passes))
+
+
+def add_clause_keys(
+    out: Definitions,
+    clause: str,
+    prefix: str,
+    efforts: list[EffortTime],
+    reference_ms: float,
+    threshold: float,
+) -> str:
+    """One clause of H8 (c): its matched effort, the share there, the verdict."""
+    out.add(f"{prefix}.ref", tex_significant(reference_ms, 4))
+    out.add(f"{prefix}.threshold", tex_percent(threshold, 0))
+    matched = matched_effort(efforts, "hnsw", reference_ms)
+    if matched is None:
+        verdict = "not tested"
+        said = f"{clause}: not tested (every efSearch is slower than {reference_ms} ms)"
+    else:
+        lower, upper = wilson_interval(matched.miss_queries, matched.queries)
+        out.add(f"{prefix}.ef", tex_count(matched.effort))
+        out.add(f"{prefix}.ms", tex_significant(matched.median_ms, 3))
+        out.add(f"{prefix}.missq", tex_count(matched.miss_queries))
+        out.add(f"{prefix}.missshare", tex_percent(matched.miss_share, 1))
+        out.add(f"{prefix}.missshare.lo", tex_percent(lower, 1))
+        out.add(f"{prefix}.missshare.hi", tex_percent(upper, 1))
+        verdict = h8c_verdict(matched.miss_queries, matched.queries, threshold)
+        said = (
+            f"{clause}: efSearch {matched.effort} ({matched.median_ms:.3f} ms <= "
+            f"{reference_ms} ms), {matched.miss_queries} of {matched.queries} queries "
+            f"miss -> {verdict}"
+        )
+    cell, sentence = h8_words(verdict)
+    out.add(f"ann.{clause}.verdict", cell)
+    out.add(f"ann.{clause}.verdict.s", sentence)
+    return said
+
+
+def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> list[str]:
+    """H8 (c) from the run the registered rule names (predictions file, section 9)."""
+    judged = judging_index_timing(results_dir)
+    if judged.run is None:
+        return [f"ann.time.* keys left out: {judged.reason}"]
+    run: IndexTiming = judged.run
+    notes = [
+        f"H8 (c) is read from {run.path.name}: {judged.reason}"
+        + ("; PRELIMINARY until the cutoff" if judged.preliminary else "")
+    ]
+    if judged.other is not None:
+        notes.append(f"not used for H8 (c): {judged.other.path.name}")
+    if run.text("git_commit").endswith("-dirty"):
+        notes.append(f"WARNING: {run.path.name} ran uncommitted code; not to be quoted")
+    if run.text("job_id") == "none":
+        notes.append(
+            f"WARNING: {run.path.name} is not from a SLURM job; not to be quoted"
+        )
+    registered_rows = config.OFFLINE_CORPUS_ROWS[-1]
+    run_rows = run.sidecar.get("nominal_rows")
+    efforts = effort_times(run)
+    out.add("ann.time.run", "C3" if run.kind == "c3" else "C3b")
+    out.add("ann.time.place.s", INDEX_TIME_PLACE[run.kind])
+    out.add("ann.time.host", run.text("hostname").translate(TEX_SPECIALS))
+    out.add("ann.time.cpu", run.text("cpu_model").translate(TEX_SPECIALS))
+    out.add("ann.time.null.us", tex_significant(null_call_us(run), 2))
+    for effort in efforts:
+        add_effort_keys(out, effort)
+    notes.append(
+        add_clause_keys(
+            out,
+            "h8c1",
+            "ann.time.pipe",
+            efforts,
+            config.ANN_TIME_T_PIPE_MS,
+            config.ANN_TIME_MISS_PIPE,
+        )
+    )
+    notes.append(
+        add_clause_keys(
+            out,
+            "h8c2",
+            "ann.time.scan",
+            efforts,
+            config.ANN_TIME_T_SCAN_MS,
+            config.ANN_TIME_MISS_SCAN,
+        )
+    )
+    # Instrument check, reported with no threshold (predictions file, H8 (c)).
+    if run_rows != registered_rows:
+        notes.append(
+            f"WARNING: {run.path.name} timed a corpus of nominal size {run_rows}, not "
+            f"{registered_rows:,}; H8 (c) is stated at {registered_rows:,}"
+        )
+    elif inputs.ann is not None:
+        default = config.ANN_HNSW_DEFAULT_EF_SEARCH
+        laptop = round(
+            inputs.ann.one(family="hnsw", build="A", effort=default).number(
+                "miss_queries_tol"
+            )
+        )
+        here = [e for e in efforts if e.family == "hnsw" and e.effort == default]
+        if here:
+            drift = here[0].miss_queries - laptop
+            notes.append(
+                f"instrument check: efSearch {default} misses on "
+                f"{here[0].miss_queries} queries here, {laptop} in Task 008's "
+                "laptop build A"
+                + (
+                    f"; WARNING: {abs(drift)} apart, over {INSTRUMENT_DRIFT_QUERIES}: "
+                    "name the build each number comes from"
+                    if abs(drift) > INSTRUMENT_DRIFT_QUERIES
+                    else ""
+                )
+            )
+    return notes
+
+
 def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
@@ -583,6 +727,7 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     add_reduction_keys(out, inputs)
     add_h5_keys(out, inputs)
     notes = add_ann_keys(out, inputs)  # a note and no key while the summary is absent
+    notes += add_ann_time_keys(out, inputs, gpu.results_dir)
     notes += gpu_keys.add_gpu_keys(out, gpu)
     return out, notes
 
