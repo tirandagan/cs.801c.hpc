@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents only (sections 1, 2, 4, 6, 11 of `task_template.md`). The code, kernel, memory, CLI and CSV sections do not apply: nothing under `src/`, `include/`, `analysis/` or `results/` changes.
 **Created:** 2026-10-27
-**Status:** On hold, 2026-10-27. After the preview the author said: "we need to run the new analyses and benchmarks before we can write the new ieee draft". Offered the choice of drafting now with PENDING slots, the author chose to wait. Drafting starts when Task 008 Phase 3 and Task 009's job C3 have results (expected 29 Oct midday). Task 011's device selection is not part of this paper (see §2 "Coordination"). The framing is the author's (see "Author's direction" at the top of §2). §2's options 1 and 2 are superseded, and the rest of this file is revised when drafting starts.
+**Status:** On hold, 2026-10-27. After the preview the author said: "we need to run the new analyses and benchmarks before we can write the new ieee draft". Offered the choice of drafting now with PENDING slots, the author chose to wait. Drafting starts when Task 009's job C3 has results. Task 008 Phase 3 is done, and the H8 departure is committed (`d085624`). C3 (1216040) is queued: Slurm estimates the start at 28 Oct 18:09 EDT and the run takes about 2 hours. Its fallback C3b (1216060) is queued too (see §2 "Coordination"). Task 011's device selection is not part of this paper (see §2 "Coordination"). The framing is the author's (see "Author's direction" at the top of §2). §2's options 1 and 2 are superseded, and the rest of this file is revised when drafting starts.
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit `6f9dcfd`). The paper describes spec v2 as built and measured.
 **Roadmap phase:** roadmap not yet generated; follows Task 006
 **Venue:** [IWBDR-6](https://mercury-hpg.github.io/IWBDR-6/), the 6th International Workshop on Big Data Reduction at IEEE BigData 2026. **Due 30 Oct 2026, Anywhere on Earth.** Chosen by the author on 2026-10-27, from the novelty search's venue list ([README §6](../research/2026-10-06_novelty_search/README.md)).
@@ -57,22 +57,23 @@ How this is read here:
 
 ### Coordination with the session that drives Tasks 008, 009 and 011 (2026-10-27)
 
-That session ("HNSW vs. 8bit") owns Tasks 008 Phase 3, 009 and 011. None is approved yet: the
-author approves them there, and a relay from this session does not count. This task does not
+That session ("HNSW vs. 8bit") owns Tasks 008 Phase 3, 009 and 011. The author approves them
+there, and a relay from this session does not count. This task does not
 touch those task files, `docs/spec/`, `results/`, `jobs/`, `src/`, `include/` or the `analysis/`
 modules they change. That session messages this one as each key or figure lands.
 
 The author's decisions there, relayed on 27 Oct: Task 008 Phase 3 proceeds. Task 009 takes option A
-(one `gpu-h100sxm` core), with the wider efSearch grid and IVF timing. The author commits its
-prediction and submits job C3, aiming for 28 Oct evening. Before 30 Oct, Task 011 does only WP-0
+(one `gpu-h100sxm` core), with the wider efSearch grid and IVF timing. Its prediction was committed
+in `d085624`, and job C3 was submitted on 27 Oct at 22:46 as 1216040. Before 30 Oct, Task 011 does only WP-0
 (baseline freeze) and WP-A (window rule). Everything after WP-A goes to the final.
 
 Its timeline:
 
 | Item | What it gives the paper | Expected | Risk |
 |---|---|---|---|
-| Task 008 Phase 3 (laptop) | Registered H8 accuracy at 10^6: the `ann.*` keys | 28 Oct midday | Low |
-| Task 009 job C3 (👤 submits) | HNSW time per query on one `gpu-h100sxm` core: `ann.time.*` keys and `results-4-index-time.pdf` | Submitted 28 Oct evening, ingested 29 Oct midday | Medium (queue, JARVIS install) |
+| Task 008 Phase 3 (laptop) | Registered H8 accuracy at 10^6: the `ann.*` keys | **Done 27 Oct** | n/a |
+| Task 009 job C3 (1216040) | HNSW time per query on one `gpu-h100sxm` core: `ann.time.*` keys and `results-4-index-time.pdf` | Queued; estimated start 28 Oct 18:09 EDT, files 20:00 to 22:00, keys after Task 009 Phase 5 is approved | Medium (queue) |
+| Task 009 job C3b (1216060) | The same timing on 16 cores of a shared node, no GPU (files of kind `c3b`); exits without measuring if C3 has started | Estimated start 30 Oct 20:22 EDT, about 11 h before the deadline | Fallback only |
 | Task 011 WP-A (laptop) | Window-width rule over K and N, with its figure | 28 to 29 Oct | Feasible |
 | Task 011 WP-B, C4, C5, WP-D | Device selection, real-corpus GPU runs, the GPU points beside HNSW | **Not by 29 Oct**; final paper | n/a |
 
@@ -81,8 +82,26 @@ H8 (a) is **invalid**. Both builds miss on about 41% of queries at efSearch 40, 
 recall is 0.8974, below the registered 0.90 floor. H8 (b) **holds**: no efSearch on the grid is
 exact, and 103 to 105 queries still miss at efSearch 640. The registered consequence of an invalid
 (a) is "one sentence in its threats and no result paragraph". Any departure must be logged in
-`midterm_predictions.md` §9 (owned by the other session) before text is written. The paper's lead
-waits on the author's choice.
+`midterm_predictions.md` §9 (owned by the other session) before text is written.
+
+**The author's choice (2026-10-27): option 2, lead with what held.** The disclosed departure is in
+predictions §9, and an "H8 observed at 10^6" block follows H8 in §4. Both were written by the
+other session (Task 008 Phase 4) and committed by the author in `d085624` (2026-10-27 22:39), so
+H8 text may now be written. Any H8 paragraph in this paper must meet these five conditions:
+1. Say H8 (a) was registered and voided by its own registered recall floor, giving build B's
+   recall `\result{ann.hnsw.replicate.recall}` (0.897) against `\result{ann.floor}` (0.90).
+2. Report the re-examination: metric, parameters and row map as registered, no fault found.
+3. Show both builds' miss shares as observed numbers, labelled as not a registered verdict.
+4. State H8 (b) as registered: `\result{ann.h8b.verdict}` (Holds).
+5. Never say (a) holds (`\result{ann.h8a.verdict}` is "Invalid").
+
+Keys now in `docs/paper/midterm/generated/results.tex` (30 in all), among them:
+`ann.hnsw.default.{recall, missq, missshare, missshare.lo, missshare.hi, worst, ndis, ndisfrac}`,
+`ann.hnsw.replicate.{recall, missq, missshare, lo, hi}`, `ann.hnsw.max.{ef, recall, missq, ndis}`,
+`ann.hnsw.r999.ef`, `ann.ivf.p1.{recall, missq, missshare, ndis}`, `ann.ivf.p32.{recall, ndis}`,
+`ann.scan8.missq` (the 8-bit scan alone, before rescoring), `ann.floor`, and
+`ann.h8a.verdict(.s)` / `ann.h8b.verdict(.s)`. The lead sentence is (b): at 16 times the default
+effort (`\result{ann.hnsw.max.ef}`), `\result{ann.hnsw.max.missq}` of 1,000 queries still miss.
 
 Rules for quoting, agreed with that session:
 - H8's registered numbers come only from Task 008 Phase 3. The window-check note is a one-build
@@ -97,7 +116,10 @@ Rules for quoting, agreed with that session:
   definitions and are never mixed.
 - The near-tie sentence is not ported. Misses spread evenly over ranks 1 to 10, and 103 of 974
   were the true #1.
-- If C3 does not land, the paper says the index was not timed, as the midterm does.
+- H8 (c) is judged on C3 if C3 completes by 29 Oct 18:00 EDT, otherwise on C3b (predictions §9,
+  2026-10-27 22:50). Every C3b number says "16 cores of a shared `gpu-h100sxm` node, no GPU
+  allocated", with a threats sentence on the neighbours' load. If neither lands, the paper says
+  the index was not timed, as the midterm does.
 
 ### Decision 1: what the paper leads with
 

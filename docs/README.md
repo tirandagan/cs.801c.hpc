@@ -141,7 +141,7 @@ line; section 0 of Task 006 is the task map that orders them.
 | `007_create_proposal_deck_v3.md` | Approved, not started |
 | `008_add_index_recall_comparator.md` | In progress: H8, the offline FAISS recall comparator |
 | `009_add_hnsw_query_timing_jarvis.md` | Awaiting approval: HNSW query time on a JARVIS core (job C3) |
-| `010_build_iwbdr6_ieee_paper.md` | Awaiting approval: the IWBDR-6 paper on IEEE's conference template, due 30 Oct 2026 |
+| `010_build_iwbdr6_ieee_paper.md` | On hold until job C3's timing lands: the IWBDR-6 paper on IEEE's conference template, due 30 Oct 2026 |
 | `011_build_gpu_selection_pipeline.md` | Awaiting approval: selection on the GPU, the window-width rule, the real corpus on the GPU, the index comparison and the records × questions map (final project) |
 
 ### `experiments/`
