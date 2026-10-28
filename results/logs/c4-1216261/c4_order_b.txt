@@ -1,0 +1,33 @@
+# c4_order_b.txt - job C4 part 1 (synthetic), one of two shuffled orders (Task 011 section 0.5).
+#
+# One configuration per line, in the flag syntax of bin/vecsim. 18 lines:
+#   two_stage          int8 scan, host selection, W = 101 (C1's arm, frozen)   3
+#   gpu_warp           int8 and fp32 (C1's arm: the scan alone)                6
+#   two_stage_gpu      selection on the device, rows over PCIe, W = 101        3
+#   two_stage_gpu_res  selection on the device, rows on the device, W = 101    3
+#   gpu_warp_topk      fp32 scan, top 10 selected on the device                3
+# at N = 10^5, 10^6 and 3x10^6. W = 101 is C1's width, so the frozen arm's rows
+# can be held against experiment 001's baseline band; the certified window is
+# measured on the real corpus in part 2 (synthetic scores make it thousands wide).
+#
+# Order: Python random.Random(8105).shuffle of the list in generation order (N,
+# then the arms above). Both files hold the same set: job C4 runs order a, its
+# 1-GPU submission C4b runs order b. Do not edit one without the other.
+--impl gpu_warp --format int8 --n 3000000
+--impl two_stage_gpu_res --n 100000 --window 101
+--impl gpu_warp --format fp32 --n 3000000
+--impl gpu_warp_topk --n 3000000
+--impl gpu_warp --format fp32 --n 100000
+--impl gpu_warp --format int8 --n 100000
+--impl two_stage --n 3000000 --window 101
+--impl gpu_warp_topk --n 100000
+--impl gpu_warp --format fp32 --n 1000000
+--impl gpu_warp_topk --n 1000000
+--impl two_stage_gpu --n 100000 --window 101
+--impl two_stage_gpu_res --n 1000000 --window 101
+--impl two_stage_gpu --n 3000000 --window 101
+--impl two_stage --n 100000 --window 101
+--impl gpu_warp --format int8 --n 1000000
+--impl two_stage_gpu_res --n 3000000 --window 101
+--impl two_stage_gpu --n 1000000 --window 101
+--impl two_stage --n 1000000 --window 101

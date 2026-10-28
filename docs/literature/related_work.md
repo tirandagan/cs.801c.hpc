@@ -604,3 +604,33 @@ deleted record, and the paper says so.
   Index for Streaming Approximate Nearest Neighbor Search," arXiv:2502.13826, 2025 (HNSW 89.5%
   recall@10 on MSTuring-30M under a clustered update workload, per the author's note). Open before
   use.
+
+## 12. The index-timing protocol (2026-10-28)
+
+Read for the IWBDR-6 paper's Section IV, which says that the index timing follows a recognised
+protocol. The candidates and why this one was chosen are in
+`../research/2026-10-27_hnsw_benchmark_search/README.md` §1 and §7.
+
+- **`aumuller2020annbenchmarks`** M. Aumüller, E. Bernhardsson, A. Faithfull, "ANN-Benchmarks: A
+  benchmarking tool for approximate nearest neighbor algorithms," *Information Systems*, vol. 87,
+  art. 101374, 2020, doi:10.1016/j.is.2019.02.006 (Crossref record opened 2026-10-28); arXiv:1807.05614
+  v2, "Full version of the SISAP 2017 conference paper". VERIFIED [F] for §3.5 of the arXiv full
+  text (PDF, 2026-10-28): "The experiment loop is, by default, run on a single CPU in a single
+  thread", "Running on a single CPU makes the comparison between implementations fairer", and a
+  separate batch mode in which "the whole set of queries is given to the implementation wrapper at
+  once" and all host resources are made available; batch results "are always presented separately".
+  §2 defines recall by distance, with an ε-approximate variant. *Cite for:* the single-thread,
+  one-query protocol as the benchmark's default, and batch mode as a separate mode. *Not for:* any
+  dataset the paper does not list (the `dbpedia-openai-*` sets were added to the repository later and
+  appear in neither version), or the journal version's text, which was not opened. Our recall rule
+  (H8's tie tolerance τ) differs from its distance-based recall, and the paper never mixes the two.
+- **`annbenchmarks2025repo`** E. Bernhardsson et al., ANN-Benchmarks, GitHub repository,
+  `ann_benchmarks/datasets.py` at commit `6b71849` (2025-01-22), https://github.com/erikbern/ann-benchmarks.
+  VERIFIED [F] for that file (raw source, 2026-10-28): `dbpedia_entities_openai_1M` loads the Hugging
+  Face dataset `KShivendu/dbpedia-entities-openai-1M` (column `openai`, reshaped to 1,536), splits it
+  with `train_test_split(..., test_size=10_000, random_state=42)` and writes angular ground truth; the
+  datasets are registered as `dbpedia-openai-{n//1000}k-angular`. *Cite for:* the benchmark's DBpedia
+  sets being built from that dataset, which is the original embedding (`text-embedding-ada-002`) of
+  the passages our corpus re-embeds. That the two share all 1,000,000 passage identifiers is our own
+  check (`../research/2026-10-27_hnsw_benchmark_search/README.md` §2), not the repository's claim.
+  *Not for:* any published result on those sets (the repository hosts none).

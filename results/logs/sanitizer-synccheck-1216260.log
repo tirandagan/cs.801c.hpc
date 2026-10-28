@@ -1,0 +1,78 @@
+========= COMPUTE-SANITIZER
+=== vecsim --validate (timings discarded) ===
+timestamp=2026-10-28T12:36:43 git_commit=aba9733 job_id=1216260 hostname=g002
+build: ARCH=sm_90 MARCH=sapphirerapids (one flags variable for every translation unit)
+gpu 0: NVIDIA H100 NVL compute_cap=9.0 memory=93.1 GiB (92.5 free) pci=0000:ca:00.0
+gpu 0: sms=132 sm_clock_mhz=1785 memory_clock_mhz=2619 memory_bus_bits=6016 peak_bandwidth_gbs=3939 l2_mib=60.0
+cuda: runtime=12.8 driver=13.0
+cpus_allowed=0 processors=64 gpu0_local_cpulist=48-63 gpu0_numa_node=3
+placement=SPLIT (some allowed CPUs are not local to GPU 0; excluded from the H2 verdict)
+dims=1536 k=10 seed=42 eps=0.0006991303342533862096
+notes:
+  fp32 arms return the cosine (they compute the candidate norm and divide);
+  int8 arms return the dot product in the compressed domain, which is what the
+  error bound eps*|q|_1 is stated for. The inputs are unit norm.
+  The query is uploaded once per configuration, outside every timed phase,
+  except in the device pipelines, which time it per query (below).
+  kernel1_ms and kernel2_ms are per launch (event span / batch_m); total_ms is
+  the host wall time of the whole repetition, all batch_m launches included.
+  For the CPU arms kernel1_ms is the scoring time.
+  two_stage keeps its codes resident (h2d_ms is 0.0); select_ms holds the
+  side-list correction, the window selection and the final top-K.
+  gpu_shard fills its shards on the device with a counter-based generator;
+  that fill is compared byte for byte with the host's copy in --validate, and
+  every timed run checks a regenerated sample of rows against the oracle.
+  Its rows hold the slowest device's kernel1_ms and d2h_ms, and total_ms is
+  the wall time around the parallel region, after every device synchronized.
+  two_stage_gpu, two_stage_gpu_res and gpu_warp_topk time one whole query per
+  repetition: select_ms holds the host prescale and the final top K, h2d_ms the
+  query upload, kernel1_ms the scan, kernel2_ms the selection (side list, radix
+  passes, compaction; gpu_warp_topk also the gather of its K scores), rescore_ms
+  the FP32 rescore with any fallback pass, d2h2_ms the window back. Their codes
+  and rows are resident; d2h_ms, gather_ms and h2d2_ms are 0.0. kernel2_ms spans
+  a scratch reset and 6 launches (side list when it is non-empty, 4 radix passes,
+  compaction), plus a tie pass in fixed mode and gpu_warp_topk's gather: one
+  event pair, no per-launch split (spec v4 C16).
+inputs: seed=42 rows=100 (0.00 GiB fp32, pinned) query_norm=1 query_l1=31.764099 generated in 0.0 s
+oracle: n=100 checksum=-0.10796366401621674 (FP64, one thread, 0.00 s)
+PASS  n=100   cpu_simd_omp fp32 threads=1                        max_abs_err=1.885e-08 violations=0
+encode: n=100 eps=0.0006991303342533862096 delta=0.00139826071 c0=-0.00107963663 exceptions=0 elements in 0 rows bound eps*|q|_1=0.0222072
+PASS  n=100   cpu_simd_omp int8 threads=1                        max_abs_err=1.040e-03 violations=0
+encode: n=100 eps=3.495651671266931048e-05 delta=6.99130323e-05 c0=-0.00107963663 exceptions=112731 elements in 100 rows bound eps*|q|_1=0.00111036
+PASS  n=100   cpu_simd_omp int8 eps/20 (exceptions) threads=1    max_abs_err=2.937e-05 violations=0
+PASS  n=100   cpu_simd_omp fp32 threads=16                       max_abs_err=1.885e-08 violations=0
+PASS  n=100   cpu_simd_omp int8 threads=16                       max_abs_err=1.040e-03 violations=0
+PASS  n=100   cpu_simd_omp int8 eps/20 (exceptions) threads=16   max_abs_err=2.937e-05 violations=0
+PASS  n=100   gpu_warp fp32                                      max_abs_err=9.575e-09 violations=0
+PASS  n=100   gpu_warp fp32 batch=3                              max_abs_err=9.575e-09 violations=0
+PASS  n=100   gpu_warp int8                                      max_abs_err=1.040e-03 violations=0
+PASS  n=100   gpu_warp int8 batch=3                              max_abs_err=1.040e-03 violations=0
+PASS  n=100   gpu_warp int8 eps/20 (exceptions)                  max_abs_err=2.937e-05 violations=0
+PASS  n=100   gpu_tree fp32                                      max_abs_err=9.172e-09 violations=0
+PASS  n=100   gpu_tree fp32 batch=3                              max_abs_err=9.172e-09 violations=0
+PASS  n=100   two_stage certified window                         max_abs_err=9.575e-09 violations=0 window_w=66 top-10 hits=10 certified=recall 1.000
+PASS  n=100   two_stage certified window eps/20 (exceptions)     max_abs_err=9.575e-09 violations=0 window_w=13 top-10 hits=10 certified=recall 1.000
+PASS  n=100   two_stage fixed window                             max_abs_err=9.575e-09 violations=0 window_w=100 top-10 hits=10
+PASS  n=100   two_stage_gpu_res certified window                 max_abs_err=9.575e-09 violations=0 window_w=66 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   two_stage_gpu_res certified window eps/20 (exceptions) max_abs_err=9.575e-09 violations=0 window_w=13 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   two_stage_gpu_res certified window, fallback forced max_abs_err=9.575e-09 violations=0 window_w=66 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=2 window_as_host=yes
+PASS  n=100   two_stage_gpu_res fallback gives the same answer   window_w=66 capacity=10 fallbacks=2 same_answer=yes
+PASS  n=100   two_stage_gpu_res fixed window                     max_abs_err=9.575e-09 violations=0 window_w=100 top-10 hits=10 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   two_stage_gpu certified window                     max_abs_err=9.575e-09 violations=0 window_w=66 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   two_stage_gpu certified window eps/20 (exceptions) max_abs_err=9.575e-09 violations=0 window_w=13 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   two_stage_gpu certified window, fallback forced    max_abs_err=9.575e-09 violations=0 window_w=66 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=2 window_as_host=yes
+PASS  n=100   two_stage_gpu fallback gives the same answer       window_w=66 capacity=10 fallbacks=2 same_answer=yes
+PASS  n=100   two_stage_gpu fixed window                         max_abs_err=9.575e-09 violations=0 window_w=100 top-10 hits=10 same_answer_each_rep=yes fallbacks=0 window_as_host=yes
+PASS  n=100   gpu_warp_topk                                      max_abs_err=9.575e-09 violations=0 top-10 hits=10 certified=recall 1.000 same_answer_each_rep=yes fallbacks=0
+PASS  n=100   gpu_shard fp32 host data gpus=1                    max_abs_err=9.575e-09 violations=0
+PASS  n=100   gpu_shard int8 host data gpus=1                    max_abs_err=1.040e-03 violations=0
+PASS  n=100   gpu_shard int8 eps/20 (exceptions) host data gpus=1 max_abs_err=2.937e-05 violations=0
+PASS  n=100   gpu_shard fp32 device fill gpus=1                  max_abs_err=1.246e-08 violations=0 device_fill_mismatch_bytes=0
+PASS  n=100   gpu_shard int8 device fill gpus=1                  max_abs_err=1.096e-03 violations=0 device_fill_mismatch_bytes=0
+NOTE  gpu_shard was validated on 1 device(s); 2 and 4 devices need a job that holds them
+NOTE  golden codes not checked (pass --golden <path>)
+NOTE  reduced sizes were validated; the gate is N = 100, 1000 and 4097
+
+32 checks, 0 failed
+VALIDATION_REDUCED_SIZES=PASS
+========= ERROR SUMMARY: 0 errors

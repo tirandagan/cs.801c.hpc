@@ -1,0 +1,24 @@
+% VI. Conclusion. No new number; every value is a key already used in Section V.
+\section{Conclusion}
+\label{sec:conclusion}
+
+An HNSW index at pgvector's default parameter values, in FAISS, was not exact at any effort
+we tried on one million real text embeddings: at sixteen times its default effort it still
+left out at least one of the ten true nearest neighbors for \result{ann.hnsw.max.missq} of
+\result{data.queries} queries.
+An exact scan avoids that, and an error-bounded 8-bit code, a quarter of the bytes of the
+full-precision vectors, makes it cheaper without changing the answer. On the real corpus the bound was never violated, and the certified window held a
+median of \result{rule.n1e6.k10.ratio} rows per answer, nearly constant in the number of
+answers and the corpus size and described per query by a one-parameter model. The rest of
+the SZ pipeline would shorten the codes by a factor of about \result{h5.gain.n1e6}, and
+the fixed-rate code gives that up so that it can be scored where it lies. On an H100 NVL with the
+selection on the device, the whole query took \result{cmp.tgpu.ms}~ms and returned the exact
+top ten for \result{real.res.exactq} of \result{real.queries} real queries, while HNSW on one
+processor core missed on \result{cmp.h14a.missshare} of them at the same time per query.
+
+Retrieval that omits nothing it should return suits uses where a missing passage changes the
+answer. Its cost matters most where one corpus must answer many questions. One such use is
+building training data from a store of verified facts, with questions written for the store,
+their exact neighbors as candidate answers and a language model writing each question and
+answer pair. We have not tested that use, and we leave it open together with batched queries
+and several nodes.

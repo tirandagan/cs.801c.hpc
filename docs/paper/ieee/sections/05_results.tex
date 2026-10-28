@@ -1,0 +1,363 @@
+% V. Results. RULE: no measured number is typed here; every one is \result{key}. C3 keys
+% (ann.time.*) hold C3b's preliminary values until C3 lands; C4 keys (sel.*, real.*,
+% cmp.*, hw.*) print PENDING until C4 lands. H8 text meets the five conditions of Task
+% 010 section 2: (a) is reported as invalid with build B's recall and the floor, the
+% re-examination is reported, both miss shares are labelled as observations, (b) is stated
+% as registered, and nothing says (a) holds.
+\section{Results}
+\label{sec:results}
+
+% ----------------------------------------------------------------------------- V-A
+\subsection{What the Index Misses}
+\label{sec:res-index}
+
+No search effort on our grid made the index exact. At every $\mathit{efSearch}$ from 10 to
+640, in both builds, some queries missed at least one of their ten true nearest neighbors, so
+H8~(b) \result{ann.h8b.verdict.s}. At $\mathit{efSearch} = \result{ann.hnsw.max.ef}$,
+sixteen times the default, \result{ann.hnsw.max.missq} of the \result{data.queries}
+queries of build A still missed, at a mean recall of \result{ann.hnsw.max.recall}, and
+mean recall did not reach 0.999 at any effort (\result{ann.hnsw.r999.ef}). The index read a
+median of \result{ann.hnsw.max.ndis} stored vectors per query there, and
+\result{ann.hnsw.default.ndis} at the default effort, \result{ann.hnsw.default.ndisfrac} of
+the corpus, which is what makes it fast. The IVF index at one probe, pgvector's
+default, reached a recall of \result{ann.ivf.p1.recall}, and \result{ann.ivf.p1.missq}
+queries missed.
+
+We had also predicted, as H8~(a), that at least 10\% of the queries would miss at the
+default $\mathit{efSearch}$ of 40. To catch a broken instrument we had added a floor: if
+mean recall at that effort fell below \result{ann.floor} in either build, the build would be
+re-examined and the clause reported as invalid. Build B's recall was
+\result{ann.hnsw.replicate.recall}, so H8~(a) \result{ann.h8a.verdict.s}. The
+re-examination found the metric, the parameters and the row mapping of build B as
+specified, and the exhaustive-search check had passed on both builds. The low recall is a
+property of the index at these parameter values. Our pre-registration said that an invalid
+clause would get one sentence in the threats to validity. We depart from that, and logged
+the departure before writing this paragraph, because leaving the numbers out would hide a
+measured property of the index. They are observations and carry no pre-registered verdict:
+at the default effort, \result{ann.hnsw.default.missshare} of the queries missed in build A
+(95\% interval \result{ann.hnsw.default.missshare.lo} to
+\result{ann.hnsw.default.missshare.hi}, recall \result{ann.hnsw.default.recall}) and
+\result{ann.hnsw.replicate.missshare} in build B (\result{ann.hnsw.replicate.missshare.lo}
+to \result{ann.hnsw.replicate.missshare.hi}).
+
+The 8-bit scan on its own is not exact either. Ranked by coarse score alone, before any
+rescore, \result{ann.scan8.missq} queries missed. The certified window recovered all of
+them, as Section~\ref{sec:res-window} shows, so the rescore is the step that makes the
+query exact. The index is not a baseline that the scan beats on reading: it reads a small
+part of the corpus by design. Our queries are corpus rows, which is usually the easy case
+for an index.
+
+% ----------------------------------------------------------------------------- V-B
+\subsection{The Certified Window}
+\label{sec:res-window}
+
+On the \result{data.rows.n1e5}-row corpus we encoded the data at each of the seven values of
+$\varepsilon$ on a fixed grid, and \result{h3.violations.grid} of the
+\result{h3.pairs.n1e5} pairs of query and row per value violated~\eqref{eq:bound}. At the
+chosen $\varepsilon$ on the \result{data.rows.n1e6}-row corpus there were
+\result{h3.violations.n1e6} violations in \result{h3.pairs.n1e6} pairs, and the
+root-mean-square of the error was \result{h3.rms.n1e6} of $\varepsilon/\sqrt{3}$, so H3
+\result{h3.verdict.s}. The bound is loose: the largest error in any run was
+\result{h3.worst.max} of $\delta$.
+
+For $K = 10$ the median certified window was \result{h4.wcert.k10.n1e4},
+\result{h4.wcert.k10.n1e5} and \result{h4.wcert.k10.n1e6} rows at the three corpus sizes,
+against \result{h4.pred.wcert.k10} predicted from the two smaller ones before the largest
+was scored. The widest was \result{h4.wcertmax.k10.n1e6}, while 99\% of the queries needed
+\result{h4.w99.k10.n1e6} and none needed more than \result{h4.wneeded.k10.n1e6}. Rescoring
+the certified window returned the exact top $K$ for all queries at all three sizes (rate
+\result{h4.certok}), and H4 \result{h4.verdict.s}. The guarantee costs
+\result{h4.certoverw99} times as many rescored rows as the data needed. At $10^6$ rows,
+\result{h4.exceptions.n1e6} rows held an element outside the code range and went through
+the side list.
+
+Fig.~\ref{fig:rule} shows how the window scales. Read it this way. The 8-bit scan gives
+each row a rough score, and the rows whose rough score lies within the error margin of the
+$K$-th best are rescored exactly. The horizontal axis is the number of answers asked for,
+and the vertical axis is the rows rescored per answer. The solid lines are the typical
+query, and they are flat: at $10^6$ rows the median was \result{rule.n1e6.k5.ratio},
+\result{rule.n1e6.k10.ratio} and \result{rule.n1e6.k100.ratio} rows per answer at $K = 5$,
+10 and 100, and \result{rule.n1e4.k10.ratio} and \result{rule.n1e5.k10.ratio} at $K = 10$ on
+the two smaller corpora. Against $K = 10$ the median moved by \result{rule.h10a.k5.change},
+\result{rule.h10a.k20.change} and \result{rule.h10a.k50.change} at $K = 5$, 20 and 50, so
+H10~(a) \result{rule.h10a.verdict.s}. The dotted lines are~\eqref{eq:wmodel} and lie on the
+solid ones. At $K = 10$ the model was within a factor of \result{rule.h10b.factor} of the
+certified window for \result{rule.h10b.share} of the queries, and H10~(b)
+\result{rule.h10b.verdict.s}. The dashed lines are the hardest of the
+\result{rule.queries} queries. They are high at small $K$ and fall as $K$ grows: at $K = 10$
+the hardest query needed \result{rule.n1e6.k10.ratiomax} rows per answer at $10^6$ rows and
+\result{rule.worst.k10.ratio} on the $10^5$-row corpus. In this offline count a buffer of
+\result{rule.cap.k10.zero} rows would have held every window at $10^6$ rows and $K = 10$,
+which bounds the share of queries that exceed it at \result{rule.cap.bound} with 95\%
+confidence. The GPU's own count adds the floating-point margin of Section~\ref{sec:code} and
+so runs a few rows wider (Section~\ref{sec:res-device}). A system can therefore plan for a
+window of about $rK$ rows, with $r$ the median ratio, and size its buffer for the hardest
+queries it expects. The answer is exact either way, because the certificate
+guarantees it, and the buffer decides only how often a second rescore pass runs.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{results-7-window-rule}{\columnwidth}{2.30in}
+  \caption{Certified window per requested answer, $W_{\mathrm{cert}}/K$, against $K$ on
+  three corpus sizes, over \result{rule.queries} real queries. Solid lines are the median
+  query, dashed lines the largest window of any query, dotted lines the per-query
+  model~\eqref{eq:wmodel}.}
+  \label{fig:rule}
+\end{figure}
+
+% ----------------------------------------------------------------------------- V-C
+\subsection{Code Width and the Rest of the SZ Pipeline}
+\label{sec:res-reduction}
+
+Table~\ref{tab:reduction} and Fig.~\ref{fig:bits} compare the 8-bit code with other widths.
+Without the rescore the 8-bit ranking recovers \result{red.b8.recall} of the true top ten,
+so the scan alone is not exact. A 16-bit code certifies a window of
+\result{red.b16.wcert}, the top ten alone, at twice the bytes. At 4 bits the bound is too
+loose to exclude any row, although \result{red.b4.w99} rows were enough for 99\% of the
+queries, and a 1-bit code has no bound. Among the widths we tried, 8 bits is the smallest
+for which the certificate is both valid and short.
+
+The codes carry \result{h5.entropy.centre} bits per element, so an ideal entropy coder
+would gain a factor of \result{h5.gain.n1e6} over eight bits, just under our threshold of
+1.3, and H5 \result{h5.verdict.s} by a small margin. The code range explains the number. It
+places one standard deviation at \result{eps.sigmabins} bins, and a Gaussian of that width
+has an entropy of $\log_2(\sigma\sqrt{2\pi e}/\Delta)$ bits, which matches the measurement
+to two decimal places. The value therefore belongs to the distribution of the values and
+the code range rather than to this corpus. Differencing against the
+previous dimension or row, the simplest prediction, raises the entropy to \result{h5.entropy.prev} bits, because
+values adjacent in index order are nearly uncorrelated (lag-1 autocorrelation
+\result{h5.lag1.dims}) and the difference of two such values has twice the variance of
+either. Bit-shuffling followed by a general-purpose compressor gains at most
+\result{h5.shuffle.max}. At the same $\varepsilon$, SZ3 compresses the \code{fp32} matrix
+by \result{h5.sz3.min} to \result{h5.sz3.max} times and does best with its predictor
+switched off. SZx reaches \result{h5.szx.min} to \result{h5.szx.max} times but uses only
+\result{h5.szx.errfrac} of the error it is allowed, so it is not at a comparable error
+level. Lossless compression of the \code{fp32} values gains at most
+\result{h5.zstdfp32.max}, in line with zero-error results on
+embeddings~\cite{xiao2026spherical}. The variable-length formats reach a ratio near
+\result{red.sz3.ratio} against \result{red.b8.ratio} for the fixed-rate code, but they
+cannot be scored where they lie.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{results-2-window-vs-bits}{\columnwidth}{2.30in}
+  \caption{Certified window $W_{\mathrm{cert}}$ and the window that was enough for 99\% of
+  queries, $W_{99}$, against bits per element on three corpus sizes. The dashed line marks
+  the over-fetch factor of one production system, $r = 8$~\cite{das2026gpuretrieval}.}
+  \label{fig:bits}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Code Widths and Compressors at $N = 10^6$, $K = 10$}
+  \label{tab:reduction}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    Code & Bytes & Ratio & $\delta$ & Recall & $W_{\mathrm{cert}}$ & $W_{99}$ \\
+    \midrule
+    \code{fp32}        & 6{,}144 & 1 & 0 & 1.000 & 10 & 10 \\
+    16-bit             & \result{red.b16.bytes} & \result{red.b16.ratio} & \result{red.b16.delta}
+                       & \result{red.b16.recall} & \result{red.b16.wcert} & \result{red.b16.w99} \\
+    8-bit              & \result{red.b8.bytes} & \result{red.b8.ratio} & \result{red.b8.delta}
+                       & \result{red.b8.recall} & \result{red.b8.wcert} & \result{red.b8.w99} \\
+    4-bit              & \result{red.b4.bytes} & \result{red.b4.ratio} & \result{red.b4.delta}
+                       & \result{red.b4.recall} & \result{red.b4.wcert} & \result{red.b4.w99} \\
+    1-bit              & \result{red.b1.bytes} & \result{red.b1.ratio} & \result{red.b1.delta}
+                       & \result{red.b1.recall} & \result{red.b1.wcert} & \result{red.b1.w99} \\
+    \midrule
+    8-bit, entropy coded & \result{red.entropy.bytes} & \result{red.entropy.ratio}
+                       & \multicolumn{4}{l}{same code, variable length} \\
+    SZ3, best setting  & \result{red.sz3.bytes} & \result{red.sz3.ratio}
+                       & \multicolumn{4}{l}{decompress before scoring} \\
+    SZx, best setting  & \result{red.szx.bytes} & \result{red.szx.ratio}
+                       & \multicolumn{4}{l}{decompress before scoring} \\
+    \bottomrule
+    \multicolumn{7}{@{}p{0.97\columnwidth}@{}}{\rule{0pt}{2.4ex}Bytes are per vector (the
+    mean for variable-length rows). $\delta$ is the median bound on the score error. Recall
+    is the share of the true top 10 found before any rescore. $W_{\mathrm{cert}}$ is the
+    median and excludes rows with exceptions, which are also rescored. ``None'' means that
+    no certificate exists.} \\
+  \end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------- V-D
+\subsection{Scan Time on the GPU and the Host}
+\label{sec:res-scan}
+
+With the vectors resident on the device, the \code{fp32} scan on one H100 SXM took
+\result{h2.resident.rel.n1e6} times as long as \code{cpu\_simd\_omp} at 16 threads at
+$N = 10^6$, including the copy of all scores back to the host. The scan follows the bytes
+it reads in \code{fp32}: measured against the model $t_0 + N d b / B_{\mathrm{read}}$, with
+$b$ bytes per element and the launch constant $t_0$ and read bandwidth $B_{\mathrm{read}}$
+calibrated in the same job, it stayed within \result{h1.dev.fp32.max} at all sizes from
+$10^5$ rows up (Fig.~\ref{fig:time}). The 8-bit scan reads a quarter of the
+bytes, and the model gives it a speedup of \result{h1.ratio.model.n1e6} at $10^6$ rows, but the
+measured speedup was \result{h1.ratio.n1e6} (95\% interval \result{h1.ratio.n1e6.ci}). The
+8-bit kernel ran \result{h1.dev.int8.min} to \result{h1.dev.int8.max} above its model, so
+something other than bytes limits it, and H1 \result{h1.verdict.s}. We did not profile the
+cause. On the H100 NVL of run C4 at $10^6$ rows, the 8-bit kernel took
+\result{sel.scan8.n1e6.ms}~ms against \result{sel.scan32.n1e6.ms}~ms in \code{fp32}. On both
+GPUs the 75\% saving in bytes read gave a smaller saving in time, and the larger gains came
+from moving the selection to the device (Section~\ref{sec:res-device}).
+
+When the vectors are streamed from the host for each query, the comparison depends on the
+run. Over the sweep, the GPU's time relative to 16 host threads ranged from
+\result{h2.rel.min} to \result{h2.rel.max}, and the two shuffled orders of the sweep
+disagreed at one size. By our rule H2 \result{h2.verdict.s}. Split over four GPUs of one
+node, a scan of four shards ran at a parallel efficiency of \result{h7.eff.fp32} in
+\code{fp32} and \result{h7.eff.int8} in 8 bits, and H7 \result{h7.verdict.s}. One device
+holds \result{cap.fp32} \code{fp32} vectors or \result{cap.int8} 8-bit codes, so the reduced
+format also quadruples what stays resident.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{results-1-time-vs-n}{\columnwidth}{2.30in}
+  \caption{Scan time on one H100 SXM against the number of rows $N$, for each format and
+  scope, synthetic data (run C1). Markers are medians with 95\% intervals, and dashed
+  lines are the bytes model drawn from the constants calibrated in the same job.}
+  \label{fig:time}
+\end{figure}
+
+% ----------------------------------------------------------------------------- V-E
+\subsection{Selection on the Device}
+\label{sec:res-device}
+
+The host pipeline is slow because of its selection. At $N = 10^6$ it took
+\result{h6.exec.n1e6}, within \result{h6.diff.n1e6} of the sum of its timed phases, so H6
+\result{h6.verdict.s}. One host thread selecting the window from $10^6$ coarse scores took
+\result{h6.select.n1e6} of that, and the five device phases together took
+\result{h6.device.n1e6}. Moving the selection to the device removes that step. On
+synthetic data at $10^6$ rows the selection span took \result{sel.h11a.ms}~ms (95\%
+interval \result{sel.h11a.lo} to \result{sel.h11a.hi}), and H11~(a)
+\result{sel.h11a.verdict.s}. The whole device query took \result{sel.res.n1e6.ms}~ms
+against \result{sel.scan8.n1e6.ms}~ms for the 8-bit scan alone, and H11~(b)
+\result{sel.h11b.verdict.s}. The host pipeline took \result{sel.speedup.n1e6} times as long
+(\result{sel.speedup.n1e6.lo} to \result{sel.speedup.n1e6.hi}), and H11~(c)
+\result{sel.h11c.verdict.s}. The terms of~\eqref{eq:tquery} scale as the model says. From
+$10^5$ to $10^6$ to $3\times10^6$ rows the scan took \result{sel.res.n1e5.scan.ms},
+\result{sel.res.n1e6.scan.ms} and \result{sel.res.n3e6.scan.ms}~ms and the selection
+\result{sel.res.n1e5.select.ms}, \result{sel.res.n1e6.select.ms} and
+\result{sel.res.n3e6.select.ms}~ms, while the rescore (\result{sel.res.n1e6.rescore.ms}~ms),
+the upload of the query (\result{sel.res.n1e6.h2d.ms}~ms) and the return of the window
+(\result{sel.res.n1e6.d2h2.ms}~ms) did not change with $N$. At $10^5$ rows the whole query
+took \result{sel.res.n1e5.ms}~ms, so at that size the fixed terms are already a large part of the query.
+
+Fig.~\ref{fig:rows} follows these costs down to small corpora, where the fixed terms decide
+which processor should scan. With the data resident, a 16-thread host scan of the 8-bit codes
+took \result{c1.cpu16.int8.n1e2.ms} and \result{c1.cpu16.int8.n1e3.ms}~ms at $10^2$ and
+$10^3$ rows, against \result{c1.gpu.int8.res.n1e2.ms} and \result{c1.gpu.int8.res.n1e3.ms}~ms
+for the GPU scan and the return of its scores. At $10^4$ rows the GPU took
+\result{c1.gpu.int8.res.n1e4.ms}~ms and the host \result{c1.cpu16.int8.n1e4.ms}~ms, and the
+\code{fp32} scans cross over between the same two sizes. Below that point an exact scan on
+the host is the cheaper exact method, and it needs no index. Neither scan includes the pick of
+the top ten. We timed HNSW only at $10^6$ rows, so where its cost meets the GPU's at other
+sizes is not tested.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{results-8-time-vs-rows}{\columnwidth}{2.40in}
+  \caption{Median time per query against the number of rows. Every line is measured, and
+  nothing is fitted. The 16-thread host scan and the GPU scan with the return of its scores
+  are from run C1 (H100 SXM, synthetic data, top 10 untimed). At $N \le 10^4$ a GPU point is
+  the average over a batch of 100 launches plus one copy back. The device pipeline's whole
+  query, top 10 included, and its terms are from run C4 (H100 NVL, synthetic data). HNSW at
+  $10^6$ rows is marked at three efforts with its share of queries that miss (run
+  \result{ann.time.run}, on \result{ann.time.place.s}). The band spans $10^3$ to $10^4$
+  rows, the measured sizes between which the host and GPU scans cross.}
+  \label{fig:rows}
+\end{figure}
+
+On the real corpus of \result{real.rows} rows, on an \result{hw.gpu}, the device pipeline
+returned the exact top ten for \result{real.res.exactq} of the \result{real.queries} queries,
+and \result{real.res.unstable} queries changed their answer between repetitions. The other
+two device pipelines and the host pipeline returned the exact top ten for
+\result{real.pcie.exactq}, \result{real.topk.exactq} and \result{real.host.exactq}, so H12
+\result{real.h12.verdict.s}. The second C4 run, on a shared node, stopped at its placement
+check before measuring, so the verdict rests on \result{real.h12.runs} run. With no failure
+in \result{real.queries} queries, the rule of three bounds the rate of failing queries at
+\result{real.h12.bound} with 95\% confidence. The method is exact by proof, and H12 tests
+the implementation. The window had a median of \result{real.res.wmed} rows and at most
+\result{real.res.wmax}. When it is wider than the $C$ slots of the rescore grid ($C = 101$
+here), a second pass rescores the rest. That happened in \result{real.res.fallbacks} of the
+\result{real.queries}~$\times$~\result{real.reps} timed repetitions, and those answers were
+exact as well. The median whole query took \result{real.res.ms}~ms (99th percentile over
+queries \result{real.res.p99}~ms), and the host pipeline took \result{real.speedup} times as
+long on the same queries.
+
+% ----------------------------------------------------------------------------- V-F
+\subsection{The Index at Equal Time}
+\label{sec:res-equal}
+
+Fig.~\ref{fig:gpuindex} sets the index's accuracy against its time per query on one processor
+core (run \result{ann.time.run}, on \result{ann.time.place.s}). At its default effort HNSW
+answered in \result{ann.time.ef40.ms}~ms and missed on \result{ann.time.ef40.missq} queries.
+More effort lowers the share of misses and raises the time. We fixed two reference times
+from run C1 before the index was timed. Within the \result{ann.time.pipe.ref}~ms of the host
+pipeline, a whole exact query, the largest effort was $\mathit{efSearch} =
+\result{ann.time.pipe.ef}$ at \result{ann.time.pipe.ms}~ms, and it missed on
+\result{ann.time.pipe.missshare} of the queries (95\% interval
+\result{ann.time.pipe.missshare.lo} to \result{ann.time.pipe.missshare.hi}), so H8~(c1)
+\result{ann.h8c1.verdict.s}. Within the \result{ann.time.scan.ref}~ms of the \code{fp32}
+scan, whose top-ten pick C1 did not time and which therefore understates a query, the largest
+was $\mathit{efSearch} = \result{ann.time.scan.ef}$, which missed on
+\result{ann.time.scan.missshare}, and H8~(c2) \result{ann.h8c2.verdict.s}. IVF needed more time than HNSW for the same share of misses
+across the grid. At $\mathit{nprobe} = 512$ it still missed on \result{ann.time.np512.missq}
+queries, and it missed on \result{ann.time.np1000.missq} only at $\mathit{nprobe} = 1{,}000$,
+which scans every list, in \result{ann.time.np1000.ms}~ms.
+
+The device pipeline's whole query on the \result{hw.gpu} took
+$T_{\mathrm{gpu}} = \result{cmp.tgpu.ms}$~ms on the real queries (\result{cmp.tgpu.lo} to
+\result{cmp.tgpu.hi}). The largest effort HNSW could afford in that time was
+$\mathit{efSearch} = \result{cmp.h14a.ef}$, at which it missed on
+\result{cmp.h14a.missshare} of the queries (\result{cmp.h14a.missshare.lo} to
+\result{cmp.h14a.missshare.hi}), so H14~(a) \result{cmp.h14a.verdict.s}
+(Fig.~\ref{fig:gpuindex}). At its largest effort, $\mathit{efSearch} = 5{,}120$, HNSW took
+\result{cmp.h14b.hnsw.ms}~ms, \result{cmp.h14b.ratio} times $T_{\mathrm{gpu}}$, and still
+missed on \result{cmp.h14b.missshare}, so H14~(b) \result{cmp.h14b.verdict.s}. $T_{\mathrm{gpu}}$
+is conservative. Within each query the implementations ran in a fixed order, and the device
+pipeline's scan started slower after the one before it and sped up over its repetitions, with
+the GPU under a power cap. On synthetic data, where the order is shuffled, the same pipeline
+took \result{sel.res.n1e6.ms}~ms at $10^6$ rows. A smaller $T_{\mathrm{gpu}}$ would only
+lower the effort HNSW can afford. The comparison sets one H100 NVL with the corpus in its
+memory (run \result{c4.run}, on \result{c4.place.s}) against one host core of another node
+type with the index in host memory (run \result{ann.time.run}), both answering one query per
+call. It says what each costs at one query, and it does not rank the hardware.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{results-5-gpu-vs-index}{\columnwidth}{2.40in}
+  \caption{The device pipeline and the other GPU implementations on the real queries (\result{hw.gpu}, run \result{c4.run}, on
+  \result{c4.place.s}) beside HNSW and IVF-Flat on one processor core (run
+  \result{ann.time.run}, on \result{ann.time.place.s}), as share of queries with a wrong
+  top 10 against median time per query.}
+  \label{fig:gpuindex}
+\end{figure}
+
+% ----------------------------------------------------------------------------- V-G
+\subsection{Threats to Validity}
+\label{sec:res-threats}
+
+The scan timings of run C1 use synthetic vectors. The real corpus enters them only through
+the bytes per vector and the window width, and run C4 times the device pipeline on the real
+queries. The fidelity results come from one corpus and one embedding model. Our queries are
+held-out corpus rows and so in distribution. Real questions may have a different
+$\lVert q\rVert_1$ and a different density of scores near the cutoff, and both change the
+window. The bound~\eqref{eq:bound} is a theorem, but the widths are statistics over
+\result{data.queries} queries. We computed them without the floating-point enlargement of
+Section~\ref{sec:code}, which moves the edge of the window by far less than the spacing of
+the scores there.
+
+Exactness here means agreement with full-precision scoring, up to ties within $\tau$. It
+says nothing about relevance: a row the index missed is a difference from the exact ranking,
+and we did not judge whether it would have changed an answer. The index is FAISS's at
+pgvector's parameter values, and we did not test pgvector itself. Run C3b shared its node with other jobs, and its
+times are labelled so. Run C1 used an H100 SXM and run C4 an H100 NVL, and every GPU time is
+attributed to its run. We measured one query at a time, at $K = 10$ and $C = 101$ on the GPU.
+Other $K$, other capacities and batched queries on the GPU are left for a follow-up study, as
+are a library scan and a GPU index. SZ3 and SZx ran through their
+command-line tools at the settings those tools expose, and we did not time them. The
+benchmark and analysis code was written with an AI system (see the Acknowledgment). Its
+correctness rests on the validation of Section~\ref{sec:setup}, which all implementations
+passed before any timing was read.

@@ -65,7 +65,7 @@ from matplotlib.transforms import (
     Transform,
     blended_transform_factory,
 )
-from matplotlib.typing import FillStyleType
+from matplotlib.typing import FillStyleType, LineStyleType
 
 from . import config
 from . import offline_tables as tables
@@ -927,6 +927,19 @@ PHASES_FIGURE: Final = "results-6-phases.pdf"
 RULE_FIGURE: Final = "results-7-window-rule.pdf"
 PHASES_FIGURE_HEIGHT_IN: Final = 2.4
 BAR_HEIGHT: Final = 0.62
+TIME_ROWS_FIGURE: Final = "results-8-time-vs-rows.pdf"
+TIME_ROWS_FIGURE_HEIGHT_IN: Final = 3.2
+# C1's measured points either side of the CPU/GPU crossover, in both formats.
+CROSSOVER_BRACKET: Final = (1_000.0, 10_000.0)
+HOST_DASHES: Final[LineStyleType] = (0, (3.0, 1.6))
+# The whole query's terms (C4 part 1, two_stage_gpu_res): label, columns, dashes.
+QUERY_TERMS: Final[tuple[tuple[str, tuple[str, ...], tuple[float, ...]], ...]] = (
+    ("scan", ("kernel1_ms",), (1.0, 1.2)),
+    ("selection", ("kernel2_ms",), (4.0, 1.4)),
+    ("fixed rest", ("h2d_ms", "rescore_ms", "d2h2_ms", "select_ms"),
+     (4.0, 1.2, 1.0, 1.2)),
+)  # fmt: skip
+TIME_ROWS_EFFORTS: Final = (40, 200, 5_120)  # HNSW's efSearch, at 10^6 rows
 
 
 def short_gpu(name: str) -> str:
@@ -1141,6 +1154,263 @@ def plot_phases(
     return fig
 
 
+def _share_text(share: float) -> str:
+    return f"{share:.0%}" if share >= 0.1 else f"{share:.1%}"
+
+
+def _format_pair(
+    colours: Mapping[str, str], linestyle: LineStyleType, *, filled: bool
+) -> tuple[Line2D, ...]:
+    """One legend entry for a line drawn in both formats: fp32's mark, int8's."""
+    return tuple(
+        Line2D(
+            [],
+            [],
+            color=colour,
+            linewidth=0.5,
+            linestyle=linestyle,
+            marker=FORMAT_MARKERS[fmt],
+            markersize=FIRST_RUN_MARK_PT,
+            markerfacecolor=colour if filled else "none",
+        )
+        for fmt, colour in colours.items()
+    )
+
+
+def plot_time_vs_rows(
+    c1: Run,
+    query: Mapping[tuple[str, int], PartOneArm],
+    hnsw: Sequence[EffortTime],
+    hnsw_rows: int,
+    hardware: str,
+    out_path: Path,
+) -> Figure:
+    """Median time per query against rows, every line measured and none fitted.
+
+    C1's host scan (cpu_simd_omp, 16 threads, its scoring time) and GPU scan
+    (gpu_warp, resident scope), both formats, neither timing a top-K pick; at
+    N <= 10^4 the GPU's kernel is a per-launch average over a batch. C4 part 1's
+    whole query with selection on the device (two_stage_gpu_res) and its terms.
+    HNSW at three efSearch values, each labelled with its share of queries
+    wrong. The band brackets the CPU/GPU crossover between C1's points.
+    """
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"fp32": tokens.fp32, "int8": tokens.reduced}
+    # Three legend rows in x-small type fit the band of two rows at full size.
+    fig, _ = _band_figure(TIME_ROWS_FIGURE_HEIGHT_IN, rows=2)
+    ax = fig.add_subplot()
+    ax.axvspan(*CROSSOVER_BRACKET, linewidth=0, zorder=0)
+    ax.annotate(
+        "crossover",
+        (math.sqrt(CROSSOVER_BRACKET[0] * CROSSOVER_BRACKET[1]), 1.0),
+        xycoords=("data", "axes fraction"),
+        xytext=(0.0, -3.0),
+        textcoords="offset points",
+        ha="center",
+        va="top",
+        fontsize="x-small",
+        color=tokens.neutral,
+    )
+    drawn: list[float] = []
+    xs_all: list[float] = []
+    for fmt, colour in colours.items():
+        for impl, scope, filled in (
+            ("cpu_simd_omp", "kernel", False),
+            ("gpu_warp", "resident", True),
+        ):
+            series = _series(
+                [
+                    (float(block.key.n), scope_times(block, scope))
+                    for block in c1.blocks
+                    if block.key.impl == impl
+                    and block.key.format == fmt
+                    and (
+                        impl != "cpu_simd_omp"
+                        or block.key.threads == config.CPU_BASELINE_THREADS
+                    )
+                ]
+            )
+            ax.plot(
+                series.xs,
+                series.medians,
+                color=colour,
+                linewidth=0.5,
+                linestyle="solid" if filled else HOST_DASHES,
+                zorder=2,
+            )
+            _draw_marks(
+                ax,
+                series,
+                colour,
+                FORMAT_MARKERS[fmt],
+                FIRST_RUN_MARK_PT,
+                filled=filled,
+            )
+            drawn.extend(series.extremes())
+            xs_all.extend(series.xs)
+
+    arms = sorted(
+        (arm for (tag, _), arm in query.items() if tag == "res"), key=lambda a: a.n
+    )
+    xs = [float(arm.n) for arm in arms]
+    whole = [arm.time.median for arm in arms]
+    ax.plot(xs, whole, color=tokens.ink, linewidth=1.0, zorder=5)
+    ax.add_line(
+        Line2D(
+            xs,
+            whole,
+            linestyle="none",
+            marker="D",
+            markersize=REFERENCE_MARK_PT,
+            color=tokens.ink,
+            zorder=6,
+        )
+    )
+    ends: list[tuple[str, float]] = [("whole query", whole[-1])]
+    for label, columns, dashes in QUERY_TERMS:
+        ys = [sum(arm.phases[column] for column in columns) for arm in arms]
+        ax.plot(
+            xs, ys, color=tokens.ink, linewidth=0.5, linestyle=(0, dashes), zorder=4
+        )
+        ends.append((label, ys[-1]))
+        drawn.extend(ys)
+    drawn.extend(whole)
+    # The whole query and its scan end close together: one label above, one below.
+    for label, y in ends:
+        above, below = label == "whole query", label == "scan"
+        ax.annotate(
+            label,
+            (xs[-1], y),
+            xytext=(4.0, 1.5 if above else -1.5 if below else 0.0),
+            textcoords="offset points",
+            va="bottom" if above else "top" if below else "center",
+            fontsize="x-small",
+            color=tokens.ink,
+        )
+
+    for effort in sorted(
+        (e for e in hnsw if e.family == "hnsw" and e.effort in TIME_ROWS_EFFORTS),
+        key=lambda e: e.effort,
+    ):
+        ax.add_line(
+            Line2D(
+                [float(hnsw_rows)],
+                [effort.median_ms],
+                linestyle="none",
+                marker="o",
+                markersize=RING_MARK_PT,
+                color=tokens.accent,
+                markerfacecolor="none",
+                zorder=3,
+            )
+        )
+        ax.annotate(
+            _share_text(effort.miss_share),
+            (float(hnsw_rows), effort.median_ms),
+            xytext=(-4.5, 0.0),
+            textcoords="offset points",
+            ha="right",
+            va="center",
+            fontsize="x-small",
+            color=tokens.accent,
+            # The host scans' lines pass behind these labels.
+            bbox={"boxstyle": "square,pad=0.1", "fc": tokens.surface, "ec": "none"},
+            zorder=7,
+        )
+        drawn.append(effort.median_ms)
+
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    low, high = _log_limits(xs_all)
+    ax.set_xlim(low, high * 4.0)  # room for the terms' labels
+    ax.set_ylim(*_log_limits(drawn))
+    # Ticks stop at the last decade with data; the room beyond holds labels only.
+    decades = range(math.ceil(math.log10(low)), math.floor(math.log10(high)) + 1)
+    ax.xaxis.set_major_locator(FixedLocator([10.0**d for d in decades]))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.yaxis.set_major_locator(LogLocator(base=10.0, numticks=12))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.grid(axis="y", which="major")
+    ax.set_xlabel(f"Rows N\n{hardware}")
+    ax.set_ylabel("Median time per query (ms)")
+
+    handles: list[Line2D | tuple[Line2D, ...]] = [
+        _mark_handle(
+            colours["fp32"], FORMAT_MARKERS["fp32"], FIRST_RUN_MARK_PT, filled=True
+        ),
+        _mark_handle(
+            colours["int8"], FORMAT_MARKERS["int8"], FIRST_RUN_MARK_PT, filled=True
+        ),
+        _format_pair(colours, "solid", filled=True),
+        _format_pair(colours, HOST_DASHES, filled=False),
+        Line2D(
+            [],
+            [],
+            color=tokens.ink,
+            linewidth=1.0,
+            marker="D",
+            markersize=REFERENCE_MARK_PT,
+        ),
+        _mark_handle(tokens.accent, "o", RING_MARK_PT, filled=False),
+    ]
+    labels = [
+        "fp32",
+        "8-bit",
+        "GPU scan, top 10 untimed",
+        "host scan, 16 threads, top 10 untimed",
+        "8-bit query, select on GPU",
+        "HNSW, 1 core: share wrong",
+    ]
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        handler_map={tuple: HandlerTuple(ndivide=None, pad=0.5)},
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=2,
+        fontsize="x-small",
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def draw_time_rows_figure(
+    sources: Sources, results_dir: Path, figures_dir: Path
+) -> list[str]:
+    """results-8 from C1 run A, the judging C4 run's part 1 and the index run
+    that judges H8 (c)."""
+    path = figures_dir / TIME_ROWS_FIGURE
+    if sources.c1_a is None:
+        return _not_drawn(path, "no C1 results file")
+    judged = judging_c4(results_dir)
+    if judged.run is None or judged.run.synthetic is None:
+        return _not_drawn(path, judged.reason)
+    index = judging_index_timing(results_dir)
+    if index.run is None:
+        return _not_drawn(path, index.reason)
+    c1_gpu = short_gpu(sources.c1_a.gpu_name)
+    c4_gpu = short_gpu(judged.run.real.gpu_name)
+    where = "1 core" if index.run.kind == "c3" else "1 core, shared node"
+    hardware = f"C1: {c1_gpu}; C4: {c4_gpu}; HNSW: {where}"
+    plot_time_vs_rows(
+        sources.c1_a,
+        part_one(judged.run.synthetic),
+        effort_times(index.run),
+        config.OFFLINE_CORPUS_ROWS[-1],
+        hardware,
+        path,
+    )
+    return [
+        f"wrote {shown_path(path)} from {sources.c1_a.path.name}, "
+        f"{judged.run.synthetic.path.name} and {index.run.path.name}"
+        + ("; the index run is PRELIMINARY" if index.preliminary else "")
+    ]
+
+
 def draw_c4_figures(results_dir: Path, figures_dir: Path) -> list[str]:
     """results-5 and results-6 from the C4 run the registered rule names."""
     gpu_path = figures_dir / GPU_INDEX_FIGURE
@@ -1293,7 +1563,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     plot_window_vs_bits(path)
     print(f"wrote {shown_path(path)}")
     print(f"GPU result files: {shown_path(results_dir)}")
-    for line in draw_gpu_figures(load_sources(results_dir), figures_dir):
+    sources = load_sources(results_dir)
+    for line in draw_gpu_figures(sources, figures_dir):
+        print(f"  {line}")
+    for line in draw_time_rows_figure(sources, results_dir, figures_dir):
         print(f"  {line}")
     for line in draw_index_time_figure(results_dir, figures_dir):
         print(f"  {line}")

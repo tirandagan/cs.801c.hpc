@@ -1,0 +1,70 @@
+% II. Background and related work, merged to save space. Cite only VERIFIED entries of
+% docs/literature/related_work.md, for what their read depth supports. EAHR, the VA+-file
+% and Mackenzie and Moffat are recorded there but not yet VERIFIED: they are not cited, and
+% no claim here contradicts them.
+\section{Background and Related Work}
+\label{sec:background}
+
+\subsection{Indexes and What They Return}
+\label{sec:bg-index}
+
+HNSW links the vectors in a layered proximity graph and answers a query by a greedy walk
+from an entry point~\cite{malkov2020hnsw}. Its build takes $M$, the number of links per
+node, and $\mathit{efConstruction}$, the size of the candidate list during insertion. Its
+search takes $\mathit{efSearch}$, the size of the candidate list during the walk, which
+trades time for recall. An inverted-file index (IVF) assigns each vector to the nearest of
+a set of centroids and scans the vectors of the $\mathit{nprobe}$ lists nearest to the
+query~\cite{johnson2021billion}. Both are approximate by design. The PostgreSQL extension
+pgvector documents $M = 16$, $\mathit{efConstruction} = 64$ and $\mathit{efSearch} = 40$ as
+its HNSW defaults and one probe as its IVF default. We use those values in FAISS's
+implementation, which is a different code base, so our numbers describe FAISS at those
+values and say nothing about pgvector itself.
+
+\subsection{Error-Bounded Quantization}
+\label{sec:bg-sz}
+
+Error-bounded lossy compressors of the SZ family guarantee that every reconstructed value
+lies within a user-set bound $\varepsilon$ of the original~\cite{di2016sz}. The quantizer of
+Tao et al.~\cite{tao2017sz} predicts each value, places intervals of width $2\varepsilon$
+around the prediction and stores the index of the interval that holds the value. A value
+outside the available indices is stored separately as unpredictable data, and an entropy
+coder then shortens the indices. SZ3 makes the predictor and the coder
+modular~\cite{liang2023sz3}, SZx trades ratio for speed with bitwise and additive
+operations only~\cite{yu2022szx}, and FZ-GPU runs quantization and encoding on the
+GPU~\cite{zhang2023fzgpu}. We keep SZ's quantizer and leave out the rest of its pipeline
+(Fig.~\ref{fig:quantizer} and Table~\ref{tab:sz}), so that each vector has the same length
+and can be scored where it lies.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{concept-2-quantizer}{\columnwidth}{2.35in}
+  \caption{One vector through the error-bounded quantizer~\cite{tao2017sz}. At the top, a
+  strip of 4-byte cells becomes a strip of 1-byte cells. Below, each element is measured
+  from the center of its dimension, placed in a bin of width $2\varepsilon$ and stored as
+  an 8-bit code. An element outside the code range is kept as an exception.}
+  \label{fig:quantizer}
+\end{figure}
+
+\subsection{Filter and Refine With Bounds}
+\label{sec:bg-refine}
+
+Our query is an instance of filter and refine. The VA-file~\cite{weber1998vafile} scans
+compact approximations of all vectors, bounds the true distance from each approximation and
+computes exact distances only for the vectors that survive. FEXIPRO~\cite{li2017fexipro}
+prunes exact top-$k$ inner-product retrieval on a CPU with integer approximations whose
+products give upper bounds. Exact inner-product retrieval with pruning has also run on GPUs,
+with norm bounds~\cite{xiang2019ipr}. RaBitQ~\cite{gao2024rabitq} chooses the vectors to
+re-rank from a probabilistic error bound, and recall against bits per dimension has been
+published for our dataset with a CPU index~\cite{gao2025extrabitq}. The system closest to
+ours in structure keeps an 8-bit floating-point matrix in GPU memory, over-fetches by a
+factor of eight and re-ranks 16-bit vectors gathered on the host~\cite{das2026gpuretrieval}.
+Its authors describe the first stage as an empirical candidate generator that does not
+preserve recall by a bound. Our pipeline has the same shape and adds a certificate.
+
+For exact search the standard GPU formulation is a matrix product followed by $k$-selection
+over a batch of queries~\cite{johnson2021billion}. With one query the scan does one
+multiply-add per four bytes it reads, so its time follows the bytes moved over each
+link~\cite{williams2009roofline}, and a comparison with the host depends on where the data
+resides~\cite{gregg2011where,wilkinson2024offload}. A GPU's advantage also shrinks once the
+host code is vectorized and threaded~\cite{lee2010debunking}, so our host baseline is built
+that way.

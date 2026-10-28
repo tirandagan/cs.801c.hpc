@@ -1,0 +1,13 @@
+% bstctl.bib -- control entry for IEEEtran.bst. It is not a reference and prints nothing.
+% main.tex activates it with \bstctlcite{ieee:BSTcontrol} and lists this file before
+% refs.bib in \bibliography.
+%
+% IEEE's rule: name every author of a work with fewer than six, and print "First et al."
+% only from six authors up. The midterm's copy cuts at three, for the course's one-column
+% reference list; that limit does not apply here.
+
+@IEEEtranBSTCTL{ieee:BSTcontrol,
+  CTLuse_forced_etal       = "yes",
+  CTLmax_names_forced_etal = "5",
+  CTLnames_show_etal       = "1"
+}

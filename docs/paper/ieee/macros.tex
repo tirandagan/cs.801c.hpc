@@ -1,0 +1,79 @@
+% macros.tex -- preamble of the IWBDR-6 paper (Task 010).
+% Input once by main.tex, before \begin{document}. Ported from the midterm's macros.tex
+% without its font change (T1, plex-mono), its listings and its patch of the abstract
+% heading: IEEEtran's own fonts and headings are kept unmodified.
+%
+% What lives here:
+%   1. packages
+%   2. colours
+%   3. results:  \pending, \defresult, \result
+%   4. figures:  \paperfig
+%   5. small helpers: \code, table column types
+
+% ---- 1. Packages -------------------------------------------------------------
+\usepackage{cite}               % IEEE-style compressed numeric citations
+\usepackage{amsmath,amssymb}
+\interdisplaylinepenalty=2500   % IEEEtran HOWTO section IX
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[hyphens]{url}       % lets long URLs in the reference list break at hyphens
+
+% ---- 2. Colours ----------------------------------------------------------------
+\definecolor{inkmuted}{HTML}{575757}   % frame of a pending figure
+\definecolor{fillgray}{HTML}{F3F3F3}   % fill of a pending figure
+
+% ---- 3. Results ------------------------------------------------------------------
+% A number enters the paper only through \result{<key>}. The definitions are written to
+% ../midterm/generated/results.tex by analysis/make_results_tex.py, one
+% \defresult{<key>}{<value>} per line, and both papers read the same file.
+%
+%   \defresult{<key>}{<value>}  store a value. Defining a key twice is an error.
+%   \result{<key>}              the stored value, or a bold red [PENDING: <key>] when the
+%                               key is undefined.
+%
+% The keys still undefined are listed by:  grep 'PENDING result key' main.log | sort -u
+% Before submission:  pdftotext main.pdf - | grep -c -E 'PENDING|TODO'  must print 0.
+\DeclareRobustCommand{\pending}[1]{\textcolor{red}{\textbf{[PENDING: #1]}}}
+\makeatletter
+\newcommand{\defresult}[2]{%
+  \ifcsname res:#1\endcsname
+    \PackageError{ieee}{Result key '#1' is defined twice}%
+      {Each key may appear once in generated/results.tex. Fix the generator.}%
+  \fi
+  \expandafter\gdef\csname res:#1\endcsname{#2}}
+\DeclareRobustCommand{\result}[1]{%
+  \ifcsname res:#1\endcsname
+    \csname res:#1\endcsname
+  \else
+    \wlog{PENDING result key: #1}%
+    \pending{\detokenize{#1}}%
+  \fi}
+\makeatother
+
+% ---- 4. Figures ------------------------------------------------------------------
+% \paperfig{<name>}{<width>}{<height>}
+%   Includes ../midterm/figures/<name>.pdf at <width> when that file exists. Otherwise it
+%   draws an empty frame of <width> by <height> with "PENDING FIGURE: <name>" inside, so
+%   the page layout can be judged before the figure exists. <height> is used by the
+%   placeholder only; a real figure keeps its own aspect ratio.
+\newcommand{\figdir}{../midterm/figures}
+\newcommand{\paperfig}[3]{%
+  \IfFileExists{\figdir/#1.pdf}%
+    {\includegraphics[width=#2]{\figdir/#1.pdf}}%
+    {\begingroup
+     \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.6pt}%
+     \fcolorbox{inkmuted}{fillgray}{%
+       \parbox[c][\dimexpr#3-2\fboxrule\relax][c]{\dimexpr#2-2\fboxrule\relax}{%
+         \centering\normalfont\footnotesize\sffamily
+         \textcolor{red}{\textbf{PENDING FIGURE: \detokenize{#1}}}}}%
+     \endgroup}}
+
+% ---- 5. Small helpers --------------------------------------------------------------
+% Implementation and format names as they appear in the code. Write underscores as \_ :
+% \code{gpu\_warp}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Ragged-right paragraph column for tables: L{<width>}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}

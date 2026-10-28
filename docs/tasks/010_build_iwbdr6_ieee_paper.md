@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD, documents only (sections 1, 2, 4, 6, 11 of `task_template.md`). The code, kernel, memory, CLI and CSV sections do not apply: nothing under `src/`, `include/`, `analysis/` or `results/` changes.
 **Created:** 2026-10-27
-**Status:** On hold, 2026-10-27. After the preview the author said: "we need to run the new analyses and benchmarks before we can write the new ieee draft". Offered the choice of drafting now with PENDING slots, the author chose to wait. Drafting starts when Task 009's job C3 has results. Task 008 Phase 3 is done, and the H8 departure is committed (`d085624`). C3 (1216040) is queued: Slurm estimates the start at 28 Oct 18:09 EDT and the run takes about 2 hours. Its fallback C3b (1216060) is queued too (see §2 "Coordination"). Task 011's device selection is not part of this paper (see §2 "Coordination"). The framing is the author's (see "Author's direction" at the top of §2). §2's options 1 and 2 are superseded, and the rest of this file is revised when drafting starts.
+**Status:** In progress (Phases 1 and 2 drafted, 2026-10-28). The author said on 28 Oct: "start drafting the IEEE paper now in docs/paper/ieee/ per Task 010 — use \result{} keys for every C3 and C4 number so they fill in when the runs land, lead with H8 (b), and keep within 10 pages including references", and then gave the story the paper tells (§2 "The author's story"). The draft builds at 9 pages with only C4 keys PENDING. Next: re-read §11 Phase 2's C4 paragraphs when C4 lands, then Phases 3 and 4. Earlier, on 27 Oct, the author had chosen to wait for the results before drafting. Task 008 Phase 3 is done, and the H8 departure is committed (`d085624`). C3 (1216040) is queued: on 28 Oct Slurm estimated the start at 29 Oct 12:45 EDT, before the 29 Oct 18:00 cutoff. Its fallback C3b (1216060) ran on the night of 27 Oct (files committed in `6916683`), and its numbers are preliminary: C3 replaces them if it completes by the cutoff (see §2 "Coordination"). **Device selection is now in this paper** (author to the other session, 2026-10-28: "DO NOT DEFER the GPU based selection"): job C4 measures the whole GPU query on the 1,000 real queries, under H11, H12 and H14, with a registered cut at 30 Oct 12:00 EDT (see §2 "Coordination"). The framing is the author's (see "Author's direction" at the top of §2). §2's options 1 and 2 are superseded, and the rest of this file is revised when drafting starts.
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit `6f9dcfd`). The paper describes spec v2 as built and measured.
 **Roadmap phase:** roadmap not yet generated; follows Task 006
 **Venue:** [IWBDR-6](https://mercury-hpg.github.io/IWBDR-6/), the 6th International Workshop on Big Data Reduction at IEEE BigData 2026. **Due 30 Oct 2026, Anywhere on Earth.** Chosen by the author on 2026-10-27, from the novelty search's venue list ([README §6](../research/2026-10-06_novelty_search/README.md)).
@@ -64,18 +64,156 @@ modules they change. That session messages this one as each key or figure lands.
 
 The author's decisions there, relayed on 27 Oct: Task 008 Phase 3 proceeds. Task 009 takes option A
 (one `gpu-h100sxm` core), with the wider efSearch grid and IVF timing. Its prediction was committed
-in `d085624`, and job C3 was submitted on 27 Oct at 22:46 as 1216040. Before 30 Oct, Task 011 does only WP-0
-(baseline freeze) and WP-A (window rule). Everything after WP-A goes to the final.
+in `d085624`, and job C3 was submitted on 27 Oct at 22:46 as 1216040. On 28 Oct the author told
+that session "DO NOT DEFER the GPU based selection", so Task 011's fast path puts selection on the
+GPU before 30 Oct (spec v4 C16, C17 in `eb00091`; H11, H12, H14 committed in `613dab2` before
+job C4; code in `aba9733`).
+
+**Job C4 and its predictions** (`midterm_predictions.md` §4, and §9 2026-10-28 for which run
+judges). C4 measures the whole query (query in, top 10 out) of the GPU pipeline on the same 1,000
+real queries HNSW answered, and checks every answer against the FP64 oracle. It is submitted
+twice: 1216260 (whole node) and 1216261 (one GPU, 16 cores of a node others may share). Either may
+land on an H100 SXM or an H100 NVL, and every number names its GPU.
+- H11: device selection at most 0.1 ms; whole query at most 1.2 × the 8-bit scan; the host-selection
+  pipeline (11.22 ms) at least 8 × slower. Synthetic inputs, N = 10^6.
+- H12: the exact top 10 for every real query in every repetition, in each of the three device arms.
+- H14: at the GPU's whole-query time, at least 10% of HNSW's answers are wrong (the largest efSearch
+  not slower than the GPU), and HNSW at efSearch 5,120 is at least 10 × slower. One H100 against one
+  CPU core, and the paper says so. HNSW times come from C3 (or C3b), not from C4.
+- **Which run judges:** the timing clauses use the whole-node run if it completes by 30 Oct 12:00
+  EDT, otherwise the 1-GPU run, labelled with its sharing and GPU model. H12 is judged on every run
+  that completes.
+- **Cut rule:** if neither C4 run completes by 30 Oct 12:00 EDT, H11, H12 and H14 are "not tested",
+  the paper reports the quality result only, names device selection as work in progress, and gives
+  no number. No estimate stands in.
+- **Space:** one figure and one paragraph are kept for C4. No C4 time is quoted before its keys
+  resolve, and the planning estimate (about 1 ms) never enters the paper. A run with any violation
+  never judges.
+- **Keys** (names fixed by `6a5c924`; the generator `analysis/make_results_tex.py` is the
+  authority, PENDING until C4 lands):
+  - `c4.{run, host, commit, place.s, cutoff.s}`;
+  - the hardware record `hw.{gpu, cpu, partition, sms, l2.mib, peakbw.gbs, readbw.gbs,
+    readbw.fp32.gbs, h2d.gbs, d2h.gbs, pcie.s, t0.us}`;
+  - H11 on synthetic data: `sel.{host|res|pcie|topk|scan8|scan32}.{n1e5|n1e6|n3e6}`,
+    `sel.speedup.{n}{,.lo,.hi}`, `sel.h11a{,.ms,.lo,.hi,.threshold}`, `sel.h11b{,.threshold}`,
+    `sel.h11c{,.threshold}`;
+  - H12 on real queries: `real.{rows, queries, reps}`, `real.{host|res|pcie|topk}.{ms, lo,
+    hi, min, p99, fallbacks, wmax, wmed}` (the generator's names, checked 2026-10-28; the
+    relayed list gave the time as `real.{tag}` alone), `real.{tag}.exactq`,
+    `real.{tag}.unstable`, `real.speedup{,.lo,.hi}`,
+    `real.h12{,.agree.s,.bound,.differing,.runs}`;
+  - H14 against HNSW: `cmp.{host|res|pcie|topk}`, `cmp.tgpu.{ms,lo,hi}`,
+    `cmp.h14a{,.ef,.ms,.missq,.missshare,.missshare.lo,.missshare.hi,.threshold}`,
+    `cmp.h14b{,.ef,.hnsw.ms,.missshare,.threshold}`, `cmp.ivf.{missshare,np}`.
+- **Figures:** `results-5-gpu-vs-index.pdf` and `results-6-phases.pdf`, drawn only once C4 exists.
+  The draft uses results-5 (Fig. 7) and leaves results-6 out; there is room for it if wanted.
+
+### The author's story (2026-10-28, given while the draft was being written)
+
+The author's message, in short: frame the eye-opening results carefully, so the paper is not
+caught in a mistake. While looking for GPU-first approaches to RAG retrieval, the author found
+no widely adopted example, so set out to find the shortcomings of current approaches and build a
+GPU-first one. Current approaches trade quality for speed, and testing shows a risk that the
+selected candidates exclude strong matches. Give the midterm talk's example: the facts about a
+company's operating income are retrieved, but not the note on a one-time reversal that changes
+what the numbers mean. Mention use cases in the abstract and the conclusion: zero-omission
+retrieval, and many questions asked of one large corpus, such as generating training data from a
+store of verified facts. Leave that last thought open.
+
+How the draft tells it, and where it had to be reworded to stay true:
+- **pgvector does not use FAISS.** It has its own HNSW. The paper says "an HNSW index built with
+  FAISS at pgvector's default parameter values" and states that pgvector itself was not tested
+  (§II-A, §V-G).
+- **The misses come from the graph search**, not from rounding. Rounding enters only the 8-bit
+  scan, and the certificate absorbs it.
+- **No measured lost fact.** H8 measures a top ten that differs from the exact one. The
+  quarterly-report example (midterm talk, slide 4) is in the Introduction, labelled as invented,
+  with the sentence "We did not measure which passages an index drops or what a dropped passage
+  does to an answer." Relevance is listed as untested in §V-G.
+- **GPU-first exact search exists** (FAISS on GPUs, [`johnson2021billion`], and the production
+  pipeline of [`das2026gpuretrieval`]). The paper does not say none exists. It says what is
+  unreported: a certified window from a deterministic bound on these embeddings, on a GPU with the
+  selection on the device.
+- **"100% accuracy"** is written as "the exact top ten for `\result{real.res.exactq}` of
+  `\result{real.queries}` queries in every repetition", which the keys decide. The method is
+  described as built from known parts.
+- **Use cases** are in the abstract (one sentence), the Introduction and the Conclusion, each
+  marked as untested.
+
+### The author's four points (2026-10-28, after C4 landed)
+
+1. **Like-for-like comparison.** §IV "Comparison" paragraph and Table I ("How Each Method Was Set
+   Up and Scored", `tab:setup`, full width). Every method reads the same rows and queries and is
+   scored by the same rule. Each knob was widened far past its default: efSearch K to 512K,
+   nprobe to every list, and the GPU's window certified per query. The window-check finding goes
+   in without numbers: FAISS's HNSW scores every visited vector exactly, so a rescored top W
+   equals its own top ten. §V-F's last paragraph states the hardware is unequal.
+2. **Benchmark.** The author chose "cite the protocol", not a harness-check run. ANN-Benchmarks
+   was verified at source (`related_work.md` §12: [`aumuller2020annbenchmarks`] VERIFIED [F] §3.5,
+   [`annbenchmarks2025repo`] VERIFIED [F] `datasets.py`), and the entries were added to
+   `verified_refs.bib` and this paper's `refs.bib`. §IV now has a "Benchmark protocol" paragraph:
+   a single CPU and thread, one query at a time, our own timing code, and the benchmark's DBpedia
+   sets built from the original embedding of the same passages (identifier match: our check).
+   The harness check (Katz's curve) stays a final-paper option.
+3. **Overhead against N.** The author chose a time-against-rows chart with the measured CPU/GPU
+   cutoff. The data put the cutoff the other way round from the author's first framing: below
+   10^3 to 10^4 rows a 16-thread host scan beats the GPU, and HNSW was timed only at 10^6. The
+   figure `results-8-time-vs-rows.pdf` and six `c1.*` keys were requested from the other session
+   (spec in the message of 2026-10-28). Delivered the same evening (on disk, uncommitted):
+   `c1.{cpu16,gpu}.{int8,fp32}(.res).{n1e2..n3e6}.ms`, run A, with `.a`/`.b` variants. The
+   crossover lies between 10^3 and 10^4 in both runs and both formats. The figure is Fig. 6 on
+   page 8. It replaces results-4, which is dropped
+   (results-5 carries the index curves). Equation (4) in §III-C splits T(N, K) into terms, and
+   §V-E reports each term at three N.
+4. **Parameters.** K, the window multiple r = W_cert/K and the capacity C are named in §III-B,
+   with C in §III-C. Equation (4) uses N, d, b, K and r. §V-B says to plan for about rK rows.
+   §V-G names other K, other C and batched queries on the GPU as follow-up.
+
+C4 landed on 2026-10-28 (job 1216260, H100 NVL on g002, before its cutoff). All 207 keys resolve,
+and all verdicts hold. The text names the H100 NVL, and the second rescore pass is counted in
+repetitions (30 of 30,000, one query). The other session confirmed that C3b judges H8 (c) and H14
+unless C3 completes by 29 Oct 18:00 EDT. C3 was estimated for 30 Oct 07:00. Paper length after
+these changes: 10 pages, with page 10 holding only the last eight references.
+
+**The window rule (Task 011 WP-A, H10; the author asked for it in this paper, 2026-10-28).**
+Offline on the laptop: 1,000 real queries, K = 1 to 100, at 10^4, 10^5 and 10^6 rows. H10 was
+registered in `da45fdd`. The result is in `6a5c924` (per-query and summary CSVs in
+`results/offline/window_rule_rows*`). Keys, defined without waiting for any job:
+`rule.n1e{4,5,6}.k{1,2,5,10,20,50,100}.{ratio, ratiomax, wmed, wmax, model}` (median and worst
+W_cert/K, the same in rows, the share within 2 × of the model), `rule.worst.k10.{ratio, rows, n}`,
+`rule.cap.k10.{zero, p1}` (capacity for 0% and 1% fallback at 10^6, K = 10), `rule.cap.bound`
+(the rule-of-three bound), `rule.queries`, `rule.h10a.{spread, k5.change, k20.change, k50.change,
+verdict, verdict.s}` and `rule.h10b.{factor, threshold, share, verdict, verdict.s}`. Figure
+`results-7-window-rule.pdf`. What the paper says, as relayed (the keys decide the numbers):
+- H10 holds at 10^6. A typical query needs a certified window of about 3 × K rows, flat across K
+  and corpus size.
+- The per-query model W ≈ K·e^{2δλ} predicts the window within a factor of 2 for most queries.
+- The hardest query needs about 9 to 14 × K, so a fixed buffer is a capacity, not a guarantee.
+  The certificate keeps every answer exact, and a wider window only triggers a second rescore pass.
+- **The plain reading goes into the text and caption**, because the author found the chart hard to
+  read until it was explained:
+  - The 8-bit scan is approximate, so every row within its error margin of the K-th best is rescored
+    exactly.
+  - x is the number of answers asked for; y is the rows rescored per answer.
+  - Solid is the typical query (flat, near 3). Dashed is the hardest query (high at small K,
+    falling as K grows). Dotted is the formula's prediction, lying on the typical line.
+  - Takeaway: plan for about 3 × K, reserve about 10 × K, and the answer is exact either way.
+  - Keep "guarantee" (the certificate) apart from "capacity" (the buffer size). The reserve only
+    decides how often the second rescore pass runs.
+
+**Space for the new results.** One figure and one paragraph for C4, one figure and one paragraph
+for the window rule, beside C3's timing figure. Ten pages include the references, so the port
+from the midterm cuts to make room.
 
 Its timeline:
 
 | Item | What it gives the paper | Expected | Risk |
 |---|---|---|---|
 | Task 008 Phase 3 (laptop) | Registered H8 accuracy at 10^6: the `ann.*` keys | **Done 27 Oct** | n/a |
-| Task 009 job C3 (1216040) | HNSW time per query on one `gpu-h100sxm` core: `ann.time.*` keys and `results-4-index-time.pdf` | Queued; estimated start 28 Oct 18:09 EDT, files 20:00 to 22:00, keys after Task 009 Phase 5 is approved | Medium (queue) |
-| Task 009 job C3b (1216060) | The same timing on 16 cores of a shared node, no GPU (files of kind `c3b`); exits without measuring if C3 has started | Estimated start 30 Oct 20:22 EDT, about 11 h before the deadline | Fallback only |
+| Task 009 job C3 (1216040) | HNSW time per query on one `gpu-h100sxm` core: `ann.time.*` keys and `results-4-index-time.pdf` | Queued; estimated start 29 Oct 12:45 EDT (as of 28 Oct evening); the other session regenerates the keys and messages this one | Medium (queue) |
+| Task 009 job C3b (1216060) | The same timing on 16 cores of a shared node, no GPU (files of kind `c3b`) | **Ran 27 Oct night**, committed in `6916683`. Preliminary: never written into the paper as final | Fallback only |
 | Task 011 WP-A (laptop) | Window-width rule over K and N, with its figure | 28 to 29 Oct | Feasible |
-| Task 011 WP-B, C4, C5, WP-D | Device selection, real-corpus GPU runs, the GPU points beside HNSW | **Not by 29 Oct**; final paper | n/a |
+| Task 011 job C4 (1216260, 1216261) | Device selection and the whole GPU query on the real queries: H11, H12, H14, one figure, one paragraph | Estimated 28 Oct 22:00 (whole node) and 23:30 (1-GPU, `c4b`); cut at 30 Oct 12:00 EDT | Medium (queue) |
 
 **H8 at 10^6 (Task 008 Phase 3, 2026-10-27, [`results/offline/VERDICT_H8.md`](../../results/offline/VERDICT_H8.md)):**
 H8 (a) is **invalid**. Both builds miss on about 41% of queries at efSearch 40, but build B's mean
@@ -103,12 +241,31 @@ Keys now in `docs/paper/midterm/generated/results.tex` (30 in all), among them:
 `ann.h8a.verdict(.s)` / `ann.h8b.verdict(.s)`. The lead sentence is (b): at 16 times the default
 effort (`\result{ann.hnsw.max.ef}`), `\result{ann.hnsw.max.missq}` of 1,000 queries still miss.
 
+**Timing keys (H8 (c), names fixed by `6916683`; Task 009 Phase 5).** They are generated from
+whichever run the registered rule names, so the paper uses `\result{}` keys only and never types a
+timing number. C3b's preliminary values hold until C3 lands, then the keys are regenerated:
+- `ann.time.run` (C3 or C3b), `ann.time.place.s` (a sentence end naming where it ran),
+  `ann.time.host`, `ann.time.cpu`, `ann.time.null.us` (cost of the call itself).
+- Per effort, `ann.time.ef<E>.{ms, lo, hi, p99, min, missq, passes}` for efSearch E in
+  {10, 20, 40, 80, 120, 160, 200, 320, 400, 600, 640, 800, 1280, 2560, 5120}, and
+  `ann.time.np<P>.{…}` for nprobe P in {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1000}.
+- H8 (c1), at the 8-bit pipeline's whole-query time (11.22 ms): `ann.time.pipe.{ref, threshold,
+  ef, ms, missq, missshare, missshare.lo, missshare.hi}` and `ann.h8c1.verdict(.s)`.
+- H8 (c2), at the FP32 scan's 2.016 ms (top 10 not timed): the same under `ann.time.scan` and
+  `ann.h8c2`.
+- Figure `results-4-index-time.pdf` (in the midterm's `figures/`): time per query (log) against
+  the share of queries with a wrong top 10. HNSW and IVF are labelled "1 CPU core", and the H100
+  8-bit whole query and the FP32 scan ("top 10 untimed") sit at zero. The x label has a second
+  line naming the node ("Indexes: one core of [a shared] H100 node"). The caption rule below
+  still applies.
+
 Rules for quoting, agreed with that session:
 - H8's registered numbers come only from Task 008 Phase 3. The window-check note is a one-build
   follow-up, and its laptop HNSW times are never paper numbers.
 - GPU selection: quote only measured facts. At 10^6 the 8-bit pipeline takes 11.2 ms, of which host
   selection is 10.2 ms and the 8-bit scan kernel 0.82 ms. The FP32 scan takes 2.02 ms in the
-  resident scope. Device-side selection is named as the next step, with no projected time.
+  resident scope. Device selection is quoted only through C4's keys; if C4 misses the cut it is
+  named as work in progress with no projected time.
 - C1's GPU rows use synthetic data, and the top-10 pick is untimed. Any caption that puts them
   beside HNSW times says so. The GPU's exactness on real queries rests on validation, not on a
   timed real-query run.
@@ -120,6 +277,9 @@ Rules for quoting, agreed with that session:
   2026-10-27 22:50). Every C3b number says "16 cores of a shared `gpu-h100sxm` node, no GPU
   allocated", with a threats sentence on the neighbours' load. If neither lands, the paper says
   the index was not timed, as the midterm does.
+- Any caption or sentence with index times names the run and where it ran
+  (`\result{ann.time.run}`, `\result{ann.time.place.s}`) and says the GPU times are from job C1
+  on the same node type.
 
 ### Decision 1: what the paper leads with
 
@@ -176,9 +336,9 @@ registered 10^6 run, has not run. Task 008 estimates it at under 30 minutes on t
   l. 193). It misreads the shortfall column, which measures the substitute row
   ([`2026-10-27_hnsw_window_check/`](../research/2026-10-27_hnsw_window_check/)). The IEEE paper
   says only what that check supports.
-- **Task 009 (HNSW timing on a JARVIS node) is not in this paper.** It needs spec change C14, a
-  pre-registered prediction and a job, none of which fit the deadline. Laptop HNSW times never
-  enter a paper.
+- ~~Task 009 (HNSW timing on a JARVIS node) is not in this paper.~~ Superseded on 27 Oct by the
+  author's direction and the coordination above: C14 was approved, H8 (c) committed and C3/C3b
+  run, so the index times are in §V-F. Laptop HNSW times still never enter a paper.
 
 ---
 
@@ -197,19 +357,19 @@ argued for data-reduction reviewers, in three days.
 
 Each item is checked in Phase 3 with the command shown.
 
-- [ ] `make pdf` in `docs/paper/ieee/` builds from clean. `pdfinfo main.pdf` shows **10 pages or
+- [ ] `make pdf` in `docs/paper/ieee/` builds from clean. `pdfinfo exact_embedding_search_8bit_gpu.pdf` shows **10 pages or
       fewer** and page size **612 x 792 pts**. There is no appendix.
 - [ ] The class is unmodified: no `\patchcmd` of an IEEEtran command, and no `geometry`, font,
       `hyperref` or spacing package (`grep -E 'patchcmd|geometry|hyperref|fontenc|plex' *.tex`
-      returns nothing). `grep -c hyperref main.fls` is 0, so the PDF has no links or bookmarks.
-- [ ] `grep -c 'PENDING result key' main.log` is 0, and no red text remains.
+      returns nothing). `grep -c hyperref exact_embedding_search_8bit_gpu.fls` is 0, so the PDF has no links or bookmarks.
+- [ ] `make check` reports 0 PENDING keys, and no red text remains.
 - [ ] The abstract is one paragraph of 250 words or fewer, with no footnote, citation, math or
       abbreviation. There are 3 to 5 index terms.
 - [ ] References use `IEEEtran.bst`, with every author named below six (`bstctl.bib`
       `CTLmax_names_forced_etal = "5"`).
 - [ ] Every float is a `figure` or `table` with its `\label` after its `\caption`, placed `[t]`.
       Text refers to "Fig.~\ref{}", and equations as "(n)" via `\eqref`.
-- [ ] `pdffonts main.pdf` lists only Type 1 fonts, each embedded and subset.
+- [ ] `pdffonts exact_embedding_search_8bit_gpu.pdf` lists only Type 1 fonts, each embedded and subset.
 - [ ] No template guidance text remains (`diff` against `template/`'s sample shows no shared
       prose).
 - [ ] The Acknowledgment discloses AI use as IEEE requires: it names each AI system, says which
@@ -249,23 +409,27 @@ as `ieee-conference-latex-guide`, `ieee-conference-submission-requirements` and
 
 ### Page budget (20 columns including references)
 
-These are targets. Phase 1 measures what the midterm text takes in the new setup, and Phase 2
-cuts to fit.
+The original targets (a port of the midterm's sections) are superseded by the new structure.
+Measured on the draft of 2026-10-28: **9 pages, of which page 9 holds only the last six
+references**, so about 1.7 pages are free. Seven figures (one a PENDING frame for results-5) and
+two tables. Cut from the midterm to make room: the three code listings, the kernel and pipeline
+concept figures, the platform, factors and calibration tables, the shard-scaling figure and
+`gpu_tree`.
 
-| Part | Columns | Notes |
-|---|---|---|
-| Title, authors, abstract, index terms | 1 | |
-| I. Introduction | 2 | Leads with the error-bounded code (decision 1) and states the contributions |
-| II. Background | 1.5 | Exact scoring after an index; SZ quantization; links and bytes |
-| III. Design and Methods | 4 | Code and certified window first, then kernels, shards and the measurement protocol |
-| IV. Results | 7.5 | H3 to H5 first, then H1, H6, H7 and H2; threats to validity |
-| V. Related Work | 1 | Prior art credited as in the midterm (VA-file, EAHR and others) |
-| VI. Conclusion and Acknowledgment | 0.5 | |
-| References | 2.5 | 24 entries with full author lists below six |
+| Part | Contents |
+|---|---|
+| Title, abstract, index terms | Abstract 246 words once filled; 5 index terms |
+| I. Introduction | HNSW omissions (verified papers), the invented quarterly-report example, H8 (b), the GPU-first question, data reduction, use cases, four contributions |
+| II. Background and Related Work | Indexes and pgvector's defaults; SZ quantization with Fig. 1; filter and refine; GPU exact search |
+| III. Method | Code and bound; certified window and the model (eq. 4, H10) with Fig. 2; the query on the GPU, host and device selection |
+| IV. Experimental Setup | Data and tie rule; index (C3/C3b); GPU runs (C1, C4); statistics; validation; Table I, the predictions and verdicts |
+| V. Results | A index misses (H8 a, b); B window (H3, H4, H10) with Fig. 3; C code width and SZ (H5) with Fig. 4 and Table II; D scan time (H1, H2, H7) with Fig. 5; E device selection (H6, H11, H12); F index at equal time (H8 c, H14) with Figs. 6 and 7; G threats |
+| VI. Conclusion, Acknowledgment | Use cases left open; AI statement naming both systems |
+| References | 28 entries, all names below six |
 
 ### Files
 
-New, under `docs/paper/ieee/`: `main.tex`, `macros.tex` (ported without the §8 patch, `plex-mono`
+New, under `docs/paper/ieee/`: `main.tex` (renamed `exact_embedding_search_8bit_gpu.tex` on 2026-10-28), `macros.tex` (ported without the §8 patch, `plex-mono`
 or T1), `sections/0N_*.tex`, `refs.bib` and `bstctl.bib` (copies; maximum set to 5), `Makefile`,
 `latexmkrc` and `.gitignore` (same build as the midterm's), and `draft_YYYY-MM-DD.pdf` snapshots.
 Outside it: the row for this task in Task 006 §0.1, and the rows in `docs/README.md`. Nothing
@@ -288,24 +452,49 @@ Timeline: Phases 1 to 4 by the end of 28 Oct, the author's revision on 29 Oct, s
 
 ### Phase 1: Skeleton that builds (AI)
 
-- [ ] Create the files listed in §6 and copy the midterm sections in unchanged
-- [ ] Wire in `../midterm/generated/results` and `\graphicspath{{../midterm/figures/}}`
-- [ ] Build. Record the page count and the columns each section takes as ported, against §6's
-      budget
-- [ ] Add this folder's files to `docs/README.md` (`### paper/ieee/`)
+- [x] Create the files listed in §6 ✓ 2026-10-28: `docs/paper/ieee/{main.tex, macros.tex,
+      refs.bib, bstctl.bib, Makefile, latexmkrc, .gitignore}` and `sections/01_introduction.tex`
+      to `07_acknowledgment.tex`. The sections were written new from the midterm's text, not
+      copied unchanged, because the structure changed (§6 "Page budget").
+- [x] Wire in `../midterm/generated/results` ✓ 2026-10-28 (`main.tex`). Figures come through
+      `\paperfig` in `macros.tex` with `\figdir` = `../midterm/figures`, so a missing figure
+      draws a PENDING frame instead of failing.
+- [x] Build ✓ 2026-10-28: `make pdf` builds, 9 pages, letter. Measured against §6 above.
+- [x] Add this folder's files to `docs/README.md` (`### paper/ieee/`) ✓ 2026-10-28
 
 ### Phase 2: Port and reframe the text (AI)
 
-- [ ] H8 per decision 2: either the Task 008 Phase 3 keys are in `results.tex`, or the H8
-      sentences are replaced by the published evidence
-- [ ] Title and abstract (decision 1; the §4 rules), and 3 to 5 index terms
-- [ ] Introduction rewritten to lead with the error-bounded code, with contributions scoped per
-      the novelty record
-- [ ] Background, Methods, Results, Related Work and Conclusion cut to the budget, with no
-      appendix
-- [ ] Listings moved into figures; the near-tie sentence not carried over
-- [ ] `bstctl.bib` maximum set to 5; reference list rebuilt
-- [ ] AI-use statement drafted per §6
+- [x] H8 ✓ 2026-10-28: Task 008 Phase 3 keys are in `results.tex`. §V-A leads with (b) and
+      meets the five conditions (`sections/05_results.tex`); the Introduction leads with (b).
+- [x] Title and abstract, 5 index terms ✓ 2026-10-28 (`main.tex`). Title for the author to
+      approve. Abstract 246 words with the C4 keys filled.
+- [x] Introduction ✓ 2026-10-28, with the author's story (§2) and the contributions scoped per
+      the novelty record (`sections/01_introduction.tex`)
+- [x] Background and Related Work merged, Method, Setup, Results and Conclusion ✓ 2026-10-28,
+      no appendix (`sections/02` to `06`)
+- [x] Listings dropped rather than moved into figures, to make room ✓ 2026-10-28; the near-tie
+      sentence not carried over
+- [x] `bstctl.bib` maximum set to 5; reference list rebuilt ✓ 2026-10-28
+- [x] AI-use statement drafted ✓ 2026-10-28 (`sections/07_acknowledgment.tex`). The author
+      confirms in Phase 5 that "submitted cluster jobs on my instruction" and "checked the
+      reported numbers against the raw data" are true.
+- [ ] **When C4 lands, re-read the sentences its outcome decides**: the abstract's H12 and H14
+      sentence, §V-E's second paragraph ("With no failure in ... the rule of three" is true only
+      with zero failures), §V-F's second paragraph, Fig. 7's caption and the Conclusion. If the
+      cut rule applies (no C4 run by 30 Oct 12:00 EDT), rewrite those as "not tested", name
+      device selection as work in progress, and drop Fig. 7 and the abstract's C4 numbers.
+      The other session checked on 28 Oct, on fixture files, that all 45 C4 keys the draft uses
+      are written. Three cases leave some PENDING with real data:
+      `cmp.h14a.{ef, missshare, missshare.lo, missshare.hi}` exist only if some efSearch's
+      median is at or below the GPU's time. If none is, H14 (a) is "not tested" and the GPU was
+      faster than HNSW at its lowest effort, so the abstract's "given the same time" sentence and
+      §V-F's second paragraph must be rewritten for that case. `real.{res,pcie,topk}.{exactq,
+      unstable}` come only from the run that judges. A C4 run that ends after the cutoff still
+      fills the keys, with a generator WARNING, but H11, H12 and H14 are then "not tested" for
+      this paper, whatever the keys print.
+- [ ] When C3 lands, check that §V-F and Fig. 6 still read correctly (the keys change, the
+      wording "IVF needed more time than HNSW for the same share of misses" is read off the
+      figure, and the caption names the run through `ann.time.run`).
 
 ### Phase 3: Fit and compliance (AI)
 
@@ -323,6 +512,14 @@ Timeline: Phases 1 to 4 by the end of 28 Oct, the author's revision on 29 Oct, s
 ### Phase 5: 👤 Revision and submission (author)
 
 - [ ] 👤 Revise the text into your voice, and approve the title and the AI-use statement
+- [ ] 👤 Make the repository link work for reviewers. §IV "Availability." (p. 5) cites
+      https://github.com/tirandagan/cs.801c.hpc, which was **private** on 2026-10-28. It also
+      tracks the course's lecture decks (`docs/course/slides/`, 7 files, also in history), which
+      are the instructor's material. Choose one of: make the repository public after dealing with
+      the decks (history rewrite, or a fresh public repository); publish a separate public
+      snapshot and change the URL; or say "available on request". Before submission, commit and
+      push every results file the paper cites (the C4 CSV was untracked on 2026-10-28) and the
+      paper itself.
 - [ ] 👤 Submit the PDF on CyberChair under "The 6th International Workshop on BigData Reduction"
       before 30 Oct AoE. Claude never submits.
 - [ ] 👤 After acceptance (13 Nov): sign the eCF; add the first-page copyright notice only if the

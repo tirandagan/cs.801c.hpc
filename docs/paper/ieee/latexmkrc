@@ -1,0 +1,9 @@
+# latexmkrc for docs/paper/ieee (Task 010).
+# Build:  latexmk -pdf exact_embedding_search_8bit_gpu.tex      (or: make pdf)
+# TeX Live 2026 on this machine is not on the default PATH:
+#   export PATH="/usr/local/texlive/2026/bin/universal-darwin:$PATH"
+
+$pdf_mode = 1;                       # pdflatex, straight to PDF
+$pdflatex = 'pdflatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
+$bibtex_use = 2;                     # run bibtex when needed; "latexmk -c" removes the .bbl
+@default_files = ('exact_embedding_search_8bit_gpu.tex');

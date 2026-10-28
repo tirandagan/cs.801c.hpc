@@ -91,10 +91,18 @@ Build with `make pdf` (paper) or `make talk` (talk script) in this folder; TeX L
 
 The paper for submission to [IWBDR-6](https://mercury-hpg.github.io/IWBDR-6/), the 6th International
 Workshop on Big Data Reduction at IEEE BigData 2026: due 30 October 2026 (Anywhere on Earth), 6 or
-10 pages including references, no appendix, single-blind. The draft itself is not written yet.
+10 pages including references, no appendix, single-blind. Build it with `make pdf` and check it
+against IEEE's rules with `make check`. It reads its numbers and data figures from the midterm's
+`generated/results.tex` and `figures/`, which both papers share.
 
 | File | What it is | Status |
 | --- | --- | --- |
+| `exact_embedding_search_8bit_gpu.tex` | The paper's main file, named for its title ("Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index"; it was `main.tex` until 2026-10-28): title, three authors, abstract and index terms; inputs the sections, the shared `../midterm/generated/results.tex` and the bibliography | Draft, 2026-10-28; every number resolved (HNSW times from job C3b until C3 replaces them) |
+| `sections/` | `01_introduction.tex` to `07_acknowledgment.tex`: Introduction, Background and Related Work, Method, Experimental Setup, Results, Conclusion, Acknowledgment | Draft, 2026-10-28 |
+| `draft_2026-10-28.pdf` | Compiled snapshot of the paper, the copy linked from the root README (10 pages) | Frozen record |
+| `macros.tex` | Preamble: packages, `\result{key}` and `\paperfig`, without the midterm's font change or its patch of the abstract heading | Current |
+| `refs.bib`, `bstctl.bib` | The midterm's bibliography plus Claude Opus 5.5 and the two ANN-Benchmarks entries; the control entry that names every author below six | Current |
+| `Makefile`, `latexmkrc`, `.gitignore` | The build, as for the midterm, plus `make check`. The built `exact_embedding_search_8bit_gpu.pdf` is not in git; the dated snapshots are. | Current |
 | `template/` | IEEE's LaTeX conference template, unmodified: the sample `IEEE-conference-template-062824.tex` (template version of 2024-06-27) with its PDF and `fig1.png`, `IEEEtran.cls` V1.8b, and `IEEEtran_HOWTO.pdf`, the class manual. Downloaded 2026-10-27 from the "Template (ZIP)" link on [IEEE's template page](https://www.ieee.org/conferences/publishing/templates). The class file matches TeX Live 2026's copy apart from line endings. | Source material, never edited |
 
 ### `literature/`
@@ -141,7 +149,7 @@ line; section 0 of Task 006 is the task map that orders them.
 | `007_create_proposal_deck_v3.md` | Approved, not started |
 | `008_add_index_recall_comparator.md` | In progress: H8, the offline FAISS recall comparator |
 | `009_add_hnsw_query_timing_jarvis.md` | Awaiting approval: HNSW query time on a JARVIS core (job C3) |
-| `010_build_iwbdr6_ieee_paper.md` | On hold until job C3's timing lands: the IWBDR-6 paper on IEEE's conference template, due 30 Oct 2026 |
+| `010_build_iwbdr6_ieee_paper.md` | In progress, first draft built: the IWBDR-6 paper on IEEE's conference template, due 30 Oct 2026 |
 | `011_build_gpu_selection_pipeline.md` | Awaiting approval: selection on the GPU, the window-width rule, the real corpus on the GPU, the index comparison and the records × questions map (final project) |
 
 ### `experiments/`

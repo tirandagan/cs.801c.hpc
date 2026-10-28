@@ -1,0 +1,89 @@
+% exact_embedding_search_8bit_gpu.tex -- the IWBDR-6 paper (Task 010): 6th International
+% Workshop on Big Data Reduction at IEEE BigData 2026. The file name is a shorthand of the
+% title. Full paper, at most 10 pages including references, no appendix, single-blind.
+%
+% Build:  make pdf      Checks:  make check
+% Rules that bind the text (CLAUDE.md, Task 010 section 2):
+%   - A number enters the paper only through \result{key}; never type one. The keys come
+%     from ../midterm/generated/results.tex, which both papers share.
+%   - Job C3 (HNSW time) and job C4 (selection on the device) numbers appear only as keys.
+%     Until those runs land, their keys print PENDING or hold C3b's preliminary values.
+%   - H8 (a) is invalid. Any H8 paragraph meets the five conditions of Task 010 section 2,
+%     and no sentence says that (a) holds.
+%   - No new algorithm is claimed, and neither is the exactness of the answer.
+%   - The index is FAISS's, at pgvector's default parameter values; never "pgvector".
+
+\documentclass[conference]{IEEEtran}
+
+\input{macros}
+\input{../midterm/generated/results}   % \defresult{key}{value}, from analysis/make_results_tex.py
+
+\begin{document}
+
+% Every author of a work with fewer than six is named (bstctl.bib).
+\bstctlcite{ieee:BSTcontrol}
+
+\title{Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors,
+Measured Against a Graph Index}
+
+% Authors in the order the first author gave on 2026-10-28. IEEE's block carries name,
+% department, organization, city and e-mail; home pages are not part of it.
+\author{\IEEEauthorblockN{Tiran Dagan}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+tdagan@stevens.edu}
+\and
+\IEEEauthorblockN{William Eiers}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+weiers@stevens.edu}
+\and
+\IEEEauthorblockN{Xiaodong Yu}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+xyu38@stevens.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Retrieval-augmented generation hands a language model the stored passages nearest to a
+question, and the graph indexes that find them trade exactness for speed. On one
+million real text embeddings and 1,000 held-out queries, a hierarchical navigable
+small world (HNSW) graph built with FAISS at pgvector's default parameter values left out at
+least one of the ten true nearest neighbors for \result{ann.hnsw.max.missq} of the queries,
+even with its search effort raised to sixteen times the default. A dropped passage can
+change an answer. We built an exact query for a graphics processing unit (GPU) on
+error-bounded data reduction. Held at eight bits, the SZ quantizer cuts the bytes scanned
+fourfold and gives each row a coarse score with a deterministic error bound, and only rows
+the bound cannot exclude are rescored at full precision, so the answer is exact. On the
+real corpus the bound was never violated, and the certified window held a median of
+\result{rule.n1e6.k10.ratio} rows per answer at every corpus size. On an NVIDIA H100 NVL, with selection on the device, a whole query took
+\result{cmp.tgpu.ms} milliseconds and returned the exact top ten for
+\result{real.res.exactq} of \result{real.queries} queries in every repetition, while HNSW
+on one processor core, given the same time, left out at least one true
+neighbor for \result{cmp.h14a.missshare} of them. This suits uses where an omission is costly and
+workloads that ask many questions of one corpus, such as generating training data from
+verified facts. Every prediction was committed before its data existed.
+\end{abstract}
+
+\begin{IEEEkeywords}
+error-bounded lossy compression, graphics processing units, nearest neighbor search,
+quantization, vector retrieval
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_background}
+\input{sections/03_method}
+\input{sections/04_setup}
+\input{sections/05_results}
+\input{sections/06_conclusion}
+\input{sections/07_acknowledgment}
+
+\bibliographystyle{IEEEtran}
+\bibliography{bstctl,refs}
+
+\end{document}

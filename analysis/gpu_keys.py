@@ -699,6 +699,39 @@ def tree_keys(run: Run, keys: RunKeys) -> None:
     keys.attempt("tree.rel.n1e5", compute)
 
 
+def n_tag(n: int) -> str:
+    """A corpus size as a key's name for it: 300000 -> n3e5."""
+    exponent = math.floor(math.log10(n))
+    return f"n{round(n / 10**exponent)}e{exponent}"
+
+
+def scan_keys(run: Run, keys: RunKeys) -> None:
+    """The scans of the time-against-rows figure (results-8), every N, both
+    formats: cpu_simd_omp at 16 threads (its scoring time) and gpu_warp in the
+    resident scope. Neither times a top-K pick."""
+    for fmt in config.FORMATS:
+        for n in config.SWEEP_NS:
+            for key, block, scope in (
+                (
+                    f"c1.cpu16.{fmt}.{n_tag(n)}.ms",
+                    run.find(
+                        "cpu_simd_omp", fmt, n, threads=config.CPU_BASELINE_THREADS
+                    ),
+                    "kernel",
+                ),
+                (
+                    f"c1.gpu.{fmt}.res.{n_tag(n)}.ms",
+                    run.find("gpu_warp", fmt, n),
+                    "resident",
+                ),
+            ):
+                if block is None:
+                    keys.note(f"not defined: {key}: not measured")
+                    continue
+                median = _median(scope_times(block, scope))
+                keys.put(key, median, tex_number(median, 3))
+
+
 def c1_run_keys(
     run: Run, model: Constants | None, results_dir: Path, name: str
 ) -> RunKeys:
@@ -707,6 +740,7 @@ def c1_run_keys(
     h2_keys(run, results_dir, keys)
     h6_keys(run, keys)
     tree_keys(run, keys)
+    scan_keys(run, keys)
     return keys
 
 
