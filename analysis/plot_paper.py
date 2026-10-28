@@ -18,6 +18,11 @@ From the GPU jobs, each drawn only when its results file is in results/:
                                  per query against the share of queries with a
                                  wrong top 10, beside the GPU's registered times
                                  (job C3 or its fallback C3b, by the registered rule)
+  results-5-gpu-vs-index.pdf     H14: the same axes, with job C4's GPU arms measured
+                                 on the same queries (their wrong share checked
+                                 against the oracle) in place of the references
+  results-6-phases.pdf           C4 part 1: the median phases of the frozen
+                                 two_stage and the two device pipelines, stacked
 
 A model line is drawn only from the calibration file of the job that wrote the
 measurements beside it (<stamp>_c1cal, <stamp>_c2cal). Without that file the
@@ -35,7 +40,7 @@ the paper's figures are drawn only from results/.
 import argparse
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -64,13 +69,23 @@ from matplotlib.typing import FillStyleType
 
 from . import config
 from . import offline_tables as tables
+from . import study_window_rule as window_rule
 from .analyze import scope_times, summarize, wall_times
+from .c4_results import (
+    ArmTime,
+    PartOneArm,
+    arm_time,
+    h12,
+    load_c4_truth,
+    part_one,
+)
 from .index_times import EffortTime, effort_times
 from .load_results import (
     Block,
     Calibration,
     Run,
     Sources,
+    judging_c4,
     judging_index_timing,
     load_sources,
 )
@@ -873,6 +888,307 @@ def draw_index_time_figure(results_dir: Path, figures_dir: Path) -> list[str]:
     ]
 
 
+# --- Job C4: the GPU pipeline beside the indexes, and its phases --------------------
+@dataclass(frozen=True, slots=True)
+class C4Arm:
+    """One arm of C4's real part as drawn: its whole-query time and its share of
+    queries whose top 10 the oracle did not accept."""
+
+    impl: str
+    time: ArmTime
+    wrong_share: float
+
+
+# label, marker, colour token, filled
+C4_ARM_STYLE: Final[dict[str, tuple[str, str, str, bool]]] = {
+    "two_stage_gpu_res": ("8-bit, select on GPU", "D", "reduced", True),
+    "two_stage_gpu": ("8-bit, rows over PCIe", "D", "reduced", False),
+    "gpu_warp_topk": ("fp32 scan, top 10 on GPU", "^", "fp32", True),
+    "two_stage": ("8-bit, select on host", "v", "ink", False),
+}
+RING_MARK_PT: Final = 6.4  # an open GPU mark, drawn as a ring behind a filled one
+# Phase groups of the stacked bars: the frozen arm's columns, the device arms'.
+PHASE_GROUPS: Final[tuple[tuple[str, tuple[str, ...], tuple[str, ...], str], ...]] = (
+    ("8-bit scan", ("kernel1_ms",), ("kernel1_ms",), "reduced"),
+    ("selection", ("d2h_ms", "select_ms"), ("kernel2_ms",), "accent"),
+    ("rescore", ("gather_ms", "h2d2_ms", "rescore_ms", "d2h2_ms"),
+     ("rescore_ms", "d2h2_ms"), "fp32"),
+    ("query, final top 10", (), ("h2d_ms", "select_ms"), "neutral"),
+)  # fmt: skip
+PHASE_ARMS: Final[tuple[tuple[str, str], ...]] = (
+    ("host", "host"),
+    ("res", "GPU"),
+    ("pcie", "GPU, PCIe"),
+)
+PHASE_NS: Final[tuple[tuple[int, str], ...]] = ((1_000_000, "1M"), (3_000_000, "3M"))
+GPU_INDEX_FIGURE: Final = "results-5-gpu-vs-index.pdf"
+GPU_INDEX_FIGURE_HEIGHT_IN: Final = 3.0
+PHASES_FIGURE: Final = "results-6-phases.pdf"
+RULE_FIGURE: Final = "results-7-window-rule.pdf"
+PHASES_FIGURE_HEIGHT_IN: Final = 2.4
+BAR_HEIGHT: Final = 0.62
+
+
+def short_gpu(name: str) -> str:
+    """ "H100 SXM" or "H100 NVL" from the driver's name; otherwise the name."""
+    if "H100" in name and "NVL" in name:
+        return "H100 NVL"
+    if "H100" in name and "HBM3" in name:
+        return "H100 SXM"
+    return name.removeprefix("NVIDIA ").strip()
+
+
+def _token(tokens: Tokens, name: str) -> str:
+    return {
+        "ink": tokens.ink,
+        "fp32": tokens.fp32,
+        "reduced": tokens.reduced,
+        "accent": tokens.accent,
+        "neutral": tokens.neutral,
+    }[name]
+
+
+def plot_gpu_vs_index(
+    efforts: Sequence[EffortTime],
+    arms: Sequence[C4Arm],
+    index_where: str,
+    gpu: str,
+    out_path: Path,
+) -> Figure:
+    """H14: FAISS HNSW and IVF on one CPU core (job C3 or C3b) and the GPU arms of
+    job C4 on the same queries: median time per query (the bar its 95% interval
+    over queries) against the share of queries with a wrong top 10."""
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"hnsw": tokens.accent, "ivf": tokens.neutral}
+    fig, _ = _band_figure(GPU_INDEX_FIGURE_HEIGHT_IN, rows=3)
+    ax = fig.add_subplot()
+    xs_all: list[float] = []
+    top = 0.0
+    for family, colour in colours.items():
+        rows = sorted(
+            (e for e in efforts if e.family == family), key=lambda e: e.effort
+        )
+        if not rows:
+            continue
+        xs = [e.median_ms for e in rows]
+        ys = [100.0 * e.miss_share for e in rows]
+        ax.plot(xs, ys, color=colour, linewidth=0.5, zorder=2)
+        for e, y in zip(rows, ys, strict=True):
+            ax.plot(
+                [e.lower_ms, e.upper_ms],
+                [y, y],
+                color=colour,
+                linewidth=INTERVAL_LINEWIDTH,
+                solid_capstyle="butt",
+                zorder=2,
+            )
+            if e.effort in INDEX_NAMED_EFFORTS[family]:
+                ax.annotate(
+                    str(e.effort),
+                    (e.median_ms, y),
+                    xytext=(3.0, 3.0),
+                    textcoords="offset points",
+                    fontsize="x-small",
+                    color=colour,
+                )
+        ax.add_line(
+            Line2D(
+                xs,
+                ys,
+                linestyle="none",
+                marker=INDEX_MARKERS[family],
+                markersize=FIRST_RUN_MARK_PT,
+                color=colour,
+                markerfacecolor=colour,
+                zorder=4,
+            )
+        )
+        xs_all.extend(e.lower_ms for e in rows)
+        xs_all.extend(e.upper_ms for e in rows)
+        top = max(top, *ys)
+    handles = [
+        _mark_handle(colours[f], INDEX_MARKERS[f], FIRST_RUN_MARK_PT, filled=True)
+        for f in colours
+    ]
+    labels = [INDEX_LABELS[f] for f in colours]
+    for arm in arms:
+        label, marker, token, filled = C4_ARM_STYLE[arm.impl]
+        colour = _token(tokens, token)
+        y = 100.0 * arm.wrong_share
+        ax.plot(
+            [arm.time.lower_ms, arm.time.upper_ms],
+            [y, y],
+            color=colour,
+            linewidth=INTERVAL_LINEWIDTH,
+            solid_capstyle="butt",
+            zorder=5,
+        )
+        size = REFERENCE_MARK_PT if filled else RING_MARK_PT
+        ax.add_line(
+            Line2D(
+                [arm.time.median_ms],
+                [y],
+                linestyle="none",
+                marker=marker,
+                markersize=size,
+                color=colour,
+                markeredgecolor=colour,
+                markerfacecolor=colour if filled else "none",
+                zorder=7 if filled else 6,
+            )
+        )
+        xs_all.extend([arm.time.lower_ms, arm.time.upper_ms])
+        top = max(top, y)
+        handles.append(_mark_handle(colour, marker, size, filled=filled))
+        labels.append(label)
+    ax.set_xscale("log")
+    ax.set_xlim(*_log_limits(xs_all))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.set_ylim(-0.05 * max(top, 10.0), 1.08 * max(top, 10.0))
+    ax.grid(axis="both", which="major")
+    ax.set_xlabel(f"Median time per query (ms)\nGPU: {gpu}; indexes: {index_where}")
+    ax.set_ylabel("Queries with a wrong top 10 (%)")
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=2,
+        fontsize="x-small",
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def plot_phases(
+    parts: Mapping[tuple[str, int], PartOneArm], gpu: str, out_path: Path
+) -> Figure:
+    """C4 part 1: the median of each phase of the frozen two_stage (selection on
+    the host) and of the two device pipelines, stacked, at 10^6 and 3x10^6 rows;
+    the tick and the number at a bar's end are the median whole query."""
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    fig, _ = _band_figure(PHASES_FIGURE_HEIGHT_IN, rows=2)
+    ax = fig.add_subplot()
+    labels: list[str] = []
+    widest = 0.0
+    position = 0.0
+    positions: list[float] = []
+    for n, n_label in PHASE_NS:
+        for tag, arm_label in PHASE_ARMS:
+            arm = parts[(tag, n)]
+            left = 0.0
+            for _, frozen, device, token in PHASE_GROUPS:
+                columns = frozen if tag == "host" else device
+                width = sum(arm.phases[column] for column in columns)
+                if width > 0.0:
+                    ax.barh(
+                        position,
+                        width,
+                        left=left,
+                        height=BAR_HEIGHT,
+                        color=_token(tokens, token),
+                        linewidth=0,
+                        zorder=3,
+                    )
+                left += width
+            total = arm.time.median
+            ax.plot(
+                [total, total],
+                [position - BAR_HEIGHT / 2, position + BAR_HEIGHT / 2],
+                color=tokens.ink,
+                linewidth=0.6,
+                zorder=4,
+            )
+            ax.annotate(
+                f"{total:#.3g}".rstrip("."),
+                (max(total, left), position),
+                xytext=(3.0, 0.0),
+                textcoords="offset points",
+                va="center",
+                fontsize="x-small",
+                color=tokens.ink,
+            )
+            widest = max(widest, total, left)
+            labels.append(f"{n_label} rows, {arm_label}")
+            positions.append(position)
+            position += 1.0
+        position += 0.5
+    ax.set_yticks(positions, labels)
+    ax.invert_yaxis()
+    ax.set_xlim(0.0, widest * 1.15)
+    ax.grid(axis="x", which="major")
+    ax.set_xlabel(f"Median time per query (ms), synthetic, {gpu}")
+    handles = [
+        Line2D([], [], linestyle="none", marker="s", color=_token(tokens, token))
+        for _, _, _, token in PHASE_GROUPS
+    ]
+    legend = fig.legend(
+        handles=handles,
+        labels=[group for group, _, _, _ in PHASE_GROUPS],
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=2,
+    )
+    legend.set_in_layout(False)
+    save(fig, out_path)
+    return fig
+
+
+def draw_c4_figures(results_dir: Path, figures_dir: Path) -> list[str]:
+    """results-5 and results-6 from the C4 run the registered rule names."""
+    gpu_path = figures_dir / GPU_INDEX_FIGURE
+    phases_path = figures_dir / PHASES_FIGURE
+    judged = judging_c4(results_dir)
+    run = judged.run
+    if run is None or run.synthetic is None:
+        return [
+            *_not_drawn(gpu_path, judged.reason),
+            *_not_drawn(phases_path, judged.reason),
+        ]
+    gpu = short_gpu(run.real.gpu_name)
+    when = "; PRELIMINARY until the cutoff" if judged.preliminary else ""
+    said: list[str] = []
+    plot_phases(part_one(run.synthetic), gpu, phases_path)
+    said.append(f"wrote {shown_path(phases_path)} from {run.synthetic.path.name}{when}")
+    index = judging_index_timing(results_dir)
+    if index.run is None:
+        return [*said, *_not_drawn(gpu_path, index.reason)]
+    truth, corpus_rows = load_c4_truth()
+    checked = h12([run], truth, corpus_rows)
+    if checked is None:
+        return [*said, *_not_drawn(gpu_path, f"{run.label} has not completed")]
+    arms = [
+        C4Arm(impl, arm_time(run.real, impl), checked.arm(run.label, impl).wrong_share)
+        for impl in config.C4_REAL_IMPLS
+    ]
+    where = (
+        "1 core, H100 node" if index.run.kind == "c3" else "1 core, shared H100 node"
+    )
+    plot_gpu_vs_index(effort_times(index.run), arms, where, gpu, gpu_path)
+    said.append(
+        f"wrote {shown_path(gpu_path)} from {run.real.path.name} and "
+        f"{index.run.path.name}{when}"
+        + ("; the index run is PRELIMINARY" if index.preliminary else "")
+    )
+    return said
+
+
+def draw_rule_figure(figures_dir: Path) -> list[str]:
+    """results-7-window-rule.pdf: H10 from the offline window rule summaries."""
+    path = figures_dir / RULE_FIGURE
+    if not window_rule.summary_path(config.OFFLINE_CORPUS_ROWS[-1]).exists():
+        return _not_drawn(path, "no window rule summary at 10^6")
+    window_rule.draw_figure(path)
+    return [f"wrote {shown_path(path)} from the window rule summaries"]
+
+
 def _not_drawn(path: Path, why: str) -> list[str]:
     """What to say for a figure that was not drawn; an older file is left alone."""
     said = [f"not drawn: {path.name} ({why})"]
@@ -980,6 +1296,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for line in draw_gpu_figures(load_sources(results_dir), figures_dir):
         print(f"  {line}")
     for line in draw_index_time_figure(results_dir, figures_dir):
+        print(f"  {line}")
+    for line in draw_c4_figures(results_dir, figures_dir):
+        print(f"  {line}")
+    for line in draw_rule_figure(figures_dir):
         print(f"  {line}")
     return 0
 

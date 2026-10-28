@@ -31,6 +31,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import numpy.typing as npt
@@ -896,3 +897,225 @@ def read_real_run(path: Path, kind: str) -> RealRun:
         k=k,
         capacity=capacity,
     )
+
+
+# --- Job C4: a whole run, and which run judges (predictions file, section 9) -------
+# A run of kind <kind> writes, with one stamp, its real-data files (above), its
+# synthetic part (<stamp>_<kind>_h100.csv, ordinary results rows), its calibration
+# (<stamp>_<kind>cal_h100.csv), and the job log results/slurm-<job_id>.out.
+@dataclass(frozen=True, slots=True)
+class C4Run:
+    """Every file of one run of job C4, and whether it is complete."""
+
+    kind: str  # "c4" (whole node) or "c4b" (one GPU)
+    stamp: str
+    real: RealRun
+    synthetic: Run | None  # part 1; None when absent or when it failed to read
+    calibration: Calibration | None
+    log: Path | None  # the job log, for the hardware record of the run header
+    finished_utc: datetime  # the last row of the real-data file
+    gaps: tuple[str, ...]  # what is missing for the run to be complete
+    failures: tuple[str, ...]  # recorded violations: nothing is read from the run
+
+    @property
+    def complete(self) -> bool:
+        return not self.gaps and not self.failures
+
+    @property
+    def label(self) -> str:
+        return "C4" if self.kind == "c4" else "C4b"
+
+
+def c4_order_configs(path: Path = config.C4_ORDER_FILE) -> tuple[ConfigKey, ...]:
+    """The configurations of part 1, as the writer keys them (src/main.cpp): the
+    two_stage arms scan int8 and record their window, gpu_warp_topk is fp32 with
+    no window, every GPU arm one thread and one device."""
+    keys: list[ConfigKey] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        text = line.split("#", 1)[0].split()
+        if not text:
+            continue
+        flags = dict(zip(text[::2], text[1::2], strict=True))
+        impl = flags["--impl"]
+        if impl in ("two_stage", "two_stage_gpu", "two_stage_gpu_res"):
+            fmt, window = "int8", int(flags["--window"])
+        elif impl == "gpu_warp_topk":
+            fmt, window = "fp32", 0
+        elif impl == "gpu_warp":
+            fmt, window = flags["--format"], 0
+        else:
+            raise ValueError(f"{path}: {impl} is not an arm of job C4")
+        keys.append(ConfigKey(impl, fmt, int(flags["--n"]), window, 1, 1))
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"{path}: a configuration is listed twice")
+    return tuple(keys)
+
+
+def _local_to_utc(text: str) -> datetime:
+    """A timestamp the binary wrote (the node's local time, no zone) in UTC."""
+    local = datetime.fromisoformat(text)
+    if local.tzinfo is not None:
+        return local.astimezone(UTC)
+    return local.replace(tzinfo=ZoneInfo(config.C4_CLOCK_ZONE)).astimezone(UTC)
+
+
+def _real_gaps(real: RealRun) -> list[str]:
+    """Coverage of part 2: all four arms, every held-out query, one set of reps."""
+    gaps: list[str] = []
+    times = real.times
+    missing = [impl for impl in config.C4_REAL_IMPLS if impl not in real.impls]
+    if missing:
+        gaps.append(f"{real.path.name}: no rows for {missing}")
+    queries = sorted({int(q) for q in _ints(times, "query")})
+    if queries != list(range(config.N_QUERIES)):
+        gaps.append(
+            f"{real.path.name}: {len(queries)} queries, not the "
+            f"{config.N_QUERIES:,} held out (0..{config.N_QUERIES - 1})"
+        )
+    reps = times.groupby(["impl", "query"])["rep"].agg(["count", "max", "min"])
+    pairs = len(config.C4_REAL_IMPLS) * config.N_QUERIES
+    if len(reps) != pairs:
+        gaps.append(
+            f"{real.path.name}: {len(reps):,} (arm, query) pairs timed, not {pairs:,}"
+        )
+    counts = sorted({int(c) for c in reps["count"]})
+    uneven = (reps["min"] != 0) | (reps["max"] != reps["count"] - 1)
+    if len(counts) != 1 or bool(uneven.any()):
+        gaps.append(
+            f"{real.path.name}: repetitions differ between arms or queries "
+            f"(counts {counts[:5]})"
+        )
+    answered = real.answers.groupby(["impl", "query"])["rank"].count()
+    if len(answered) != pairs or bool((answered != real.k).any()):
+        gaps.append(f"{real.path.name}: the answers do not hold K rows per query")
+    return gaps
+
+
+def read_c4_run(found: RealRunFile, results_dir: Path) -> C4Run:
+    """One run, its four files paired by stamp and its job log by job id."""
+    real = read_real_run(found.path, found.kind)
+    gaps = _real_gaps(real)
+    failures: list[str] = []
+    flagged = int((_ints(real.times, "violations") != 0).sum())
+    if flagged:
+        failures.append(
+            f"{real.path.name}: {flagged} rows record violations; the run failed its "
+            "own check and no number is read from it"
+        )
+    synthetic: Run | None = None
+    part1 = results_dir / f"{real.stamp}{kind_tail(found.kind)}"
+    if not part1.is_file() or not has_rows(part1):
+        gaps.append(f"no {part1.name} (part 1)")
+    else:
+        try:
+            synthetic = read_results(part1)
+        except ValueError as error:
+            if "bound violations" not in str(error):
+                raise
+            failures.append(str(error))
+    if synthetic is not None:
+        absent = [
+            key.label()
+            for key in c4_order_configs()
+            if synthetic.find(
+                key.impl, key.format, key.n, window_w=key.window_w, gpus=key.gpus
+            )
+            is None
+        ]
+        if absent:
+            gaps.append(f"{part1.name}: no rows for {absent}")
+    cal_path = results_dir / f"{real.stamp}{kind_tail(found.kind + 'cal')}"
+    calibration = (
+        read_calibration(cal_path)
+        if cal_path.is_file() and has_rows(cal_path)
+        else None
+    )
+    log = results_dir / f"slurm-{real.job_id}.out"
+    finished = max(_local_to_utc(text) for text in _texts(real.times, "timestamp"))
+    return C4Run(
+        kind=found.kind,
+        stamp=real.stamp,
+        real=real,
+        synthetic=synthetic,
+        calibration=calibration,
+        log=log if log.is_file() else None,
+        finished_utc=finished,
+        gaps=tuple(gaps),
+        failures=tuple(failures),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class JudgedC4:
+    """The C4 run that judges the timing clauses (H11, H14) under the registered
+    rule, every run read (H12 is judged on each complete one), and why."""
+
+    run: C4Run | None
+    runs: tuple[C4Run, ...]  # the newest run of each kind, complete or not
+    reason: str
+    preliminary: bool  # True while the rule could still choose the other run
+    by_cutoff: bool  # the judging run completed by 2026-10-30 12:00 EDT
+    notes: tuple[str, ...]
+
+
+def judging_c4(results_dir: Path, now: datetime | None = None) -> JudgedC4:
+    """The whole-node run if it completed by the cutoff, otherwise the 1-GPU run
+    (predictions file, section 9, 2026-10-28). Before the cutoff, with no
+    completed whole-node run, the 1-GPU run's numbers are preliminary."""
+    notes: list[str] = []
+    found = real_run_paths(results_dir)
+    for empty in found.empty:
+        notes.append(f"skipped {empty.path.name}: a header and no row")
+    newest_of: dict[str, RealRunFile] = {}
+    for candidate in found.runs:
+        kept = newest_of.get(candidate.kind)
+        if kept is not None:
+            older = min(kept, candidate, key=lambda f: f.path.name)
+            notes.append(f"not used: {older.path.name} (an older run of its kind)")
+        if kept is None or candidate.path.name > kept.path.name:
+            newest_of[candidate.kind] = candidate
+    runs = {kind: read_c4_run(f, results_dir) for kind, f in newest_of.items()}
+    for run in runs.values():
+        for gap in run.gaps:
+            notes.append(f"{run.label} incomplete: {gap}")
+        for failure in run.failures:
+            notes.append(f"{run.label} FAILED: {failure}")
+    whole, shared = runs.get("c4"), runs.get("c4b")
+    cutoff = datetime.fromisoformat(config.C4_CUTOFF_UTC)
+    moment = datetime.now(UTC) if now is None else now
+    every = tuple(run for run in (whole, shared) if run is not None)
+
+    def by(run: C4Run) -> bool:
+        return run.finished_utc <= cutoff
+
+    if whole is not None and whole.complete and by(whole):
+        return JudgedC4(
+            whole, every, f"C4 completed by the cutoff ({whole.stamp})", False, True,
+            tuple(notes),
+        )  # fmt: skip
+    if shared is not None and shared.complete:
+        if moment < cutoff:
+            return JudgedC4(
+                shared, every,
+                f"C4b ({shared.stamp}); C4 has not completed (or failed its own "
+                "check), before the cutoff",
+                True, by(shared), tuple(notes),
+            )  # fmt: skip
+        return JudgedC4(
+            shared, every,
+            f"C4b ({shared.stamp}); C4 did not complete (and pass its own check) "
+            "by the cutoff",
+            False, by(shared), tuple(notes),
+        )  # fmt: skip
+    if whole is not None and whole.complete:
+        return JudgedC4(
+            whole, every,
+            f"C4 ({whole.stamp}) completed after the cutoff and no complete C4b exists",
+            False, False, tuple(notes),
+        )  # fmt: skip
+    reason = (
+        "no complete run of job C4"
+        if every
+        else "no *_c4real_h100.csv or *_c4breal_h100.csv"
+    )
+    return JudgedC4(None, every, reason, moment < cutoff, False, tuple(notes))

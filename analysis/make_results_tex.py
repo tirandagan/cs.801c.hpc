@@ -37,15 +37,44 @@ from typing import Final
 
 from . import config, gpu_keys, quantize
 from . import offline_tables as tables
+from . import study_window_rule as window_rule
 from .analyze import (
+    Ratio,
     h8_combined,
     h8a_verdict,
     h8b_verdict,
     h8c_verdict,
     wilson_interval,
 )
+from .c4_results import (
+    ARM_TAGS,
+    H12,
+    N_TAGS,
+    SCAN_TAGS,
+    ArmTime,
+    arm_time,
+    calibration_median,
+    h11,
+    h12,
+    h14,
+    load_c4_truth,
+    part_one,
+    part_one_speedup,
+    place,
+    read_hardware,
+    real_speedup,
+)
 from .index_times import EffortTime, effort_times, matched_effort, null_call_us
-from .load_results import IndexTiming, Sources, judging_index_timing, load_sources
+from .load_results import (
+    C4Run,
+    IndexTiming,
+    RealRun,
+    Run,
+    Sources,
+    judging_c4,
+    judging_index_timing,
+    load_sources,
+)
 from .offline_tables import Table, code_row
 from .study_window import KS, predicted_widths
 
@@ -717,6 +746,362 @@ def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> li
     return notes
 
 
+# --- Job C4: selection on the device (H11, H12, H14; spec v4 section 17) -----------
+C4_PHASE_TAGS: Final[Mapping[str, str]] = {
+    "h2d_ms": "h2d",  # device arms: the query upload
+    "kernel1_ms": "scan",
+    "kernel2_ms": "select",  # device arms: the selection span
+    "d2h_ms": "d2h",  # frozen two_stage: the N coarse scores back
+    "select_ms": "host",  # frozen: host selection; device arms: prescale, final top K
+    "gather_ms": "gather",
+    "h2d2_ms": "h2d2",
+    "rescore_ms": "rescore",
+    "d2h2_ms": "d2h2",
+}
+
+
+def tex_ms(value: float) -> str:
+    return tex_significant(value, 3)
+
+
+def add_verdict(out: Definitions, prefix: str, verdict: str) -> None:
+    cell, sentence = h8_words(verdict)
+    out.add(f"{prefix}.verdict", cell)
+    out.add(f"{prefix}.verdict.s", sentence)
+
+
+def add_ratio(out: Definitions, prefix: str, ratio: Ratio) -> None:
+    out.add(f"{prefix}.ratio", tex_significant(ratio.value, 3))
+    out.add(f"{prefix}.ratio.lo", tex_significant(ratio.lower, 3))
+    out.add(f"{prefix}.ratio.hi", tex_significant(ratio.upper, 3))
+
+
+def add_hardware_keys(out: Definitions, run: C4Run, notes: list[str]) -> None:
+    out.add("hw.gpu", run.real.gpu_name.translate(TEX_SPECIALS))
+    if run.log is None:
+        notes.append(f"hw.* from the job log left out: no slurm-{run.real.job_id}.out")
+    else:
+        hw = read_hardware(run.log)
+        if hw.sms is None or hw.peak_gbs is None or hw.l2_mib is None:
+            notes.append(f"{run.log.name}: no 'gpu 0: sms=...' line; hw.sms etc. out")
+        else:
+            out.add("hw.sms", tex_count(hw.sms))
+            out.add("hw.peakbw.gbs", tex_count(round(hw.peak_gbs)))
+            out.add("hw.l2.mib", tex_median(hw.l2_mib))
+        if hw.cpu is not None:
+            out.add("hw.cpu", hw.cpu.translate(TEX_SPECIALS))
+        if hw.partition is not None:
+            out.add("hw.partition", hw.partition.translate(TEX_SPECIALS))
+        if hw.pcie_gen is not None and hw.pcie_width is not None:
+            out.add("hw.pcie.s", f"PCIe Gen {hw.pcie_gen} x{hw.pcie_width}")
+    if run.calibration is None:
+        notes.append(f"hw.* from calibration left out: no {run.stamp}_{run.kind}cal")
+        return
+    cal = run.calibration
+    gbs = 1e-9
+    out.add(
+        "hw.readbw.gbs", tex_count(round(gbs * calibration_median(cal, "B_read_int8")))
+    )
+    out.add(
+        "hw.readbw.fp32.gbs",
+        tex_count(round(gbs * calibration_median(cal, "B_read_fp32"))),
+    )
+    out.add(
+        "hw.h2d.gbs", tex_significant(gbs * calibration_median(cal, "B_h2d_1GiB"), 3)
+    )
+    out.add(
+        "hw.d2h.gbs", tex_significant(gbs * calibration_median(cal, "B_d2h_1GiB"), 3)
+    )
+    out.add("hw.t0.us", tex_significant(1e3 * calibration_median(cal, "t0"), 3))
+
+
+def add_part_one_keys(out: Definitions, run: Run) -> list[str]:
+    """sel.*: every configuration of part 1, and H11 at 10^6."""
+    for (tag, n), arm in part_one(run).items():
+        prefix = f"sel.{tag}.{N_TAGS[n]}"
+        out.add(f"{prefix}.ms", tex_ms(arm.time.median))
+        out.add(f"{prefix}.lo", tex_ms(arm.time.lower))
+        out.add(f"{prefix}.hi", tex_ms(arm.time.upper))
+        if tag in SCAN_TAGS.values():
+            continue
+        for column, median in arm.phases.items():
+            if median > 0.0:
+                out.add(f"{prefix}.{C4_PHASE_TAGS[column]}.ms", tex_ms(median))
+    for n in config.C4_PART1_NS:
+        speedup = part_one_speedup(run, n)
+        out.add(f"sel.speedup.{N_TAGS[n]}", tex_significant(speedup.value, 3))
+        out.add(f"sel.speedup.{N_TAGS[n]}.lo", tex_significant(speedup.lower, 3))
+        out.add(f"sel.speedup.{N_TAGS[n]}.hi", tex_significant(speedup.upper, 3))
+    result = h11(run)
+    out.add("sel.h11a.ms", tex_ms(result.kernel2.median))
+    out.add("sel.h11a.lo", tex_ms(result.kernel2.lower))
+    out.add("sel.h11a.hi", tex_ms(result.kernel2.upper))
+    out.add("sel.h11a.threshold", tex_significant(config.C4_H11_SELECT_MS, 1))
+    add_verdict(out, "sel.h11a", result.a)
+    add_ratio(out, "sel.h11b", result.scan_ratio)
+    out.add("sel.h11b.threshold", tex_significant(config.C4_H11_SCAN_FACTOR, 2))
+    add_verdict(out, "sel.h11b", result.b)
+    add_ratio(out, "sel.h11c", result.speedup)
+    out.add("sel.h11c.threshold", tex_count(config.C4_H11_SPEEDUP))
+    add_verdict(out, "sel.h11c", result.c)
+    return [
+        f"H11 (a): selection {result.kernel2.median:.4f} ms "
+        f"[{result.kernel2.lower:.4f}, {result.kernel2.upper:.4f}] -> {result.a}",
+        f"H11 (b): whole query / int8 scan {result.scan_ratio.value:.3f} "
+        f"[{result.scan_ratio.lower:.3f}, {result.scan_ratio.upper:.3f}] -> {result.b}",
+        f"H11 (c): frozen / device {result.speedup.value:.2f} "
+        f"[{result.speedup.lower:.2f}, {result.speedup.upper:.2f}] -> {result.c}",
+    ]
+
+
+def add_h12_keys(out: Definitions, result: H12, judging: str | None) -> list[str]:
+    """real.h12.* and, for the judging run, each arm's exact and unstable queries."""
+    add_verdict(out, "real.h12", result.verdict)
+    out.add("real.h12.bound", tex_percent(result.bound, 1))
+    out.add("real.h12.runs", tex_count(result.runs))
+    if result.agree is None:
+        out.add("real.h12.agree.s", "one run completed")
+    elif result.agree:
+        out.add(
+            "real.h12.agree.s", "the two runs returned the same rows for every query"
+        )
+    else:
+        out.add("real.h12.differing", tex_count(result.differing))
+        out.add(
+            "real.h12.agree.s",
+            f"the two runs answered {tex_count(result.differing)} queries differently",
+        )
+    if judging is not None:
+        for check in result.arms:
+            if check.run == judging:
+                tag = ARM_TAGS[check.impl]
+                out.add(f"real.{tag}.exactq", tex_count(check.exact))
+                out.add(f"real.{tag}.unstable", tex_count(check.unstable))
+    notes = [f"H12 over {result.runs} run(s) -> {result.verdict}"]
+    for check in result.arms:
+        if check.impl in config.C4_H12_IMPLS and not check.passed:
+            notes.append(
+                f"H12: {check.run} {check.impl}: {check.exact}/{check.queries} exact, "
+                f"{check.unstable} unstable, {check.hash_mismatches} hash mismatches, "
+                f"{check.violations} rows with violations"
+            )
+    if result.agree is False:
+        notes.append(f"H12: the two runs differ on {result.differing} (arm, query)")
+    return notes
+
+
+def add_part_two_keys(out: Definitions, real: RealRun) -> dict[str, ArmTime]:
+    """real.*: each arm's whole-query time over every query and repetition."""
+    arms = {impl: arm_time(real, impl) for impl in config.C4_REAL_IMPLS}
+    first = next(iter(arms.values()))
+    out.add("real.queries", tex_count(first.queries))
+    out.add("real.reps", tex_count(first.rows // first.queries))
+    out.add("real.rows", tex_count(real.n))
+    for impl, arm in arms.items():
+        tag = f"real.{ARM_TAGS[impl]}"
+        out.add(f"{tag}.ms", tex_ms(arm.median_ms))
+        out.add(f"{tag}.lo", tex_ms(arm.lower_ms))
+        out.add(f"{tag}.hi", tex_ms(arm.upper_ms))
+        out.add(f"{tag}.min", tex_ms(arm.min_ms))
+        out.add(f"{tag}.p99", tex_ms(arm.p99_query_ms))
+        if impl in config.C4_CAPACITY_IMPLS:
+            out.add(f"{tag}.fallbacks", tex_count(arm.fallbacks))
+        if impl != "gpu_warp_topk":
+            out.add(f"{tag}.wmax", tex_count(arm.window_max))
+            out.add(f"{tag}.wmed", tex_median(arm.window_median))
+    speedup = real_speedup(arms["two_stage"], arms["two_stage_gpu_res"])
+    out.add("real.speedup", tex_significant(speedup.value, 3))
+    out.add("real.speedup.lo", tex_significant(speedup.lower, 3))
+    out.add("real.speedup.hi", tex_significant(speedup.upper, 3))
+    return arms
+
+
+def add_h14_keys(
+    out: Definitions, arms: Mapping[str, ArmTime], index: IndexTiming | None
+) -> list[str]:
+    """cmp.*: H14 against the HNSW run that judges H8 (c)."""
+    gpu = arms["two_stage_gpu_res"]
+    out.add("cmp.tgpu.ms", tex_ms(gpu.median_ms))
+    out.add("cmp.tgpu.lo", tex_ms(gpu.lower_ms))
+    out.add("cmp.tgpu.hi", tex_ms(gpu.upper_ms))
+    out.add("cmp.h14a.threshold", tex_percent(config.C4_H14_MISS_SHARE, 0))
+    out.add("cmp.h14b.threshold", tex_count(config.C4_H14_FACTOR))
+    out.add("cmp.h14b.ef", tex_count(config.C4_H14_EF_SEARCH))
+    if index is None:
+        add_verdict(out, "cmp.h14a", "not tested")
+        add_verdict(out, "cmp.h14b", "not tested")
+        return ["H14: not tested (no C3 or C3b run)"]
+    result = h14(gpu, index)
+    notes: list[str] = []
+    if result.matched is None:
+        notes.append(
+            f"H14 (a): not tested (every efSearch is slower than {gpu.median_ms})"
+        )
+    else:
+        m = result.matched
+        lower, upper = wilson_interval(m.miss_queries, m.queries)
+        out.add("cmp.h14a.ef", tex_count(m.effort))
+        out.add("cmp.h14a.ms", tex_ms(m.median_ms))
+        out.add("cmp.h14a.missq", tex_count(m.miss_queries))
+        out.add("cmp.h14a.missshare", tex_percent(m.miss_share, 1))
+        out.add("cmp.h14a.missshare.lo", tex_percent(lower, 1))
+        out.add("cmp.h14a.missshare.hi", tex_percent(upper, 1))
+        notes.append(
+            f"H14 (a): efSearch {m.effort} ({m.median_ms:.3f} ms <= "
+            f"{gpu.median_ms:.3f} ms), {m.miss_queries} of {m.queries} miss -> "
+            f"{result.a}"
+        )
+    add_verdict(out, "cmp.h14a", result.a)
+    if result.best is None or result.ratio is None:
+        notes.append(f"H14 (b): not tested (no efSearch {config.C4_H14_EF_SEARCH})")
+    else:
+        out.add("cmp.h14b.hnsw.ms", tex_ms(result.best.median_ms))
+        out.add("cmp.h14b.missshare", tex_percent(result.best.miss_share, 1))
+        add_ratio(out, "cmp.h14b", result.ratio)
+        notes.append(
+            f"H14 (b): HNSW efSearch {result.best.effort} {result.best.median_ms:.3f} "
+            f"ms / T_gpu {gpu.median_ms:.4f} ms = {result.ratio.value:.1f} "
+            f"[{result.ratio.lower:.1f}, {result.ratio.upper:.1f}] -> {result.b}"
+        )
+    add_verdict(out, "cmp.h14b", result.b)
+    # Reported beside H14, no threshold: the other two device arms, and IVF.
+    efforts = effort_times(index)
+    for impl in ("two_stage_gpu", "gpu_warp_topk"):
+        tag = f"cmp.{ARM_TAGS[impl]}"
+        arm = arms[impl]
+        fits = matched_effort(efforts, "hnsw", arm.median_ms)
+        if fits is not None:
+            out.add(f"{tag}.ef", tex_count(fits.effort))
+            out.add(f"{tag}.missshare", tex_percent(fits.miss_share, 1))
+        if result.best is not None:
+            out.add(
+                f"{tag}.ratio",
+                tex_significant(result.best.median_ms / arm.median_ms, 3),
+            )
+    if result.ivf is not None:
+        out.add("cmp.ivf.np", tex_count(result.ivf.effort))
+        out.add("cmp.ivf.missshare", tex_percent(result.ivf.miss_share, 1))
+    return notes
+
+
+def add_c4_keys(out: Definitions, results_dir: Path) -> list[str]:
+    """Job C4's keys from the runs the registered rule names (predictions file,
+    section 9, 2026-10-28); none while no run exists."""
+    judged = judging_c4(results_dir)
+    notes = list(judged.notes)
+    if not judged.runs:
+        return [*notes, f"c4/hw/sel/real/cmp keys left out: {judged.reason}"]
+    truth, corpus_rows = load_c4_truth()
+    run = judged.run
+    checked = h12(judged.runs, truth, corpus_rows)
+    if checked is None:
+        notes.append("real.h12.* left out: no C4 run has completed")
+    else:
+        notes += add_h12_keys(out, checked, None if run is None else run.label)
+    if run is None:
+        return [*notes, f"C4 timing keys left out: {judged.reason}"]
+    notes.append(
+        f"C4's timing clauses are read from {run.label} {run.stamp}: {judged.reason}"
+        + ("; PRELIMINARY until the cutoff" if judged.preliminary else "")
+    )
+    if not judged.by_cutoff:
+        notes.append(
+            f"WARNING: {run.label} completed after 2026-10-30 12:00 EDT: by section "
+            "9, H11, H12 and H14 are 'not tested' in the IWBDR-6 paper (the final "
+            "may use the run)"
+        )
+    if run.real.git_commit.endswith("-dirty") or run.real.job_id == "none":
+        notes.append(f"WARNING: {run.real.path.name} is not a committed SLURM run")
+    if run.synthetic is None:
+        raise ValueError(f"{run.label} is complete yet has no part 1")
+    out.add("c4.run", run.label)
+    out.add("c4.place.s", place(run))
+    out.add(
+        "c4.cutoff.s",
+        "completed within the registered cutoff"
+        if judged.by_cutoff
+        else "completed after the registered cutoff",
+    )
+    out.add("c4.host", run.real.hostname.translate(TEX_SPECIALS))
+    out.add("c4.commit", run.real.git_commit.translate(TEX_SPECIALS))
+    add_hardware_keys(out, run, notes)
+    notes += add_part_one_keys(out, run.synthetic)
+    arms = add_part_two_keys(out, run.real)
+    index = judging_index_timing(results_dir)
+    if index.run is not None:
+        notes.append(
+            f"H14 reads HNSW from {index.run.path.name} ({index.reason})"
+            + ("; PRELIMINARY" if index.preliminary else "")
+        )
+    notes += add_h14_keys(out, arms, index.run)
+    return notes
+
+
+def add_rule_keys(out: Definitions) -> list[str]:
+    """H10 and the window rule (Task 011 WP-A) from the offline summaries."""
+    sizes = [
+        n for n in config.OFFLINE_CORPUS_ROWS if window_rule.summary_path(n).exists()
+    ]
+    largest = config.OFFLINE_CORPUS_ROWS[-1]
+    if largest not in sizes:
+        return [
+            "rule.* keys left out: no window rule summary at 10^6 "
+            "(python -m analysis.study_window_rule --rows 1000000)"
+        ]
+    worst = (0.0, 0, 0)  # (W_cert / K, W_cert, N) of the widest query at K = 10
+    for n in sizes:
+        summary = window_rule.read_summary(n)
+        tag = f"n1e{round(math.log10(n))}"
+        for k in config.WINDOW_RULE_KS:
+            got = {
+                column: window_rule.summary_value(summary, "global", k, column)
+                for column in (
+                    "ratio_median", "ratio_max", "w_cert_median", "w_cert_max",
+                    "model_within_factor",
+                )
+            }  # fmt: skip
+            prefix = f"rule.{tag}.k{k}"
+            out.add(f"{prefix}.ratio", tex_fixed(got["ratio_median"], 2))
+            out.add(f"{prefix}.ratiomax", tex_significant(got["ratio_max"], 3))
+            out.add(f"{prefix}.wmed", tex_median(got["w_cert_median"]))
+            out.add(f"{prefix}.wmax", tex_count(got["w_cert_max"]))
+            out.add(f"{prefix}.model", tex_percent(got["model_within_factor"], 1))
+            if k == 10 and got["ratio_max"] > worst[0]:
+                worst = (got["ratio_max"], round(got["w_cert_max"]), n)
+    out.add("rule.worst.k10.ratio", tex_significant(worst[0], 3))
+    out.add("rule.worst.k10.rows", tex_count(worst[1]))
+    out.add("rule.worst.k10.n", tex_count(worst[2]))
+
+    summary = window_rule.read_summary(largest)
+    queries = round(window_rule.summary_value(summary, "global", 10, "queries"))
+    for column, key in (("capacity_0", "zero"), ("capacity_0.01", "p1")):
+        capacity = window_rule.summary_value(summary, "global", 10, column)
+        out.add(f"rule.cap.k10.{key}", tex_count(capacity))
+    out.add("rule.cap.bound", tex_percent(3.0 / queries, 1))
+    out.add("rule.queries", tex_count(queries))
+
+    result = window_rule.h10(summary)
+    out.add("rule.h10a.spread", tex_percent(config.WINDOW_RULE_H10_SPREAD, 0))
+    for k in config.WINDOW_RULE_H10_KS:
+        out.add(
+            f"rule.h10a.k{k}.change",
+            rf"\ensuremath{{{100.0 * result.change(k):+.1f}}}\%",
+        )
+    out.add("rule.h10a.verdict", tex_verdict(result.holds_a))
+    out.add("rule.h10a.verdict.s", tex_verdict_sentence(result.holds_a))
+    out.add("rule.h10b.factor", tex_count(config.WINDOW_RULE_H10_FACTOR))
+    out.add("rule.h10b.threshold", tex_percent(config.WINDOW_RULE_H10_SHARE, 0))
+    out.add("rule.h10b.share", tex_percent(result.share, 1))
+    out.add("rule.h10b.verdict", tex_verdict(result.holds_b))
+    out.add("rule.h10b.verdict.s", tex_verdict_sentence(result.holds_b))
+    return [
+        f"H10 from {', '.join(f'{n:,}' for n in sizes)} rows: (a) "
+        f"{'holds' if result.holds_a else 'refuted'}, (b) "
+        f"{'holds' if result.holds_b else 'refuted'} ({result.share:.1%} within "
+        f"a factor of {config.WINDOW_RULE_H10_FACTOR:g})"
+    ]
+
+
 def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
@@ -728,6 +1113,8 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     add_h5_keys(out, inputs)
     notes = add_ann_keys(out, inputs)  # a note and no key while the summary is absent
     notes += add_ann_time_keys(out, inputs, gpu.results_dir)
+    notes += add_c4_keys(out, gpu.results_dir)
+    notes += add_rule_keys(out)
     notes += gpu_keys.add_gpu_keys(out, gpu)
     return out, notes
 

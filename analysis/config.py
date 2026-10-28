@@ -275,6 +275,31 @@ C4_ANS_COLUMNS: Final[Mapping[str, str]] = {
 # Job-level columns: one value per file, and the same in both files of a run.
 C4_JOB_COLUMNS: Final[tuple[str, ...]] = ("git_commit", "job_id", "hostname", "corpus")
 
+# --- Job C4 verdicts (predictions file, H11, H12, H14 and section 9, 2026-10-28) ---
+# Part 1 is the synthetic sweep of jobs/c4_order_a.txt (order b holds the same set);
+# a run is complete when its part-1 file holds all of it and its real-data file
+# holds all four arms for every held-out query and the same repetitions each.
+C4_ORDER_FILE: Final[Path] = REPO_ROOT / "jobs" / "c4_order_a.txt"
+C4_PART1_NS: Final[tuple[int, ...]] = (100_000, 1_000_000, 3_000_000)
+C4_WINDOW: Final = 101  # part 1's fixed width, and part 2's capacity
+# The arms H12 judges; the frozen two_stage is reported beside them.
+C4_H12_IMPLS: Final[tuple[str, ...]] = (
+    "gpu_warp_topk", "two_stage_gpu_res", "two_stage_gpu",
+)  # fmt: skip
+# The timing clauses are judged on the whole-node run (c4) if it completed by
+# 2026-10-30 12:00 EDT, otherwise on the 1-GPU run (c4b). The binary's timestamps
+# are the node's local time without a zone; JARVIS keeps America/New_York.
+C4_CUTOFF_UTC: Final = "2026-10-30T16:00:00+00:00"
+C4_CLOCK_ZONE: Final = "America/New_York"
+# Registered thresholds, set by the author on 2026-10-28, 07:55.
+C4_H11_N: Final = 1_000_000
+C4_H11_SELECT_MS: Final = 0.1  # (a): two_stage_gpu_res kernel2_ms median at most
+C4_H11_SCAN_FACTOR: Final = 1.2  # (b): its total_ms over gpu_warp int8 kernel1_ms
+C4_H11_SPEEDUP: Final = 8.0  # (c): two_stage total_ms over two_stage_gpu_res's
+C4_H14_MISS_SHARE: Final = 0.10  # (a): HNSW's share of wrong answers at T_gpu
+C4_H14_FACTOR: Final = 10.0  # (b): HNSW at its most accurate effort over T_gpu
+C4_H14_EF_SEARCH: Final = 5_120  # the most accurate efSearch on C3's grid
+
 CALIBRATION_COLUMNS: Final[Mapping[str, str]] = {
     "constant": "string",
     "value": "float64",
@@ -329,3 +354,20 @@ SHARD_GPUS: Final[tuple[int, ...]] = (1, 2, 4)
 # --- Statistics (predictions file, section 1, rules 2 and 3) -----------------
 INTERVAL_COVERAGE: Final = 0.95
 BOOTSTRAP_RESAMPLES: Final = 10_000
+
+# --- WP-A window rule (Task 011; predictions file, H10; spec v4 C15) ---------
+# The eps the GPU runs: section 8's range-fitted value
+# (window_rows*_chosen_summary.csv).
+WINDOW_RULE_EPS: Final = 0.0006991303342533862
+WINDOW_RULE_KS: Final[tuple[int, ...]] = (1, 2, 5, 10, 20, 50, 100)
+WINDOW_RULE_FAMILIES: Final[tuple[str, ...]] = ("global", "per_dim")
+# A fixed rescore buffer holds a multiple of one warp per row.
+WINDOW_RULE_QUANTUM: Final = 32
+WINDOW_RULE_FALLBACK_RATES: Final[tuple[float, ...]] = (0.01, 0.001, 0.0)
+# H10: (a) the median W_cert/K at these K within this fraction of its value at
+# K = 10, at 10^6; (b) W_model within this factor of W_cert for at least this
+# share of the queries at 10^6 and K = 10.
+WINDOW_RULE_H10_KS: Final[tuple[int, ...]] = (5, 20, 50)
+WINDOW_RULE_H10_SPREAD: Final = 0.25
+WINDOW_RULE_H10_FACTOR: Final = 2.0
+WINDOW_RULE_H10_SHARE: Final = 0.90

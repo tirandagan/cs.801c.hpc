@@ -902,9 +902,24 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
 
 ### Phase 2: Window rule (WP-A, laptop; Claude may run it)
 
-- [ ] **2.1** The module, `config.py` constants, refusal to overwrite.
-- [ ] **2.2** Run at 10^4, 10^5, 10^6; if D5 B, the 10,000-row oracle first.
+- [x] **2.1** The module, `config.py` constants, refusal to overwrite. ✓ 2026-10-28 (on the
+  author's "proceed"): `analysis/study_window_rule.py` (new; reuses `study_window`'s exact pass,
+  encoder and tail-slope fit), `config.WINDOW_RULE_*`. Tested at 10^4 into the scratchpad first.
+- [x] **2.2** Run at 10^4, 10^5, 10^6; if D5 B, the 10,000-row oracle first. ✓ 2026-10-28:
+  `results/offline/window_rule_rows{0010000,0100000,1000000}{,_summary}.csv` (1 min 40 s at 10^6);
+  the exact top 100 matched the saved oracle at every size. **H10 holds at 10^6:** (a) median
+  W_cert/K 3.00, 3.10, 3.25, 3.30 at K = 5, 10, 20, 50 (−3.2%, +4.8%, +6.5% against K = 10; band
+  25%); (b) W_model within a factor of 2 of W_cert for 97.5% of the 1,000 queries at K = 10
+  (threshold 90%). Largest W_cert/K at 10^6: 20 (K = 1), 9.4 (K = 10), 7.65 (K = 100); at 10^5 one
+  query needed 13.6·K at K = 10 (a window of 136), above both the author's 9.5·K and a fixed 101,
+  which is why the pipeline counts the certified window and keeps a fallback pass. Capacity at
+  10^6, K = 10: 96 for zero fallbacks in the sample (fallback rate below 0.3% at 95%, rule of
+  three), so C4's registered 101 needs no change.
 - [ ] **2.3** The figure and the capacity table; X(K = 10) becomes `--capacity`'s default.
+  2026-10-28: the figure is drawn by `study_window_rule --figure PATH` (checked by eye; medians flat
+  near 3 × K at every N, the model on top of them, the largest falling from about 20 × K to 6–8 × K);
+  its paper copy and `rule.*` keys wait until the C4 keys work in `make_results_tex.py` and
+  `plot_paper.py` is finished, to avoid two writers in those files.
 - [ ] **2.4** If D5 B: download `KShivendu/dbpedia-entities-openai-1M`, rebuild ANN-Benchmarks' split,
   confirm the `_id` set equals ours again (the check was a one-off), shard it, choose its ε by the
   registered rule, compute its oracle, and run WP-A's rule on it as the transfer test.
@@ -985,7 +1000,18 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
   30 repetitions. The release file `jobs/C4_READY` (one line, `git=<built commit>`, untracked, pushed
   with the tree) is written only after the predictions and the code are committed; a job that starts
   without it stops before measuring. Telemetry, `nsys` and the W ∈ {12, 38, 1,000} grid are the
-  final's. The plan as first written: two shuffled orders as in C1; `two_stage` (frozen), `gpu_warp` fp32 and int8,
+  final's.
+  ✓ 2026-10-28 ~08:20 EDT, submitted by Claude (deviation block above), after `measurement-auditor`
+  (22 findings, none blocking; the should-fix items were applied: validate at 200,000 rows and on a
+  corpus of identical rows for the tie pass, gating of answer stability and of `gpu_warp_topk`'s top
+  K, a `violations` column in `c4real`, a 5-query real smoke run, the binary copied per job, time
+  1 h 30) and the commits `eb00091` (spec C16, C17), `613dab2` (predictions H11, H12, H14, the
+  fifth commit; thresholds set by the author 07:55) and `aba9733` (code). On JARVIS: built at
+  `aba9733` with zero warnings, `jobs/C4_READY` = `aba9733`, `ANALYSIS_INFO` = `aba9733` (32 files
+  match). Job **1216260** (`C4_KIND=c4`, 64 cores, 96G) and job **1216261** (`C4_KIND=c4b`, 16 cores,
+  64G), both on `gpu-h100sxm,gpu-h100`, pending (Resources / Priority); a test submission of a
+  20-minute 1-GPU job an hour earlier had estimated 2026-10-30 07:16.
+  The plan as first written: two shuffled orders as in C1; `two_stage` (frozen), `gpu_warp` fp32 and int8,
   `two_stage_gpu`, `two_stage_gpu_res`, `gpu_warp_topk` at N ∈ {10^4, 10^5, 3×10^5, 10^6, 3×10^6},
   fixed W ∈ {12, 38, 101, 1,000}, 30 repetitions or more; telemetry on. Compare the re-measured C1
   arms against `baseline.csv` before reading anything new; record in `rollback.md`.

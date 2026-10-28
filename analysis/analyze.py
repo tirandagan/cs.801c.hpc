@@ -198,6 +198,22 @@ def median_interval_over_clusters(
     query, 10,000 times from the registered seed. Each resample's median is
     the lower middle value of its weighted sample.
     """
+    rng = np.random.default_rng(config.BOOTSTRAP_SEED)
+    return percentile_interval(cluster_medians(values, clusters, rng))
+
+
+def cluster_medians(
+    values: npt.NDArray[np.float64],
+    clusters: npt.NDArray[np.int64],
+    rng: np.random.Generator,
+) -> npt.NDArray[np.float64]:
+    """The median of each of the registered number of resamples of whole clusters.
+
+    Each resample draws as many clusters as there are, with replacement, and
+    keeps every value of a drawn cluster; its median is the lower middle value
+    of the weighted sample. The draws come from ``rng`` in order, so a caller
+    that resamples two samples draws the first one's clusters first.
+    """
     if values.size == 0 or values.size != clusters.size:
         raise ValueError("values and clusters must be non-empty and the same size")
     names, cluster_of = np.unique(clusters, return_inverse=True)
@@ -205,7 +221,6 @@ def median_interval_over_clusters(
     ordered = values[order]
     owner = cluster_of[order]
     count = names.size
-    rng = np.random.default_rng(config.BOOTSTRAP_SEED)
     resamples = config.BOOTSTRAP_RESAMPLES
     chunk = max(1, 3_000_000 // values.size)
     medians = np.empty(resamples, dtype=np.float64)
@@ -216,7 +231,88 @@ def median_interval_over_clusters(
         half = cumulative[:, -1] / 2.0
         middle = np.argmax(cumulative >= half[:, None], axis=1)
         medians[start : start + size] = ordered[middle]
-    return percentile_interval(medians)
+    return medians
+
+
+def ratio_over_clusters(
+    numerator: npt.NDArray[np.float64],
+    numerator_clusters: npt.NDArray[np.int64],
+    denominator: npt.NDArray[np.float64],
+    denominator_clusters: npt.NDArray[np.int64],
+) -> Ratio:
+    """median(numerator) / median(denominator), its interval over clusters.
+
+    H14 (b): each side's queries are resampled on their own, with every
+    timed search of a drawn query (10,000 resamples, seed 810); the
+    numerator's clusters are drawn first, as ratio_of_medians draws its
+    numerator first.
+    """
+    value = float(np.median(numerator)) / float(np.median(denominator))
+    rng = np.random.default_rng(config.BOOTSTRAP_SEED)
+    top = cluster_medians(numerator, numerator_clusters, rng)
+    bottom = cluster_medians(denominator, denominator_clusters, rng)
+    lower, upper = percentile_interval(top / bottom)
+    return Ratio(value, lower, upper)
+
+
+# --- Job C4's verdicts (predictions file, H11, H12, H14) ---------------------------
+def at_most_verdict(value: float, lower: float, threshold: float) -> str:
+    """A prediction "at most ``threshold``": refuted only when the whole 95%
+    interval lies above it; a value above it whose interval still reaches it
+    is unresolved."""
+    if value <= threshold:
+        return "holds"
+    return "refuted" if lower > threshold else "unresolved"
+
+
+def at_least_verdict(value: float, upper: float, threshold: float) -> str:
+    """A prediction "at least ``threshold``": refuted only when the whole 95%
+    interval lies below it; a value below it whose interval reaches it is
+    unresolved."""
+    if value >= threshold:
+        return "holds"
+    return "refuted" if upper < threshold else "unresolved"
+
+
+def h11a_verdict(kernel2: Summary) -> str:
+    """H11 (a): two_stage_gpu_res's selection span, median at most 0.1 ms,
+    refuted when the order-statistic interval's lower end is above it."""
+    return at_most_verdict(kernel2.median, kernel2.lower, config.C4_H11_SELECT_MS)
+
+
+def h11b_verdict(ratio: Ratio) -> str:
+    """H11 (b): its whole query over the int8 scan's kernel, at most 1.2."""
+    return at_most_verdict(ratio.value, ratio.lower, config.C4_H11_SCAN_FACTOR)
+
+
+def h11c_verdict(ratio: Ratio) -> str:
+    """H11 (c): the frozen two_stage over two_stage_gpu_res, at least 8."""
+    return at_least_verdict(ratio.value, ratio.upper, config.C4_H11_SPEEDUP)
+
+
+def h12_verdict(arms_pass: Sequence[bool], runs_agree: bool | None) -> str:
+    """H12: one wrong or unstable answer, one recorded violation, or (with both
+    C4 runs) one disagreement between their answers refutes it."""
+    if not arms_pass:
+        raise ValueError("H12 needs at least one arm of one run")
+    return "holds" if all(arms_pass) and runs_agree is not False else "refuted"
+
+
+def h14a_verdict(miss_queries: int, queries: int) -> str:
+    """H14 (a): at the matched efSearch, at least 10% of queries miss."""
+    return h8c_verdict(miss_queries, queries, config.C4_H14_MISS_SHARE)
+
+
+def h14b_verdict(ratio: Ratio) -> str:
+    """H14 (b): HNSW at efSearch 5,120 over T_gpu, at least 10."""
+    return at_least_verdict(ratio.value, ratio.upper, config.C4_H14_FACTOR)
+
+
+def rule_of_three(count: int) -> float:
+    """The 95% upper bound on a failure rate when none of ``count`` fails."""
+    if count <= 0:
+        raise ValueError("the rule of three needs at least one trial")
+    return 3.0 / count
 
 
 def h8_combined(verdicts: Sequence[str]) -> str:
