@@ -11,7 +11,7 @@ On 2026-10-06 the files were renamed when `ai_docs/docs/tiran_project/` became `
 | v1 | `spec_v1.md` | commit `26ede37`, moved in `c38324a` | superseded for the midterm; kept as the record of the original design |
 | v2 | `spec_v2.md` | 2026-10-04 | current, and the base that v3 amends |
 | v3 | `spec_v3_delta.md` | approved 2026-10-05 | current, as a delta over v2: §1, §16, §20 and §25 change, the rest is read from v2 |
-| v4 | `spec_v4_delta.md` | approved 2026-10-27 | current, as a delta over v3: §16, §17, §20 and §25 change (C14, C15) |
+| v4 | `spec_v4_delta.md` | approved 2026-10-27; amendments C16 and C17 drafted 2026-10-28 | current, as a delta over v3: §16, §17, §20 and §25 change (C14, C15); C16 and C17 add §14 and §18 and amend §16, §17 and §20 |
 
 ## v1 → v2 (2026-10-04)
 
@@ -67,8 +67,9 @@ Asked for by the author on 2026-10-27: the index's time per query is "a critical
 paper, and the window width should come with a rule that relates it to K. The tasks that build the
 changes are `../tasks/009_add_hnsw_query_timing_jarvis.md` (C14) and work package A of
 `../tasks/011_build_gpu_selection_pipeline.md` (C15). IDs continue from C13. Task 011's later
-changes (device selection, real corpora on the device, query batches, N = 10^7) are reserved as
-C16 onwards and are not part of v4.
+changes (device selection, real corpora on the device, query batches, N = 10^7) were reserved as
+C16 onwards and not part of v4. On 2026-10-28 C16 and C17 were added to v4 as amendments (below);
+C18 onwards stay reserved for the final.
 
 | ID | Cat. | v3 | v4 | Change | Reason | Evidence |
 |---|---|---|---|---|---|---|
@@ -103,3 +104,36 @@ H10) were first committed in `da45fdd` and their clarifications with this approv
 C3 was submitted and before the window study ran at the new K. The branch `spec-update/2026-10-27`
 was not created, because other sessions had uncommitted work in the same tree, and the changes went
 to `main` in the author's commits rather than one commit per change.
+
+### Amendments to v4: C16 and C17 (drafted 2026-10-28)
+
+Asked for by the author on 2026-10-28, reversing the deferral of 2026-10-27: "DO NOT DEFER the GPU
+based selection - i want to prove we can get the performance numbers way down and better than hnsw in
+terms of wall time". The task that builds them is the fast path of
+`../tasks/011_build_gpu_selection_pipeline.md` (section 0.5), approved the same day with the author's
+choices: real queries and synthetic data in one job, C4 submitted twice (a whole node and one GPU,
+neither exclusive), Claude submits the validate job and C4, no new scan kernel. At 06:40 the author
+added: "as long as you document what architecture the run was executed on, so we can draw conclusion
+based on various hardware we didnt run it on later in the article".
+
+| ID | Cat. | v3/v4 | v4 | Change | Reason | Evidence |
+|---|---|---|---|---|---|---|
+| C16 | 🟡 | §14, §16, §17, §18, §20 | §14, §16, §17, §18, §20 | Selection on the device into scope: arms `two_stage_gpu` (rescore reads the pinned host corpus over PCIe), `two_stage_gpu_res` (rescore reads an FP32 copy on the device) and `gpu_warp_topk` (FP32 scan, top K on the device). Radix select and compaction; certified mode with a capacity X and a timed host fallback pass; fixed-W mode returning the host's set. The new arms' clock is the whole query, prescale and query upload included, unlike the frozen `two_stage`. Their meanings of the v2 columns (`select_ms`: the host prescale and the final top K). H11 added | Job C1 put 10.2 of the 8-bit pipeline's 11.2 ms at N = 10^6 in the host's selection; the scan itself is 0.822 ms. A whole query on the device is the measurement the paper's wall-time comparison needs | `../experiments/001_device_selection/notes.md`; Task 011 §0.4; `midterm_predictions.md` H11 |
+| C17 | 🟡 | §16, §17, §18, §20 | §16, §17, §18, §20 | The real 10^6 corpus (999,000 rows) and its 1,000 held-out queries on the device, minimal: our corpus only. File kinds `c4real` and `c4ans`; the shard hashes checked by the job script through the existing Python code (a departure from Task 011's binary-side check); the in-process cross-check against `gpu_warp_topk`; the answers checked against the FP64 oracle on the laptop. A hardware record in every run, and `--calibrate` in every C4 run. H12 and H14 added | Exactness on real window widths and on the queries HNSW answered can only be shown on the real corpus; synthetic scores crowd, and their certified windows are hundreds of rows wide. The hardware record lets the paper carry the measured phases to GPUs that were not run | Task 011 §0.4, D4; `midterm_predictions.md` H12, H14 |
+
+**Gate for C16 and C17.** Both change files under `src/`, `include/`, `Makefile` and `jobs/`, so the
+workflow's gate applies: `make clean && make` on the login node with zero warnings, and `--validate`
+with the new checks of §18 plus `compute-sanitizer` (memcheck, racecheck, synccheck) on an H100 (the
+validate job), before job C4. `measurement-auditor` reviews the sources and the C4 job scripts before
+C4 is submitted. `ruff` and `mypy` gate the new readers in `analysis/`.
+
+**Baselines.** No requirement of an arm C1 measured changes, and no kernel C1 measured changes, so
+experiment 001's baseline (job C1) stays valid. Job C4 re-measures C1's `two_stage` and `gpu_warp`
+rows at its synthetic points, and they are compared with that baseline within the per-point band of
+`../experiments/001_device_selection/rollback.md` (0.95 × the lower of C1's two run medians to 1.05 ×
+the higher) before any new number is read.
+No column of the results CSV changes; the new file kinds are additive.
+
+**Status.** Drafted 2026-10-28; 👤 the author approves and commits. The predictions they judge (H11,
+H12, H14) and the rule naming the run that judges them are in `midterm_predictions.md` (the fifth
+commit and section 9) and are committed before job C4 is submitted.
