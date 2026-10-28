@@ -166,7 +166,7 @@ to `results/` and never overwrites one.
 | --- | --- | --- |
 | validate | `jobs/validate.sbatch`, `jobs/validate_c4.sbatch` | Correctness and sanitizer runs only; timings discarded |
 | C0 | `jobs/c0_calibrate.sbatch` | Calibration constants and a pilot |
-| C1 | `jobs/c1_sweep.sbatch` | The single-GPU sweep, N = 10^2 to 3 × 10^6, every implementation, run twice in shuffled orders |
+| C1 | `jobs/c1_sweep.sbatch` | The single-GPU sweep, N = 10^2 to 3 × 10^6: the CPU baselines, the GPU scans and the host pipeline, run twice in shuffled orders |
 | C2 | `jobs/c2_multigpu.sbatch` | The shard scan on four GPUs |
 | C3, C3b | `jobs/c3_hnsw_time.sbatch`, `jobs/c3b_hnsw_time_shared.sbatch` | FAISS HNSW and IVF time per query on one CPU core of a GPU node, one query per call |
 | C4 | `jobs/c4_select.sbatch` | Selection on the device: synthetic sweep, then every real query, 30 repetitions each |
