@@ -27,8 +27,8 @@
 # results/<stamp>_c3bhnsw_h100.json); and the node's tenants and load are logged
 # before and after.
 #
-# Submitted from ~/cs801c on the login node:
-#     sbatch jobs/c3b_hnsw_time_shared.sbatch
+# Submitted from ~/cs801c on the login node, naming the C3 job it stands behind:
+#     sbatch --export=ALL,C3_PRIMARY_JOB=<C3's job id> jobs/c3b_hnsw_time_shared.sbatch
 # under the same NOT BEFORE conditions as jobs/c3_hnsw_time.sbatch.
 #
 # Python runs directly, not through srun, as the binary does in C1.
@@ -53,6 +53,23 @@ expand_cpulist() {
 section job
 echo "host=$(hostname) date=$(date -Is) job=$SLURM_JOB_ID partition=$SLURM_JOB_PARTITION stamp=$STAMP"
 echo "nodes=$SLURM_JOB_NODELIST cpus_per_task=$SLURM_CPUS_PER_TASK mem_per_node_mb=$SLURM_MEM_PER_NODE gpus=$SLURM_GPUS_ON_NODE visible=$CUDA_VISIBLE_DEVICES"
+
+# Stand down if the registered run C3 got a node first (the author, 2026-10-27:
+# "cancel it if it's still queued when C3 starts"). C3's job id comes from the
+# submission: sbatch --export=ALL,C3_PRIMARY_JOB=<id>. If C3 was cancelled or
+# failed, C3b runs: it is the fallback.
+section primary
+if [ -n "$C3_PRIMARY_JOB" ]; then
+    PRIMARY_STATE=$(sacct -j "$C3_PRIMARY_JOB" -X -n -o State 2>/dev/null | head -1 | tr -d ' ')
+    echo "c3_primary_job=$C3_PRIMARY_JOB state=${PRIMARY_STATE:-unknown}"
+    case "$PRIMARY_STATE" in
+        RUNNING*|COMPLETING*|COMPLETED*)
+            echo "C3 started first: C3b stands down and measures nothing."
+            exit 0 ;;
+    esac
+else
+    echo "c3_primary_job=unset (no stand-down check)"
+fi
 
 section cpuset
 nproc

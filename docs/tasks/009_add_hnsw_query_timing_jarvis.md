@@ -356,10 +356,15 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 - [ ] **8.1b** Fallback job C3b, `jobs/c3b_hnsw_time_shared.sbatch`, chosen by the author on
   2026-10-27 ("both so we can have preliminary results") when 1216040 had no start estimate with
   every H100 allocated: no GPU, 16 cores of a shared `gpu-h100sxm` node, files of kind `c3b`. Which run
-  judges H8 (c) is registered in the predictions file, section 9 (23:10): C3 if it completes by
+  judges H8 (c) is registered in the predictions file, section 9 (22:50): C3 if it completes by
   2026-10-29 18:00 EDT, otherwise C3b, labelled as shared. Submitted by Claude on the author's
   instruction; the deviation block above extends to this one submission of C3b, under the same
   reasoning, and to nothing else.
+  At 22:58 Slurm's estimates were C3 on 2026-10-28 18:09 and C3b on 2026-10-30 20:22, whatever C3b's
+  size, time limit or node; the author had it submitted anyway, in case backfill starts it sooner,
+  with the rule "cancel it if it's still queued when C3 starts". The script carries that rule: given
+  `C3_PRIMARY_JOB=1216040` at submission, it exits without measuring if C3 is running or done when
+  C3b starts.
 - [ ] **8.2** Pull with jarvis-sync; ingest with results-ingest; regenerate `results.tex`.
 
 ### Phase 9: Documents, from the recorded numbers only
