@@ -91,19 +91,24 @@ data from a store of verified facts: questions are written for the store, the ex
 neighbors of each question supply its candidate answers, and a language model turns them
 into question and answer pairs. We do not build that pipeline here.
 
-The method is not new, and our contributions are measurements. Each is tied to a
-prediction that we committed to version control before its data existed.
+Our contributions are measurements on real data, each tied to a prediction that we
+committed to version control before its data existed.
 \begin{enumerate}
-  \item What an HNSW index at pgvector's default parameter values misses on one million
-    real text embeddings, across a grid of search efforts, with its time per query on one
-    processor core (Sections~\ref{sec:res-index} and~\ref{sec:res-equal}).
-  \item The certified window of an 8-bit SZ code on the same data. The bound held on
-    all pairs, and the window grew in proportion to the number of answers, as a
-    per-query model of the scores describes (Section~\ref{sec:res-window}).
+  \item A per-query account of what an HNSW index at pgvector's default parameter values
+    misses on one million real text embeddings. Mean recall reads high,
+    \result{ann.hnsw.max.recall} at sixteen times the default effort, yet
+    \result{ann.hnsw.max.missq} of the \result{data.queries} queries still lose at least
+    one of their ten true nearest neighbors, and no effort we tried brings that count to
+    zero (Section~\ref{sec:res-index}).
+  \item An exact query that costs less than the index's best effort. With the selection on
+    an H100 NVL GPU, the certified 8-bit query returned the exact top ten for
+    \result{real.res.exactq} of \result{real.queries} real queries, with a median of
+    \result{real.res.ms}~ms per query. HNSW on one processor core took \result{cmp.h14b.ratio}
+    times as long at its largest effort and still missed on \result{cmp.h14b.missshare} of
+    the queries (Sections~\ref{sec:res-device} and~\ref{sec:res-equal}).
+  \item The certified window of the 8-bit SZ code on the same data. The bound held on all
+    pairs, and the window grew in proportion to the number of answers, as a per-query
+    model of the scores describes (Section~\ref{sec:res-window}).
   \item What prediction, entropy coding, SZ3 and SZx add at the same bound, and why
     prediction does not help on embeddings (Section~\ref{sec:res-reduction}).
-  \item The whole exact query on an H100 NVL GPU with the selection on the device, checked
-    against a 64-bit oracle on every real query and timed beside a 16-thread host scan
-    and beside the index at equal time per query
-    (Sections~\ref{sec:res-scan} to~\ref{sec:res-equal}).
 \end{enumerate}

@@ -146,7 +146,7 @@
   \fontsize{6.4}{7.8}\selectfont
   \begin{tabular}{@{}r@{\hspace{5pt}}p{4.75cm}@{\hspace{6pt}}r@{\hspace{9pt}}r@{}}
     \textcolor{muted}{\#} & \textcolor{muted}{Passage} &
-      \textcolor{muted}{Exact} & \textcolor{muted}{8-bit} \\[-0.5pt]
+      \textcolor{fp}{Exact} & \textcolor{eight!85!black}{8-bit} \\[-0.5pt]
     \hline\noalign{\vskip 2pt}
     #1
   \end{tabular}}
@@ -166,7 +166,8 @@
     10 & \textit{\wfTopJTitle} & \wfTopJExact & \wfTopJCoarse \\}};
 \node[anchor=north west, inner sep=0pt, text width=17.6cm, align=left,
       font=\fontsize{6.0}{7.2}\selectfont, color=muted] at ($(tabA.south west)+(0,-5pt)$)
-  {For this query the coarse scores already rank the ten in the exact order. Over
+  {Colors follow the precision of the data each step handles: \textcolor{fp}{blue} for FP32, \textcolor{eight!85!black}{orange} for the 8-bit codes and the coarse scores computed from them.
+   For this query the coarse scores already rank the ten in the exact order. Over
    \result{real.queries} queries the 8-bit scan alone returns a wrong top 10 for
    \result{ann.scan8.missq}, and rescoring the window corrects every one.
    $^{*}$\,Scan and selection: medians on synthetic data at $10^6$ rows. Whole query:

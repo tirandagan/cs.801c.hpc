@@ -48,7 +48,8 @@ papers read. Each hypothesis, its refutation rule and any logged departure is in
 *The query on the GPU, with one real query from the corpus. Box statistics are measured
 results; the sample rows, the query's window and its top ten were computed by
 `analysis/workflow_sample.py` and checked against the offline study's records. A one-column
-version is Fig. 1 of the article. Vector version:
+version is Fig. 1 of the article. Colors follow the precision of the data each step handles:
+blue for FP32, orange for the 8-bit codes and the coarse scores computed from them. Vector version:
 [`workflow.pdf`](docs/paper/ieee/figures/workflow.pdf); source:
 [`workflow.tex`](docs/paper/ieee/figures/workflow.tex), rebuilt with
 `make -C docs/paper/ieee workflow`.*

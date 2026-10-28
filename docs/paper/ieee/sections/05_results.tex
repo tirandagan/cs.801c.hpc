@@ -16,7 +16,10 @@ No search effort on our grid made the index exact. At every $\mathit{efSearch}$ 
 H8~(b) \result{ann.h8b.verdict.s}. At $\mathit{efSearch} = \result{ann.hnsw.max.ef}$,
 sixteen times the default, \result{ann.hnsw.max.missq} of the \result{data.queries}
 queries of build A still missed, at a mean recall of \result{ann.hnsw.max.recall}, and
-mean recall did not reach 0.999 at any effort (\result{ann.hnsw.r999.ef}). The index read a
+mean recall did not reach 0.999 at any effort (\result{ann.hnsw.r999.ef}). Mean recall
+averages over the rows of all queries, so it reads high while each query that misses loses
+only some of its ten rows. A user receives one answer at a time, and for
+\result{ann.hnsw.max.missq} queries that answer was incomplete. The index read a
 median of \result{ann.hnsw.max.ndis} stored vectors per query there, and
 \result{ann.hnsw.default.ndis} at the default effort, \result{ann.hnsw.default.ndisfrac} of
 the corpus, which is what makes it fast. The IVF index at one probe, pgvector's
