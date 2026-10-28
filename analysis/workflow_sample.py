@@ -41,7 +41,10 @@ FIGURE_DIR: Final = config.REPO_ROOT / "docs" / "paper" / "ieee" / "figures"
 SAMPLE_TEX: Final = FIGURE_DIR / "workflow_sample.tex"
 SHOWN_DIMS: Final = 4  # leading dimensions printed for each sample vector
 SHOWN_CORPUS_ROWS: Final = 3  # stored passages printed in the first box
-TITLE_CHARS: Final = 34  # titles are cut to this length in the figure
+TITLE_CHARS: Final = 40  # titles of the top ten are cut to this length
+ROW_TITLE_CHARS: Final = 24  # titles of the stored passages in the first box
+QUERY_TITLE_CHARS: Final = 60
+CELLS: Final = 3  # leading values shown per sample vector in the figure
 TEX_SPECIALS: Final = str.maketrans(
     {
         "#": r"\#",
@@ -249,11 +252,11 @@ def compute(k: int) -> Sample:
     )
 
 
-def tex_title(title: str) -> str:
-    """A title cut to TITLE_CHARS and escaped for LaTeX."""
-    if len(title) <= TITLE_CHARS:
+def tex_title(title: str, limit: int = TITLE_CHARS) -> str:
+    """A title cut to ``limit`` characters and escaped for LaTeX."""
+    if len(title) <= limit:
         return title.translate(TEX_SPECIALS)
-    return title[: TITLE_CHARS - 1].rstrip().translate(TEX_SPECIALS) + r"\ldots{}"
+    return title[: limit - 1].rstrip().translate(TEX_SPECIALS) + r"\ldots{}"
 
 
 def tex_number(value: float, decimals: int) -> str:
@@ -261,31 +264,31 @@ def tex_number(value: float, decimals: int) -> str:
     return text.replace("-", "$-$") if text.startswith("-") else text
 
 
-def tex_codes(values: Sequence[int]) -> str:
-    return ", ".join(str(v).replace("-", "$-$") for v in values)
-
-
-def tex_fp32(values: Sequence[float]) -> str:
-    return ", ".join(tex_number(v, 4) for v in values)
+def tex_cells(values: Sequence[str]) -> str:
+    """Values as the cells of one tabular row."""
+    return " & ".join(values)
 
 
 def macros(sample: Sample) -> Mapping[str, str]:
     """The figure's macros: \\wf<name>{} -> text, every value from the sample."""
     out: dict[str, str] = {
-        "QueryTitle": tex_title(sample.query_title),
+        "QueryTitle": tex_title(sample.query_title, QUERY_TITLE_CHARS),
         "Window": f"{sample.window:,}".replace(",", "{,}"),
         "Bound": tex_number(sample.bound, 4),
         "TwoBound": tex_number(2.0 * sample.bound, 4),
         "Kth": tex_number(sample.kth_coarse, 4),
         "Threshold": tex_number(sample.threshold, 4),
-        "Centre": tex_fp32(sample.centre),
     }
     for i, passage in enumerate(sample.passages, start=1):
         letter = "ABC"[i - 1]
         out[f"Row{letter}"] = f"{passage.corpus_row:,}".replace(",", "{,}")
-        out[f"Row{letter}Title"] = tex_title(passage.title)
-        out[f"Row{letter}Fp"] = tex_fp32(passage.fp32)
-        out[f"Row{letter}Code"] = tex_codes(passage.codes)
+        out[f"Row{letter}Title"] = tex_title(passage.title, ROW_TITLE_CHARS)
+        out[f"Row{letter}FpCells"] = tex_cells(
+            [tex_number(v, 4) for v in passage.fp32[:CELLS]]
+        )
+        out[f"Row{letter}CodeCells"] = tex_cells(
+            [str(c).replace("-", "$-$") for c in passage.codes[:CELLS]]
+        )
     for match in sample.top:
         tag = "Top" + "ABCDEFGHIJ"[match.rank - 1]
         out[f"{tag}Title"] = tex_title(match.title)
