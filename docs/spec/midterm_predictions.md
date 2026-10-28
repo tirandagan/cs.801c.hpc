@@ -1,7 +1,8 @@
 # Midterm predictions and refutation rules
 
 **Status:** first version, written 2026-10-04 before any benchmark code or job exists.
-**Belongs to:** spec v2 §16, §17 (`spec_v2.md`); H8 belongs to spec v3 §16, §25 (`spec_v3_delta.md`).
+**Belongs to:** spec v2 §16, §17 (`spec_v2.md`); H8 belongs to spec v3 §16, §25 (`spec_v3_delta.md`);
+H8 clause (c), H10, H11, H12 and H14 belong to spec v4 §16 (`spec_v4_delta.md`).
 **Task:** `../tasks/003_create_spec_v2_midterm_scope.md`, Phase 2.
 
 This file is the pre-registration. It is committed twice, and the order of those commits in
@@ -13,6 +14,7 @@ This file is the pre-registration. It is committed twice, and the order of those
 | Second | after C0 and after the offline study at 10^4 and 10^5; before job C1 and before the offline run at 10^6 | section 8: calibrated constants, predicted times, predicted window widths, the chosen ε |
 | Third | 2026-10-05 or later, before any index is built on any slice of the corpus | H8 in section 4 and its entry in section 9 |
 | Fourth | 2026-10-27, before job C3 is submitted and before the window study runs at the new K | H8 clause (c) and H10 in section 4, and their entry in section 9 |
+| Fifth | 2026-10-28, before job C4 is submitted. The validate job's short real-corpus run may precede it: its timings are discarded and it checks the device arms against `gpu_warp_topk` only, never against the oracle | H11, H12 and H14 in section 4, and their two entries in section 9 |
 
 No number in this file comes from the smoke test or from the 4,000-row pilot. Both exist; neither
 is an input.
@@ -256,6 +258,86 @@ departure of section 9, 2026-10-27.
   rule-of-three bound of the last; the median of ln(W_cert/W_model).
 - **Wording:** the certificate makes every answer exact. A fixed width is a capacity, sized for a
   fallback rate, and is never called a guarantee.
+
+H11, H12 and H14 were added on 2026-10-28 (spec v4 amendments C16 and C17). H13 is reserved for the
+use-case boundary of the final (Task 011, work package E). The run of job C4 that judges the timing
+clauses (H11, H14) is named in section 9 (2026-10-28, "Which C4 run judges"); every C4 number names
+the GPU it came from. The author set the thresholds on 2026-10-28, 07:55, before the fifth commit
+and before any device arm had run on a GPU: H11 (b) 1.2 ×, H14 (a) 10%, H14 (b) 10 ×; H11 (a) and
+(c) and H12 as proposed.
+
+### H11: selection on the device costs little beside the scan (added 2026-10-28, spec v4 C16)
+
+- **Data:** job C4 part 1 (spec v4 §17), synthetic inputs, N = 10^6, W = 101 (fixed mode for the
+  device arms, as for the frozen arm), 30 timed repetitions, all in one run. The device's window is
+  the host's set (validated, spec v4 §18), so both pipelines rescore the same 101 rows.
+- **Prediction (a), the selection:** the median `kernel2_ms` of `two_stage_gpu_res` (the whole
+  selection span: radix passes and compaction, and the side-list correction where the side list is
+  non-empty, which on synthetic data it is not) is at most **0.1 ms**.
+- **Refuted if** the lower end of its order-statistic 95% interval is above 0.1 ms. A median above
+  0.1 ms whose interval still reaches it is reported as unresolved.
+- **Prediction (b), the whole query:** the median `total_ms` of `two_stage_gpu_res` is at most
+  **1.2 ×** the median `kernel1_ms` of `gpu_warp` `int8` at N = 10^6 in the same run.
+- **Refuted if** the lower end of the 95% interval of that ratio of medians (rule 3) is above 1.2.
+- **Prediction (c), against the host's selection:** the median `total_ms` of the frozen `two_stage`
+  is at least **8 ×** that of `two_stage_gpu_res`.
+- **Refuted if** the upper end of the 95% interval of that ratio (rule 3) is below 8.
+- **Reported, no threshold:** every phase of the three pipeline arms and of `gpu_warp_topk` at every
+  N of part 1 (10^5, 10^6, 3×10^6); `two_stage_gpu` (rows read over PCIe) beside `two_stage_gpu_res`
+  (rows on the device); the device memory each arm holds; C1's re-measured arms against experiment
+  001's band.
+- **Wording:** the frozen arm's clock leaves out the prescale and the query upload, which the new
+  arms' clock includes (spec v4 §14), so (c) favours the frozen arm by those microseconds, and the
+  paper says so.
+
+### H12: the device pipeline returns the exact top 10 for every real query, every time (added 2026-10-28, spec v4 C17)
+
+- **Data:** job C4 part 2 (spec v4 §17): the 10^6 corpus (999,000 rows), the 1,000 held-out queries,
+  K = 10, 30 timed repetitions per query after a warmup; `two_stage_gpu` and `two_stage_gpu_res` in
+  certified mode with capacity 101, and `gpu_warp_topk`.
+- **Scoring:** H8's tie rule. A returned row is a hit if its FP64 score is at least s10 − τ, with
+  τ = 9.26e-5; an answer is right if it has ten distinct hits. The check runs on the laptop from the
+  answers file against the offline study's FP64 oracle
+  (`results/offline/oracle_rows1000000_top100.npz`), the one H8 is scored against.
+- **Prediction:** for each of the three arms, every query's answer at repetition 0 is right, and
+  every query's answer hash is the same in all of its repetitions.
+- **Refuted by one mismatch:** one wrong answer, or one query whose hash changes between
+  repetitions, in any of the three arms. If both C4 runs complete, H12 is judged on both, and their
+  answer files must also agree query for query and arm for arm; one disagreement refutes.
+- **Reported, no threshold:** the rule-of-three bound on a per-query failure rate when nothing fails
+  (3 / 1,000 = 0.3% at 95%, per arm and run); the number of queries whose certified window exceeded
+  the capacity (a fallback pass), expected 0 from the offline sample (largest window 94); the
+  device's window widths beside the offline study's; the frozen `two_stage`'s answers on the same
+  queries; the in-process disagreements with `gpu_warp_topk` printed in the job log.
+- **Wording:** the method is exact by proof (spec v2 §22); H12 tests the implementation, not the
+  theorem. It says nothing about queries from outside the corpus.
+
+### H14: at the device pipeline's time per query, HNSW returns wrong answers (added 2026-10-28, spec v4 C17)
+
+- **Data:** job C4 part 2 as for H12, beside the HNSW run that judges H8 (c) (job C3, or C3b under
+  the rule of section 9, 2026-10-27, 22:50): its build A, its efSearch grid, its times and its own
+  untimed accuracy pass under H8's tie rule.
+- **The GPU's time:** T_gpu is the median `total_ms` of `two_stage_gpu_res` over all of its timed
+  repetitions of all 1,000 queries: a whole query from the prescale to the ten rows on the host. Its
+  95% interval is a percentile bootstrap over queries (rule 3's 10,000 resamples and seed 810, each
+  resample drawing 1,000 queries with replacement and keeping all of their repetitions), as for
+  H8 (c).
+- **Prediction (a), at equal time:** at the largest efSearch on the grid whose median time per query
+  does not exceed T_gpu, at least **10%** of the queries miss.
+- **Refuted if** the upper end of the 95% Wilson interval of that share is below 10%. **Not tested**
+  if T_gpu is below every efSearch's median time.
+- **Prediction (b), at HNSW's most accurate effort:** the median time per query of HNSW at efSearch
+  5,120, the largest on the grid, is at least **10 ×** T_gpu.
+- **Refuted if** the upper end of the 95% interval of that ratio is below 10. The interval is a
+  percentile bootstrap over queries of the ratio of the two medians, each side resampled on its own
+  (10,000 resamples, seed 810).
+- **Reported, no threshold:** the same two comparisons with `two_stage_gpu` (rows over PCIe) and
+  with `gpu_warp_topk`; IVF-Flat at the same times; HNSW's share of wrong answers at efSearch 5,120;
+  the frozen `two_stage` on the same queries.
+- **Wording:** one H100 against one CPU core, with the corpus resident in the GPU's memory and the
+  index in the host's; both answer one query per call. The HNSW times come from job C3 (or C3b), not
+  from C4, on the node type C3 ran on, and the paper says which. No sentence calls the GPU faster
+  than HNSW without the hardware beside it. The index is FAISS's, never called pgvector.
 
 ---
 
@@ -564,3 +646,54 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     beside it, with the difference between them.
   - C3b's results are preliminary until that cutoff. They may be read and shared, but no threshold,
     reference time, grid or rule above changes because of them.
+- **2026-10-28. H11, H12 and H14 added (spec v4 amendments C16 and C17).** No earlier threshold
+  changed. The thresholds are the author's to set until this entry is committed, not after. No line
+  of the device arms' code had run on a GPU when this was written, and no C4 number existed. Written
+  knowing:
+  - for H11: job C1's phases of the frozen `two_stage` at N = 10^6, W = 101 (Task 011 §0.4,
+    `../experiments/001_device_selection/notes.md`): `kernel1_ms` 0.822, `d2h_ms` 0.088 to 0.091,
+    `select_ms` 10.20 to 10.21, `gather_ms` 0.039, `h2d2_ms` 0.031, `rescore_ms` 0.008, `d2h2_ms`
+    0.010, total 11.22 ms; `gpu_warp` `int8` `kernel1_ms` 0.822 ms; the two C1 runs disagreed on the
+    host's selection at W = 38 (10.2 ms in run a, 25.6 ms in run b). Also Task 011 §0.5's planning
+    estimates, which are not measurements: the selection 0.03 to 0.1 ms, and a whole query of
+    `two_stage_gpu_res` 0.9 to 1.0 ms. At C1's scan time, (b)'s bound is 0.99 ms, inside that
+    estimate, so (b) is a real test and may fail; 1.5 × would allow 1.23 ms. (a)'s 0.1 ms is the top
+    of the estimate. (c) holds if the device pipeline takes at most 1.40 ms.
+  - for H12: the offline window widths at 10^6 and K = 10 (median 31, 99th percentile 83, largest 94;
+    the 2026-10-27 entry above), so a capacity of 101 is expected to need no fallback pass on these
+    queries. The method's exactness is proved (spec v2 §22) and was validated at N ≤ 4,097 on
+    synthetic data; no device arm had answered a real query.
+  - **The author's choices (2026-10-28, 07:55).** H11 (b) kept at 1.2 × (offered 1.5 ×, with the
+    note that 1.2 × sits at the edge of the estimate). H14 (a) raised from the proposed 5% to 10%,
+    because 5% would hold for almost any GPU time. H14 (b) kept at 10 × (offered 20 ×).
+  - for H14: the preliminary HNSW numbers of job C3b (1216060, node g014, shared with another user's
+    jobs; Task 009, 8.1b), median time per query and queries that miss out of 1,000: efSearch 160,
+    0.861 ms, 227; 200, 1.039 ms, 203; 400, 1.899 ms, 137; 1,280, 5.694 ms, 63; 2,560, 11.350 ms, 32;
+    5,120, 24.459 ms, 18 (1.8%). Near 1 ms about 20% of the queries miss. Also C1's 0.822 ms 8-bit
+    scan, which bounds T_gpu from below. On these numbers (a) holds for any T_gpu below 11.35 ms
+    and is refuted from there (efSearch 2,560: 3.2%, Wilson upper end 4.5%), so (a) records the size
+    of the gap more than it tests it, unless the device pipeline is as slow as the host one; a 10%
+    threshold would be refuted only from about 5.7 ms (efSearch 1,280: 6.3%). (b) holds if T_gpu is
+    at most 2.45 ms; a 20 × bound would need at most 1.22 ms, which the planning estimate meets with
+    about 20% to spare. Job C3 had not run; its times may differ from C3b's by the neighbours' load.
+    The comparison is one H100 against one CPU core, and H14's wording says so.
+- **2026-10-28. Which C4 run judges the timing clauses (H11, H14), and the hardware record.**
+  Registered before either C4 run was submitted and before any C4 number existed. C4 is submitted
+  twice (spec v4 §17): on a whole node (all of its cores, one GPU), and on one GPU with 16 cores of a
+  node other jobs may share. Neither asks for `--exclusive`, and either may land on an H100 SXM
+  (`gpu-h100sxm`) or an H100 NVL (`gpu-h100`). The author asked for the hardware to be recorded so
+  that the paper can reason about GPUs that were not run.
+  - **The timing clauses are judged on the whole-node run** if it completes by 2026-10-30 12:00 EDT.
+    Otherwise they are judged on the 1-GPU run, and every number from it is labelled with its node
+    sharing and its GPU model.
+  - If the judging run is on an H100 NVL, the clauses are judged on it and the paper names the GPU.
+    Each run's hardware record (spec v4 §17) and its calibration file are part of the result.
+  - Rule 4 asks C1's two runs to agree; they were two orders of one configuration on one node. C4's
+    two runs differ in their conditions, so rule 4 is not applied to the timing clauses: the named
+    run judges, and the other is reported beside it with the difference. The author approved this
+    departure on 2026-10-28, 07:55 ("One run judges"). H12 is judged on every run
+    that completes, as its own text says.
+  - If neither run has completed by the cutoff, H11, H12 and H14 are "not tested" in the IWBDR-6
+    paper (Task 011 §0.5's cut rule), and no estimate stands in for them (rule 6). For the final, the
+    whole-node run judges if it exists, otherwise the 1-GPU run.
+  - H14 also depends on the run that judges H8 (c); that rule (2026-10-27, 22:50) is unchanged.
