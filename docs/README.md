@@ -51,7 +51,7 @@ Each document has one of four statuses:
 | --- | --- | --- |
 | `spec_v2.md` | The benchmark specification: six implementations, the sweep, the 8-bit quantizer, the CSV schema, the timing rules. The single source of truth. | Current |
 | `spec_v3_delta.md` | A delta on v2 (sections 1, 16, 20, 25 only): adds an offline index-recall comparator and hypothesis H8. Touches nothing in the GPU benchmark. | Current |
-| `spec_v4_delta.md` | A delta on v3 (sections 16, 17, 20, 25): times the index on a JARVIS core (C14, H8 clause c) and adds the window-width rule (C15, H10). Touches nothing in the GPU benchmark. | Draft, awaiting the author's approval (2026-10-27) |
+| `spec_v4_delta.md` | A delta on v3 (sections 16, 17, 20, 25): times the index on a JARVIS core (C14, H8 clause c) and adds the window-width rule (C15, H10). Touches nothing in the GPU benchmark. | Current (approved 2026-10-27) |
 | `spec_v1.md` | The original specification from the September proposal (was named `…_spec_final.md`, though it is the first version) | Superseded |
 | `spec_changelog.md` | What changed from v1 to v2 to v3, change by change (C1 to C13), and why | Current |
 | `midterm_predictions.md` | Hypotheses H1 to H8 with numeric refutation thresholds, committed to git before any timed run. Its commit history is part of the evidence: thresholds are never changed after the data they judge has been seen. | Current, append-only |

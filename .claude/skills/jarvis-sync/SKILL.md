@@ -19,6 +19,8 @@ what the job wrote. This skill owns that loop. It replaced the Phase 4 sync inst
 | Host | `tdagan@jarvis.stevens.edu`, SSH key, no password or MFA; VPN off campus |
 | Remote directory | `~/cs801c` on `/mmfs1`. Not a git clone: `BUILD_INFO` (`git=<short>[-dirty]`, `pushed=<time>`) carries the commit into the binary's `git_commit` column |
 | Pushed | `Makefile`, `include/`, `src/`, `jobs/` (without `jobs/logs/`), `results/offline/golden_codes_cliprange.bin` |
+| Pushed for job C3 (`push-analysis`, added 2026-10-27 for Task 009) | `analysis/` (without `.venv/` and caches), `jobs/c3_hnsw_time.sbatch`, `data/shards/` (5.7 GB, sent once, then only changes), `results/offline/query_sample.json` and `oracle_rows1000000_top100.{npz,json}`, and `ANALYSIS_INFO` (`git=<short>[-dirty]` for `analysis/` and the C3 script; job C3 refuses a dirty or missing stamp) |
+| Python on JARVIS (`setup-python`) | Not `uv`: `uv` 0.6.6 hung on the GPFS home on 2026-10-27 (its extraction thread blocked; the process became an unkillable zombie holding `~/.local/share/uv/python/.lock`). Instead: python-build-standalone CPython 3.12.9 (20250311, the build `uv` would install) in `~/.local/cpython-3.12.9`, checked against its published sha256; `analysis/.venv` from it; the exact wheels of `analysis/uv.lock`, exported by `uv export` on the Mac, installed with `pip --require-hashes --only-binary :all:`. FAISS 1.15.1 then loads its AVX512_SPR build. Downloads and installs only; nothing heavy runs on the login node |
 | Compiler | `module load cuda12.8/toolkit`, then `make`. The Makefile defaults `ARCH=sm_90 MARCH=sapphirerapids` are the ones the paper's numbers are built with. Fallback for a shell without `module`: `make NVCC=/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc` |
 | Criterion | zero warnings; the script counts them |
 | Pulled | `jobs/logs/` (validate job output) and `results/` new files only (`--ignore-existing`, `offline/` excluded). Results are immutable lab records; a local file is never overwritten |
@@ -33,6 +35,8 @@ Run from anywhere inside the repository; the script finds the root itself.
     .claude/skills/jarvis-sync/scripts/sync.sh all       # push, then build
     .claude/skills/jarvis-sync/scripts/sync.sh pull      # jobs/logs/ and new results/ files back
     .claude/skills/jarvis-sync/scripts/sync.sh status    # squeue and the last day of sacct, read-only
+    .claude/skills/jarvis-sync/scripts/sync.sh push-analysis  # analysis/, shards, oracle, ANALYSIS_INFO (job C3)
+    .claude/skills/jarvis-sync/scripts/sync.sh setup-python   # Python 3.12.9 + locked wheels + import check (login node)
 
 `MAKE_ARGS="ARCH=sm_90"` passes Makefile variables through; the defaults are right for JARVIS.
 `JARVIS_HOST` and `JARVIS_DIR` point the script at another account or directory.

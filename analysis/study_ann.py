@@ -50,7 +50,7 @@ import pandas as pd
 
 from . import ann_faiss, config
 from . import offline_tables as tables
-from .analyze import wilson_interval
+from .analyze import h8_combined, h8a_verdict, h8b_verdict, wilson_interval
 from .data_real import (
     Corpus,
     JsonValue,
@@ -322,6 +322,7 @@ class Built:
     nlist: int
     details: dict[str, JsonValue]
     build_seconds: float
+    index: ann_faiss.HnswIndex | ann_faiss.IvfIndex  # for raw searches (job C3)
 
 
 def _batches(
@@ -406,6 +407,7 @@ def build_hnsw(
         nlist=0,
         details=details,
         build_seconds=seconds,
+        index=index,
     )
 
 
@@ -462,6 +464,7 @@ def build_ivf(part: Part, corpus: Corpus, vectors: CorpusRows) -> Built:
         nlist=nlist,
         details=details,
         build_seconds=seconds,
+        index=index,
     )
 
 
@@ -843,27 +846,17 @@ def load_cells(nominal_rows: int) -> list[Cell]:
 
 def verdict_a(cell: Cell) -> str:
     """H8 (a) for one build, from its default-effort cell."""
-    if cell.recall_tol < config.ANN_INSTRUMENT_RECALL_FLOOR:
-        return "invalid"
-    threshold = config.ANN_MISS_SHARE_THRESHOLD
-    if cell.miss_queries_tol / cell.queries >= threshold:
-        return "holds"
-    _, upper = wilson_interval(cell.miss_queries_tol, cell.queries)
-    return "refuted" if upper < threshold else "unresolved"
+    return h8a_verdict(cell.recall_tol, cell.miss_queries_tol, cell.queries)
 
 
 def verdict_b(cells: Sequence[Cell]) -> str:
     """H8 (b) for one build, from every effort of the grid."""
-    return "holds" if all(cell.miss_queries_tol >= 1 for cell in cells) else "refuted"
+    return h8b_verdict([cell.miss_queries_tol for cell in cells])
 
 
 def combined(verdicts: Sequence[str]) -> str:
     """Both builds must agree; one build alone is reported as one build."""
-    if "invalid" in verdicts:
-        return "invalid"
-    if len(verdicts) == 1:
-        return f"{verdicts[0]} (one build)"
-    return verdicts[0] if len(set(verdicts)) == 1 else "unresolved (builds disagree)"
+    return h8_combined(verdicts)
 
 
 def _grid(cells: Sequence[Cell], part: Part) -> list[Cell]:

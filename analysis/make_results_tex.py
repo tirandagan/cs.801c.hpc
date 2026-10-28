@@ -37,6 +37,7 @@ from typing import Final
 
 from . import config, gpu_keys, quantize
 from . import offline_tables as tables
+from .analyze import h8_combined, h8a_verdict, h8b_verdict, wilson_interval
 from .load_results import Sources, load_sources
 from .offline_tables import Table, code_row
 from .study_window import KS, predicted_widths
@@ -82,6 +83,21 @@ H5_LOSSLESS_GAIN: Final = 1.3  # entropy gain and bitshuffle + zstd below 1.3
 H5_SZ_RATIO: Final = 6.0  # SZ3 and SZx below 6x over FP32
 
 NO_VALUE: Final = "none"
+
+# H8's verdicts as a table cell and as the end of a sentence ("H8 (a) holds").
+# "invalid" is registered: below the recall floor the clause is void
+# (predictions file, H8, and its section 9 entry of 2026-10-27).
+H8_VERDICT_WORDS: Final[Mapping[str, tuple[str, str]]] = {
+    "holds": ("Holds", "holds"),
+    "refuted": ("Refuted", "is refuted"),
+    "unresolved": ("Unresolved", "is unresolved"),
+    "unresolved (builds disagree)": (
+        "Unresolved",
+        "is unresolved, the two builds disagreeing",
+    ),
+    "invalid": ("Invalid", "is invalid by its registered recall floor"),
+}
+ONE_BUILD: Final = " (one build)"
 
 
 # --- LaTeX formatting --------------------------------------------------------
@@ -177,6 +193,7 @@ class Inputs:
     compress: Mapping[int, Table]  # H5 entropy and lossless stages
     sz: Mapping[int, Table]  # H5 SZ3 and SZx
     eps: float  # the chosen eps, the same in every table above
+    ann: Table | None  # H8 at 10^6, until its summary exists None
 
 
 def load_inputs() -> Inputs:
@@ -215,8 +232,15 @@ def load_inputs() -> Inputs:
             )
     per_query = tables.window_chosen_queries(large)
     queries = per_query.distinct("query")
+    ann: Table | None = None
+    if tables.ann_summary_path(large).exists():
+        ann = tables.ann_summary(large)
+        if ann.constant("corpus_rows") != window[large].constant("corpus_rows"):
+            raise ValueError(
+                f"{ann.path} and {window[large].path} disagree on corpus_rows"
+            )
     return Inputs(
-        error_grid, error_chosen, window, queries, per_query, compress, sz, eps
+        error_grid, error_chosen, window, queries, per_query, compress, sz, eps, ann
     )
 
 
@@ -425,6 +449,130 @@ def add_h5_keys(out: Definitions, inputs: Inputs) -> None:
     out.add("h5.verdict.s", tex_verdict_sentence(holds))
 
 
+def h8_words(verdict: str) -> tuple[str, str]:
+    """A verdict of the study as (table cell, end of sentence)."""
+    one_build = verdict.endswith(ONE_BUILD)
+    base = verdict.removesuffix(ONE_BUILD)
+    if base not in H8_VERDICT_WORDS:
+        raise ValueError(f"unknown H8 verdict {verdict!r}")
+    cell, sentence = H8_VERDICT_WORDS[base]
+    suffix = ONE_BUILD if one_build else ""
+    return cell + suffix, sentence + suffix
+
+
+def add_share_keys(out: Definitions, prefix: str, row: Table) -> None:
+    """Recall, and the share of queries with a miss with its Wilson interval."""
+    queries = round(row.number("queries"))
+    missed = round(row.number("miss_queries_tol"))
+    lower, upper = wilson_interval(missed, queries)
+    out.add(f"{prefix}.recall", tex_fixed(row.number("recall_tol"), 3))
+    out.add(f"{prefix}.missq", tex_count(missed))
+    out.add(f"{prefix}.missshare", tex_percent(missed / queries, 1))
+    out.add(f"{prefix}.missshare.lo", tex_percent(lower, 1))
+    out.add(f"{prefix}.missshare.hi", tex_percent(upper, 1))
+
+
+def add_ann_keys(out: Definitions, inputs: Inputs) -> list[str]:
+    """H8 (spec v3 section 25) from the summary of the 10^6 run.
+
+    Build A is the headline and build B the replicate. H8 (a) is reported as
+    registered, "invalid" included; the observed shares stay available as keys,
+    and the text labels them (predictions file, section 9, 2026-10-27).
+    """
+    large = config.OFFLINE_CORPUS_ROWS[-1]
+    if inputs.ann is None:
+        path = shown_path(tables.ann_summary_path(large))
+        return [f"ann.* keys left out: {path} does not exist yet"]
+    ann = inputs.ann
+    corpus = ann.constant("corpus_rows")
+    hnsw = {build: ann.where(family="hnsw", build=build) for build in ("A", "B")}
+    for build, table in hnsw.items():
+        efforts = sorted(round(e) for e in table.numbers("effort"))
+        if efforts != sorted(config.ANN_HNSW_EF_SEARCH):
+            raise ValueError(f"{ann.path}: build {build} has efSearch {efforts}")
+    ivf = ann.where(family="ivf")
+    default = {
+        build: table.one(effort=config.ANN_HNSW_DEFAULT_EF_SEARCH)
+        for build, table in hnsw.items()
+    }
+
+    head = default["A"]
+    add_share_keys(out, "ann.hnsw.default", head)
+    out.add("ann.hnsw.default.worst", tex_fixed(head.number("worst_recall_tol"), 1))
+    out.add("ann.hnsw.default.ndis", tex_median(head.number("vectors_read_median")))
+    out.add(
+        "ann.hnsw.default.ndisfrac",
+        tex_percent(head.number("vectors_read_median") / corpus, 3),
+    )
+    add_share_keys(out, "ann.hnsw.replicate", default["B"])
+    out.add("ann.floor", tex_fixed(config.ANN_INSTRUMENT_RECALL_FLOOR, 2))
+
+    top_effort = max(config.ANN_HNSW_EF_SEARCH)
+    top = hnsw["A"].one(effort=top_effort)
+    out.add("ann.hnsw.max.ef", tex_count(top_effort))
+    out.add("ann.hnsw.max.recall", tex_fixed(top.number("recall_tol"), 3))
+    out.add("ann.hnsw.max.missq", tex_count(top.number("miss_queries_tol")))
+    out.add("ann.hnsw.max.ndis", tex_median(top.number("vectors_read_median")))
+
+    notes: list[str] = []
+    reached = [
+        effort
+        for effort in sorted(config.ANN_HNSW_EF_SEARCH)
+        if hnsw["A"].one(effort=effort).number("recall_tol") >= 0.999
+    ]
+    if reached:
+        r999 = hnsw["A"].one(effort=reached[0])
+        out.add("ann.hnsw.r999.ef", tex_count(reached[0]))
+        out.add("ann.hnsw.r999.ndis", tex_median(r999.number("vectors_read_median")))
+    else:
+        out.add("ann.hnsw.r999.ef", "not reached")
+        notes.append(
+            "ann.hnsw.r999.ndis left out: recall 0.999 not reached on the grid"
+        )
+
+    p1 = ivf.one(effort=config.ANN_IVF_DEFAULT_NPROBE)
+    out.add("ann.ivf.p1.recall", tex_fixed(p1.number("recall_tol"), 3))
+    out.add("ann.ivf.p1.missq", tex_count(p1.number("miss_queries_tol")))
+    out.add(
+        "ann.ivf.p1.missshare",
+        tex_percent(p1.number("miss_queries_tol") / p1.number("queries"), 1),
+    )
+    out.add("ann.ivf.p1.ndis", tex_median(p1.number("vectors_read_median")))
+    p32 = ivf.one(effort=32)
+    out.add("ann.ivf.p32.recall", tex_fixed(p32.number("recall_tol"), 3))
+    out.add("ann.ivf.p32.ndis", tex_median(p32.number("vectors_read_median")))
+
+    scan = inputs.per_query.where(
+        family=tables.PRIMARY_FAMILY, bits=tables.PRIMARY_BITS, k=config.TOP_K
+    )
+    out.add(
+        "ann.scan8.missq",
+        tex_count(sum(1 for recall in scan.numbers("recall_r1") if recall < 1.0)),
+    )
+
+    verdict_a = h8_combined(
+        [
+            h8a_verdict(
+                row.number("recall_tol"),
+                round(row.number("miss_queries_tol")),
+                round(row.number("queries")),
+            )
+            for row in default.values()
+        ]
+    )
+    verdict_b = h8_combined(
+        [
+            h8b_verdict([round(n) for n in table.numbers("miss_queries_tol")])
+            for table in hnsw.values()
+        ]
+    )
+    for clause, verdict in (("h8a", verdict_a), ("h8b", verdict_b)):
+        cell, sentence = h8_words(verdict)
+        out.add(f"ann.{clause}.verdict", cell)
+        out.add(f"ann.{clause}.verdict.s", sentence)
+    return notes
+
+
 def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
@@ -434,7 +582,8 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     add_h4_keys(out, inputs)
     add_reduction_keys(out, inputs)
     add_h5_keys(out, inputs)
-    notes = gpu_keys.add_gpu_keys(out, gpu)
+    notes = add_ann_keys(out, inputs)  # a note and no key while the summary is absent
+    notes += gpu_keys.add_gpu_keys(out, gpu)
     return out, notes
 
 

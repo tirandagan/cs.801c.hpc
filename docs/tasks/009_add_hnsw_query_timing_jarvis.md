@@ -2,7 +2,7 @@
 
 **Complexity:** 🔴 COMPLEX (sections 1, 2, 4, 6, 9, 10, 11 of `task_template.md`; section 3 is Task 008 §2, which this reuses unchanged; sections 5, 7 and 8 do not apply: no device code, no GPU buffer, no kernel. It is 🔴 because it changes what the paper claims and adds a measurement job)
 **Created:** 2026-10-27
-**Status:** Approved 2026-10-27: option A, with proposals (1) and (2) of the update below (wider efSearch grid, IVF timed in the same job) and this task's own timing module (Task 011 D8 A). Proposal (3), the harness check, was not chosen. Target: job C3 submitted by the author on 2026-10-28, for the IWBDR-6 paper (Task 010). In progress: Phase 1 drafted.
+**Status:** Approved 2026-10-27: option A, with proposals (1) and (2) of the update below (wider efSearch grid, IVF timed in the same job) and this task's own timing module (Task 011 D8 A). Proposal (3), the harness check, was not chosen. Target: job C3 submitted by the author on 2026-10-28, for the IWBDR-6 paper (Task 010). Phase 1 committed by the author in `da45fdd`; Phases 2, 3.1 and 4 done 2026-10-27; 3.2 (`measurement-auditor`) in progress. Next: the author commits the code, `sync.sh push-analysis`, and submits job C3.
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit `6f9dcfd`). This task needs spec change **C14** (§20, §17, §25), routed through `update_spec_workflow.md` in Phase 1
 **Roadmap phase:** roadmap not yet generated; extends Task 008 (H8)
 **Cluster baseline:** `docs/jarvis/09_verified_environment.md`
@@ -101,10 +101,12 @@ with the index's time at each accuracy.
   before the job goes to the author, and every finding is fixed or answered.
 - [ ] The author submits the job. Claude never runs `sbatch` or `srun` for it.
 - [ ] One row per timed search, never aggregated; the warmup pass is untimed and never in the
-  timing file; at least 30 timed passes for efSearch up to 640 and the count recorded above that.
+  timing file; the timed passes of each effort follow spec v4 §17's tiers (30 at an untimed median
+  of at most 2.5 ms, 10 up to 25 ms, 3 above), and each effort's count is in the log and the sidecar.
 - [ ] Accuracy (hits under H8's tie rule) comes from the same build in the same job.
-- [ ] Each efSearch is reported by its median per-query time with the order-statistic 95%
-  interval and the minimum (`analysis.analyze.summarize`), plus the 99th percentile over queries.
+- [ ] Each effort is reported as the predictions file defines it (section 9, 2026-10-27): the
+  median over all its timed searches with a percentile-bootstrap 95% interval over queries, the
+  minimum, and the 99th percentile over per-query medians.
 - [ ] Keys under `ann.time.` are generated, and `make_results_tex --check` lists none as undefined.
 - [ ] No sentence, key, label or file calls the index pgvector, and the threats say what was timed:
   one core, one query per call, FAISS as a library, no database.
@@ -120,30 +122,39 @@ with the index's time at each accuracy.
   efConstruction = 64, the 10^6-nominal corpus (999,000 rows) added in stored order in shard-sized
   batches. Built in the job on all local cores. The graph hash is recorded. An x86 build may differ
   from the laptop's because SIMD widths change rounding, so no equality with the laptop is required.
-- **Grid.** efSearch {10, 20, 40, 80, 160, 320, 640} (H8's grid, `config.ANN_HNSW_EF_SEARCH`) plus
-  {1,280, 2,560, 5,120}, so the curve reaches past the GPU scan's time.
-- **Search.** k = 10, one query per call, `faiss.omp_set_num_threads(1)`, the process pinned with
-  `os.sched_setaffinity` to one core on the GPU's NUMA node after the build, memory bound to that
-  node by `numactl --membind`.
+- **Grid.** `config.ANN_TIME_EF_SEARCH`: H8's grid, ANN-Benchmarks' grid and {1,280, 2,560, 5,120},
+  15 values; `config.ANN_TIME_NPROBE`: H8's nprobe grid plus {256, 512, 1,000}, 11 values, the last
+  an exhaustive scan.
+- **Search.** k = 10, one query per call, `faiss.omp_set_num_threads(1)`, the searching thread
+  pinned with `os.sched_setaffinity` to the last core on the GPU's NUMA node after the builds and
+  gates (core 0 carries most housekeeping), memory bound to that node by `numactl --membind`,
+  `OMP_WAIT_POLICY=PASSIVE`, and the inherited OpenMP, BLAS, FAISS and Python variables cleared.
 - **Clock.** `time.perf_counter_ns` (CLOCK_MONOTONIC on Linux) around `index.search` alone. The
   Python binding's cost is measured on its own: 30 timed calls of a one-row `IndexFlatIP` search,
   written to a calibration file, the analogue of the launch constant (spec v2 §17).
-- **Warmup and order.** One untimed pass of every query at every efSearch, which also records
-  accuracy. Then timed passes with efSearch interleaved inside each pass and queries in stored
-  order: 30 passes up to efSearch 640, 10 above.
+- **Warmup and order.** One untimed pass of every query at every effort, which also records
+  accuracy, and 10 untimed calls of the timed path per effort just before the first timed pass.
+  Then timed passes with efforts interleaved inside each pass and queries in stored order, with
+  spec v4 §17's tiers. Python's garbage collector is off during the null calls and the timed passes.
 - **Inputs on JARVIS.** `data/shards/` (5.7 GB, ten FP32 shards, the queries, the manifest) and
   `results/offline/oracle_rows1000000_top100.{npz,json}` (tracked). The job checks the manifest's
   hashes before building.
-- **Python on JARVIS.** `uv` installed in `$HOME` with the official installer (outbound HTTPS works
-  from the login node, `09_verified_environment.md`), `uv sync --project analysis --frozen` on the
-  login node, and in the job `uv run --project analysis --frozen --offline`. FAISS's x86 wheel picks
-  its AVX-512 or AVX2 build at load. `faiss.get_compile_options()` is recorded.
+- **Python on JARVIS.** Not `uv`, which hangs on the GPFS home (Phase 4.1). `sync.sh setup-python`
+  installs python-build-standalone CPython 3.12.9 (sha256-checked) and `analysis/.venv` with the
+  exact wheels of `analysis/uv.lock` (`pip --require-hashes`). The job runs `analysis/.venv/bin/python
+  -E` directly, checks the venv's versions against `analysis/requirements-jarvis.txt` (environment
+  markers evaluated), and records FAISS's compile options and every installed package.
+- **Identity.** `sync.sh push-analysis` writes `ANALYSIS_INFO` (the commit, "-dirty" if the code, the
+  job script, `docs/spec/` or an input is uncommitted) and `ANALYSIS_SHA256` (every pushed file); the
+  job refuses a missing or dirty stamp and runs `sha256sum -c` on the list.
 
 ### Non-Functional
 
-- Job C3: `--partition=gpu-h100sxm --gres=gpu:1 --cpus-per-task=64 --mem=64G --time=01:30:00`.
-  All 64 cores, as in C1, so that no neighbour shares the node's memory system while it runs.
-- Nothing heavy on the login node: `uv sync` and a `python -c "import faiss"` check only.
+- Job C3: `--partition=gpu-h100sxm --gres=gpu:1 --cpus-per-task=64 --mem=96G --time=04:00:00`.
+  All 64 cores, as in C1, so that no neighbour shares the node's memory system while it runs. The
+  audit's estimate is 1.5 to 2.1 hours, most of it IVF at 256 to 1,000 lists (one core scans 10^6
+  FP32 rows in about 415 ms in C1).
+- Nothing heavy on the login node: downloads, `pip install` of wheels and an import check only.
 
 ### Technical Constraints
 
@@ -164,10 +175,16 @@ with the index's time at each accuracy.
 
 | File | One row per | Columns |
 |---|---|---|
-| `results/<stamp>_c3hnsw_h100.csv` | timed search | `timestamp, git_commit, job_id, hostname, cpu_model, search_cpu, cpus_allowed, library_version, graph_sha256, m, ef_construction, k, ef_search, rep, query, search_ns` |
-| `results/<stamp>_c3acc_h100.csv` | (efSearch, query) of the untimed pass | `timestamp, git_commit, job_id, hostname, graph_sha256, ef_search, query, tol_hits, strict_hits, ndis` |
-| `results/<stamp>_c3cal_h100.csv` | timed null call | `timestamp, git_commit, job_id, hostname, search_cpu, rep, null_ns` |
-| `results/<stamp>_c3hnsw_h100.json` | job | library build options, input hashes, grid, repetition counts, build seconds (context) |
+| `results/<stamp>_c3hnsw_h100.csv` | timed search | `family, effort, rep, query, search_ns` |
+| `results/<stamp>_c3acc_h100.csv` | (family, effort, query) of the untimed pass | `family, effort, query, tol_hits, strict_hits, ndis, coarse_ndis` |
+| `results/<stamp>_c3cal_h100.csv` | timed null call | `rep, call, null_ns` |
+| `results/<stamp>_c3hnsw_h100.json` | job | everything constant over the job (spec v4 §17 as amended 2026-10-27): commit, job, host, CPU model, search core and its frequency policy before and after, cores allowed, bind command, library build options, every installed package, input and shard hashes, each index's parameters, identity hash and gate, grids, each effort's pass-rule input and pass count, build seconds (context) |
+
+The kinds keep the node-type suffix `_h100` of the other results files although they hold CPU times;
+readers, figures and the paper say "one CPU core". The column tuples move to `config.py` beside
+`RESULTS_COLUMNS` when the readers are written (Phase 5). A cross-check for the readers: IVF at
+1,000 lists scans every row on one core, so its median should be near C1's `cpu_simd_omp` fp32 at
+one thread and 10^6 rows (about 415 ms on g011); a large gap points at the core or the binding.
 
 The GPU results schema of spec v2 §17 is untouched.
 
@@ -212,9 +229,10 @@ def run(rows: int, search_cpu: int, out_dir: Path) -> None:
 ```
 
 **New `jobs/c3_hnsw_time.sbatch`.** The provenance, cpuset and NUMA binding sections of
-`jobs/c1_sweep.sbatch` as they are; the first GPU-local core is passed as `--search-cpu`; then
-`numactl --physcpubind=$LOCAL_CPUS --membind=$NODE uv run --project analysis --frozen --offline
-python -m analysis.time_ann --rows 1000000 --search-cpu $FIRST_LOCAL --out results`.
+`jobs/c1_sweep.sbatch`; the identity and venv checks; the last GPU-local core passed as
+`--search-cpu`; then `numactl --physcpubind=$LOCAL_CPUS --membind=$NODE analysis/.venv/bin/python -E
+-m analysis.time_ann --rows 1000000 --stamp $STAMP --search-cpu $SEARCH_CPU --out-dir results
+--require-clean`.
 
 **Modified:** `analysis/config.py` (`ANN_TIME_EF_SEARCH`, `ANN_TIME_REPS_CHEAP = 30`,
 `ANN_TIME_REPS_COSTLY = 10`); `analysis/ann_faiss.py` (`search_raw`); `analysis/load_results.py`
@@ -246,21 +264,62 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
 
 ### Phase 2: The timing module
 
-- [ ] **2.1** `analysis/time_ann.py`, `config.py`, `ann_faiss.search_raw`.
-- [ ] **2.2** A short run on the laptop at 10^5 into the scratchpad (never `results/`) to exercise
-  every path, and to give the readers a file to read.
+- [x] **2.1** `analysis/time_ann.py`, `config.py`, `ann_faiss.search_raw`. ✓ 2026-10-27, on the
+  author's "proceed". `analysis/time_ann.py` (new); `analysis/ann_faiss.py` (`set_effort` and
+  `search_raw` on both index classes, `IvfIndex.content_sha256`, `NullIndex`); `analysis/study_ann.py`
+  (`Built.index`, so that C3 reuses H8's builders, gate and scoring unchanged); `analysis/config.py`
+  (`ANN_TIME_*`: the 15 efSearch and 11 nprobe values, the pass tiers 30/10/3 at 2.5 and 25 ms, the
+  null calls). Per-row provenance moved to the sidecar to keep the per-search file near 12 MB instead
+  of about 110 MB; recorded as a dated amendment to C14 (`spec_v4_delta.md` §17, `spec_changelog.md`).
+  ruff, `ruff format --check` and strict mypy clean on 21 files.
+- [x] **2.2** A short run on the laptop at 10^5 into the scratchpad (never `results/`) to exercise
+  every path, and to give the readers a file to read. ✓ 2026-10-27, `--passes-cap 2`, 4 min: both
+  gates passed; every one of the 26 efforts ran; 52,000 timed rows, 26,000 accuracy rows, 30,000 null
+  calls (median 1.4 µs); the HNSW graph hash `9799497f640c46e1` equals Task 008's 10^5 pilot, so C3
+  builds H8's index A exactly; IVF at nprobe 1,000 (every list) misses no query. Files kept in the
+  session scratchpad for Phase 5.
 
 ### Phase 3: The job script
 
-- [ ] **3.1** `jobs/c3_hnsw_time.sbatch` from C1's binding block.
-- [ ] **3.2** `measurement-auditor` on the script and the module; fix or answer every finding.
+- [x] **3.1** `jobs/c3_hnsw_time.sbatch` from C1's binding block. ✓ 2026-10-27: provenance, the
+  GPU's NUMA node from `nvidia-smi` and sysfs, `numactl --physcpubind=<local cores> --membind=<node>`,
+  the first local core passed as `--search-cpu`; refuses a missing or dirty `ANALYSIS_INFO` and a
+  missing venv; 64 cores, 96 GB, 2 h 30 min (my estimate of the run is 45 to 70 minutes).
+- [x] **3.2** `measurement-auditor` on the script and the module; fix or answer every finding.
+  ✓ 2026-10-27: 19 findings, one blocking. Clock, warmup, threads, pinning, accuracy pairing and file
+  handling passed. Fixed: the identity tied to the files (`ANALYSIS_SHA256` and `sha256sum -c`; the
+  old stamp removed first; `--delete` for `analysis/`; `docs/spec/` and the inputs in the dirty
+  check); the venv checked against the pushed requirements; the last local core instead of core 0,
+  with its governor, frequency and interrupt count logged before and after; `--time=04:00:00`; the
+  calibration written as soon as it exists; the null calls with the garbage collector off; 10 raw
+  warmup calls per effort; the pass counts printed; the pin worded as the searching thread's and
+  `OMP_WAIT_POLICY=PASSIVE`; the inherited environment logged and cleared, Python run with `-E`;
+  manifest, shard and oracle hashes, the bind command, the huge-page policy and every installed
+  package in the sidecar; files published with `os.link` so that no name is ever overwritten; the
+  comment's "one machine" changed to the node type; this task brought in line with spec v4 §17; the
+  median of H8 (c), the node and the per-call work inside the clock defined in the predictions file
+  (section 9, 2026-10-27). Answered, not changed: the `_h100` suffix and the column tuples' home
+  (section 9 above), FAISS's per-call work (the threats sentence), the nprobe-1,000 cross-check
+  (section 9 above). **The blocking finding is the author's:** C14's approval and the commit of the
+  predictions file before submission; `push-analysis` now marks the push dirty until `docs/spec/` is
+  committed, and the job refuses a dirty push.
 
 ### Phase 4: JARVIS environment (Claude may run; no job)
 
-- [ ] **4.1** Install `uv` in `$HOME`; `uv sync --project analysis --frozen`; `import faiss` on the
-  login node prints the version and its compile options. Record in `09_verified_environment.md`.
-- [ ] **4.2** Push `analysis/`, `data/shards/` and the oracle files (jarvis-sync extension); check
-  the manifest's hashes remotely.
+- [x] **4.1** Python on JARVIS and the import check; recorded in `09_verified_environment.md`.
+  ✓ 2026-10-27, **not with `uv`**: `uv` 0.6.6 hung on the GPFS home (an extraction thread blocked; the
+  process became an unkillable zombie holding its lock), reproduced twice. Instead
+  `sync.sh setup-python`: python-build-standalone CPython 3.12.9 (sha256-checked) in
+  `~/.local/cpython-3.12.9`, `~/cs801c/analysis/.venv`, and the exact wheels of `analysis/uv.lock`
+  through `pip --require-hashes --only-binary :all:`. The import check prints python 3.12.9, numpy
+  2.5.3, faiss 1.15.1, `OPTIMIZE DD AVX2 AVX512 AVX512_SPR AVX512_VPOPCNT`.
+- [x] **4.2** Push `analysis/`, `data/shards/` and the oracle files (jarvis-sync extension); check
+  the manifest's hashes remotely. ✓ 2026-10-27: `sync.sh push-analysis` (new; documented in the
+  skill) sent the code, 5.8 GB of shards, `query_sample.json` and the 10^6 oracle, and wrote
+  `ANALYSIS_INFO`. The shard hashes are checked by the job itself against the manifest before any
+  build (`time_ann.verify_shards`), so the login node did not hash 5.8 GB. The push was made from
+  uncommitted code (`git=da45fdd-dirty`), so 👤 the author commits and pushes once more before
+  submitting; the job refuses a dirty stamp.
 
 ### Phase 5: Readers, keys and figure
 

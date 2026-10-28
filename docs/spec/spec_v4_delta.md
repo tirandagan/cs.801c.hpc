@@ -1,7 +1,8 @@
 # Exact Embedding Search on GPUs: Benchmark Specification, version 4
 
-**Status:** drafted 2026-10-27 for changes C14 and C15; not yet approved or committed. Read together
-with v2 and v3, it will be the source of truth for the IWBDR-6 paper and the final.
+**Status:** approved by the author on 2026-10-27 (changes C14 and C15, with the amendment of §17 of
+the same day). Read together with v2 and v3, it is the source of truth for the IWBDR-6 paper and the
+final.
 **Amends:** `spec_v3_delta.md` and `spec_v2.md`, which stay beside this file unchanged. v1 also stays.
 **Change log:** `spec_changelog.md` (C14, C15).
 **Why it changed:** on 2026-10-27 the author called the index's time per query "a critical metric"
@@ -48,20 +49,31 @@ immutable file; none is written in the GPU results schema.
 
 | File | One row per | Columns |
 |---|---|---|
-| `results/<stamp>_c3hnsw_h100.csv` | timed search | `timestamp, git_commit, job_id, hostname, cpu_model, search_cpu, cpus_allowed, library_version, family, graph_sha256, m, ef_construction, nlist, k, effort_name, effort, rep, query, search_ns` |
-| `results/<stamp>_c3acc_h100.csv` | (family, effort, query) of the untimed pass | `timestamp, git_commit, job_id, hostname, family, graph_sha256, effort_name, effort, query, tol_hits, strict_hits, ndis, coarse_ndis` |
-| `results/<stamp>_c3cal_h100.csv` | timed null call | `timestamp, git_commit, job_id, hostname, search_cpu, rep, null_ns` |
+| `results/<stamp>_c3hnsw_h100.csv` | timed search | `family, effort, rep, query, search_ns` |
+| `results/<stamp>_c3acc_h100.csv` | (family, effort, query) of the untimed pass | `family, effort, query, tol_hits, strict_hits, ndis, coarse_ndis` |
+| `results/<stamp>_c3cal_h100.csv` | timed null call | `rep, call, null_ns` |
 
-A sidecar `results/<stamp>_c3hnsw_h100.json` records the library's build options, the input hashes,
-the grids, the repetition counts and the build seconds (context only).
+A sidecar `results/<stamp>_c3hnsw_h100.json` records everything that is constant over the job: the
+timestamp, the analysis commit, the job id, the host, the CPU model, the pinned core and the cores
+allowed, the library's version and build options, each index's parameters, identity hash (the HNSW
+graph; the IVF centroids and list sizes) and gate result, the input hashes, the grids, each effort's
+untimed median and pass count, and the build seconds (context only).
 
 **Clock and repetitions.** `time.perf_counter_ns` (CLOCK_MONOTONIC on Linux) around the library's
-search call alone, one query per call, one FAISS thread, the process pinned to one core of the GPU's
-NUMA node. One untimed pass of every query at every effort first, which also records accuracy. Then
-timed passes, efforts interleaved within each pass, queries in stored order: 30 passes for every
-effort whose untimed median is at most 2.5 ms, 10 above, and fewer only where the run header says so.
-The cost of the Python binding is measured on its own as the analogue of the launch constant.
-Summaries are those of v2 §17: the median with its order-statistic 95% interval, and the minimum.
+search call alone, one query per call, one FAISS thread, the searching thread pinned to the last core
+of the GPU's NUMA node, Python's garbage collector off. One untimed pass of every query at every
+effort first, which also records accuracy, and 10 untimed calls of the timed path per effort just
+before the first timed pass. Then timed passes, efforts interleaved within each pass, queries in
+stored order: 30 passes for every effort whose untimed median is at most 2.5 ms, 10 up to 25 ms, and
+3 above 25 ms (efSearch 5,120 and the largest nprobe values may fall there); the sidecar records
+each effort's count. The cost of the call itself is measured on its own, 30 passes of 1,000 calls
+to an index of one vector, as the analogue of the launch constant. Summaries are those of v2 §17:
+the median with its order-statistic 95% interval, and the minimum.
+
+*Amended 2026-10-27, before job C3 existed* (change log, C14): the first draft put the job's
+provenance in every row. At about 580,000 timed searches that file would be near 110 MB, over the
+100 MB a file may have on the repository's host, so the constant columns moved to the sidecar. The
+third tier of 3 passes was added so that the job stays within its time limit.
 
 ---
 

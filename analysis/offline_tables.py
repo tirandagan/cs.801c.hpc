@@ -55,6 +55,7 @@ WINDOW_QUERY_COLUMNS: Final[Mapping[str, str]] = {
     "query": "int64",
     "w_cert_counted": "int64",
     "w_needed": "int64",
+    "recall_r1": "float64",  # the 8-bit scan's own top K, before any rescoring
 }
 COMPRESS_COLUMNS: Final[Mapping[str, str]] = {
     "eps": "float64",
@@ -66,6 +67,20 @@ SZ_COLUMNS: Final[Mapping[str, str]] = {
     "compressor": "string",
     "max_abs_err": "float64",
     "ratio_vs_fp32": "float64",
+}
+ANN_COLUMNS: Final[Mapping[str, str]] = {
+    "corpus_rows": "int64",
+    "family": "string",
+    "build": "string",
+    "effort_name": "string",
+    "effort": "int64",
+    "is_default": "int64",
+    "queries": "int64",
+    "recall_tol": "float64",
+    "recall_strict": "float64",
+    "miss_queries_tol": "int64",
+    "worst_recall_tol": "float64",
+    "vectors_read_median": "float64",
 }
 
 # The codes of the window study: "the 8-bit code" is the primary code (one
@@ -212,6 +227,15 @@ def sz_summary(nominal_rows: int) -> Table:
     return read_table(
         _offline(f"compress_sz_rows{nominal_rows:07d}_summary.csv"), SZ_COLUMNS
     )
+
+
+def ann_summary_path(nominal_rows: int) -> Path:
+    return _offline(f"ann_rows{nominal_rows:07d}_summary.csv")
+
+
+def ann_summary(nominal_rows: int) -> Table:
+    """H8: one row per (index part, search effort), exhaustive control rows included."""
+    return read_table(ann_summary_path(nominal_rows), ANN_COLUMNS)
 
 
 def code_family(bits: int) -> str:

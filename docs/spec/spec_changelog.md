@@ -11,7 +11,7 @@ On 2026-10-06 the files were renamed when `ai_docs/docs/tiran_project/` became `
 | v1 | `spec_v1.md` | commit `26ede37`, moved in `c38324a` | superseded for the midterm; kept as the record of the original design |
 | v2 | `spec_v2.md` | 2026-10-04 | current, and the base that v3 amends |
 | v3 | `spec_v3_delta.md` | approved 2026-10-05 | current, as a delta over v2: §1, §16, §20 and §25 change, the rest is read from v2 |
-| v4 | `spec_v4_delta.md` | drafted 2026-10-27, not yet approved | a delta over v3: §16, §17, §20 and §25 change (C14, C15) |
+| v4 | `spec_v4_delta.md` | approved 2026-10-27 | current, as a delta over v3: §16, §17, §20 and §25 change (C14, C15) |
 
 ## v1 → v2 (2026-10-04)
 
@@ -75,6 +75,14 @@ C16 onwards and are not part of v4.
 | C14 | 🟡 | §16, §17, §20, §25 | §16, §17, §20, §25 | The index comparator of C13 is also timed: build A of the HNSW index and the IVF-Flat index, rebuilt in job C3 on a `gpu-h100sxm` node, searched on one core of the GPU's NUMA node, one query per call. Three results file kinds are added; the efSearch grid is widened to H8's, ANN-Benchmarks' and the window check's efforts, and nprobe to 1,000. H8 gains clause (c) | A reader's first question is what the index costs at each accuracy, on the machine whose GPU ran the scan. The laptop times of the window-check note span two machines and are not paper numbers | `../research/2026-10-27_hnsw_window_check/README.md`; `../research/2026-10-27_hnsw_benchmark_search/README.md` §2, §7; `midterm_predictions.md` H8 (c) |
 | C15 | 🟡 | §16, §25 | §16, §25 | H10 added: the certified window measured at K ∈ {1, 2, 5, 10, 20, 50, 100} on the 10^4, 10^5 and 10^6 corpora, against the model W_cert ≈ K·e^{2δλ} of `midterm_predictions.md` §5, with a capacity table for a fixed-size buffer | The author asked whether W ≈ r·K holds ("9.5 × K" at K = 10). The recorded K = 10 and K = 100 summaries suggest it does at the median; a rule needs more K, more N and a per-query test of the model | `../../results/offline/window_rows1000000_chosen_summary.csv`; `midterm_predictions.md` §5, H10 |
 
+**Amendment to C14, 2026-10-27, before job C3 existed.** Two details of §17 changed while Task 009
+was built; no prediction, threshold or grid changed. (1) The per-search file keeps only the columns
+that vary (`family, effort, rep, query, search_ns`) and the job's provenance moved to the sidecar,
+because with the provenance in every row the file would be about 110 MB, over the repository host's
+100 MB limit; the accuracy and null-call files follow suit. (2) Efforts whose untimed median is above
+25 ms get 3 timed passes instead of 10, recorded per effort in the sidecar, so that the IVF searches
+of 256 to 1,000 lists fit the job's time limit.
+
 **Gate for C14 and C15.** Neither changes a file under `src/`, `include/`, `Makefile` or `jobs/c0`
 to `c2`, so the binary that ran C1 is unchanged and the `make` and `--validate` gate is not
 applicable. `ruff` and `mypy` on `analysis/` are the gates that apply, inside the two tasks. C14 adds
@@ -83,8 +91,9 @@ applicable. `ruff` and `mypy` on `analysis/` are the gates that apply, inside th
 **Baselines.** No timing-relevant requirement of the GPU benchmark changes, so no experiment
 baseline goes stale. No column of the results CSV changes.
 
-**Status.** Drafted 2026-10-27. Both changes need the author's approval, and their predictions
-(H8 (c), H10) must be committed before the data they judge exists: H8 (c) before job C3 is
-submitted, H10 before the window study runs at the new K. The branch `spec-update/2026-10-27` is not
-created, because other sessions have uncommitted work in the same tree; the commits go to `main`
-with the prefixes `spec-v4 C14:` and `spec-v4 C15:` on the author's word.
+**Status.** Approved by the author on 2026-10-27 ("approve C14 and C15"), after the amendment of
+§17 and the clarifications of H8 (c) in the predictions file's section 9. The predictions (H8 (c),
+H10) were first committed in `da45fdd` and their clarifications with this approval, all before job
+C3 was submitted and before the window study ran at the new K. The branch `spec-update/2026-10-27`
+was not created, because other sessions had uncommitted work in the same tree, and the changes went
+to `main` in the author's commits rather than one commit per change.

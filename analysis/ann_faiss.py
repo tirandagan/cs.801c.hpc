@@ -171,6 +171,20 @@ class HnswIndex:
         """Every stored vector scored: the instrument check. Reads all of them."""
         return _search_one(self._storage, None, _query(query, self._dims), k, 0)
 
+    def set_effort(self, ef_search: int) -> None:
+        """efSearch for the raw searches that follow."""
+        if ef_search < 1:
+            raise ValueError(f"efSearch = {ef_search} is below 1")
+        self._index.hnsw.efSearch = ef_search
+
+    def search_raw(self, query: npt.NDArray[np.float32], k: int) -> None:
+        """One search and nothing else: what job C3 clocks.
+
+        The caller passes a contiguous float32 array of shape (1, dims) and
+        has checked k against efSearch; nothing is checked or counted here.
+        """
+        self._index.search(query, k)
+
     def graph_sha256(self) -> str:
         """A hash of the links, the level of every node and the entry point."""
         graph = self._index.hnsw
@@ -246,6 +260,45 @@ class IvfIndex:
             k,
             self._index.nlist,
         )
+
+    def set_effort(self, nprobe: int) -> None:
+        """nprobe for the raw searches that follow."""
+        if not 1 <= nprobe <= self._index.nlist:
+            raise ValueError(f"nprobe = {nprobe} is outside 1..{self._index.nlist}")
+        self._index.nprobe = nprobe
+
+    def search_raw(self, query: npt.NDArray[np.float32], k: int) -> None:
+        """One search and nothing else: what job C3 clocks (see HnswIndex)."""
+        self._index.search(query, k)
+
+    def content_sha256(self) -> str:
+        """A hash of the centroids and of every list's size: this build's identity."""
+        nlist = self._index.nlist
+        lists = self._index.invlists
+        if lists is None:
+            raise RuntimeError("the IVF index has no inverted lists")
+        centroids: npt.NDArray[np.float32] = self._quantizer.reconstruct_n(0, nlist)
+        sizes = np.array([lists.list_size(i) for i in range(nlist)], dtype=np.int64)
+        digest = hashlib.sha256()
+        digest.update(np.ascontiguousarray(centroids).data)
+        digest.update(sizes.data)
+        return digest.hexdigest()
+
+
+class NullIndex:
+    """One stored vector: a search call with almost no work in it.
+
+    Job C3 clocks it the way it clocks the indexes, to measure what the call
+    itself costs (the Python binding and its two output arrays).
+    """
+
+    def __init__(self, dims: int) -> None:
+        index = faiss.IndexFlatIP(dims)
+        index.add(np.zeros((1, dims), dtype=np.float32))
+        self._index = index
+
+    def search_raw(self, query: npt.NDArray[np.float32], k: int) -> None:
+        self._index.search(query, k)
 
 
 # --- Self-check ------------------------------------------------------------------

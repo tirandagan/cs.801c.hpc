@@ -6,6 +6,10 @@
 #   sync.sh all      push, then build
 #   sync.sh pull     rsync jobs/logs/ and NEW results/ files back; never overwrites a local file
 #   sync.sh status   squeue and the last day of sacct for the user (read-only SLURM queries)
+#   sync.sh push-analysis  rsync analysis/, data/shards/ and the oracle files for job C3, with
+#                          ANALYSIS_INFO (the analysis commit, "-dirty" when uncommitted)
+#   sync.sh setup-python   standalone Python 3.12.9 (sha256-checked) and a venv with the exact
+#                          wheels of analysis/uv.lock (pip --require-hashes), then an import check
 #
 # This script never submits a job. sbatch, srun, salloc, nsys and ncu are the user's
 # (CLAUDE.md, "Who runs what"). The one authorized exception, jobs/validate.sbatch, is
@@ -31,7 +35,7 @@ ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$ROOT"
 
 usage() {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
 }
 
@@ -61,6 +65,90 @@ do_push() {
     rsync -az -e "ssh $SSH_OPTS" "$info" "${HOST}:${REMOTE_DIR}/BUILD_INFO"
     rm -f "$info"
     echo "push: done"
+}
+
+# What job C3 reads besides the corpus shards: the code, the job script, its inputs.
+C3_TRACKED="analysis jobs/c3_hnsw_time.sbatch docs/spec results/offline/query_sample.json results/offline/oracle_rows1000000_top100.npz results/offline/oracle_rows1000000_top100.json"
+
+analysis_tag() {
+    # "-dirty" when the code, the job script, the spec and predictions, or an input is
+    # uncommitted: the predictions must be committed before the job they judge.
+    local head dirty
+    head=$(git rev-parse --short HEAD)
+    dirty=$(git status --porcelain -- $C3_TRACKED | head -1)
+    printf '%s%s' "$head" "${dirty:+-dirty}"
+}
+
+do_push_analysis() {
+    local tag info req sums
+    tag=$(analysis_tag)
+    info=$(mktemp); req=$(mktemp); sums=$(mktemp)
+    printf 'git=%s\npushed=%s\n' "$tag" "$(date -Iseconds)" > "$info"
+    echo "push-analysis: analysis/, data/shards/, oracle files -> ${HOST}:${REMOTE_DIR}  (git=${tag})"
+    case "$tag" in
+        *-dirty)
+            echo "push-analysis: WARNING uncommitted changes under: $C3_TRACKED"
+            echo "               Job C3 refuses to run on them: commit, then push-analysis again." ;;
+    esac
+    # The old stamp goes first, so that a failed push never leaves new files under it.
+    ssh $SSH_OPTS "$HOST" "rm -f ${REMOTE_DIR}/ANALYSIS_INFO ${REMOTE_DIR}/ANALYSIS_SHA256"
+    rsync -az --delete -e "ssh $SSH_OPTS" -R \
+        --exclude '.venv/' --exclude '__pycache__/' --exclude '.mypy_cache/' --exclude '.ruff_cache/' \
+        analysis "${HOST}:${REMOTE_DIR}/"
+    rsync -az -e "ssh $SSH_OPTS" -R \
+        jobs/c3_hnsw_time.sbatch results/offline/query_sample.json \
+        results/offline/oracle_rows1000000_top100.npz results/offline/oracle_rows1000000_top100.json \
+        "${HOST}:${REMOTE_DIR}/"
+    # 5.7 GB once; later pushes send only what changed. --partial resumes a broken transfer.
+    rsync -a --partial -e "ssh $SSH_OPTS" -R data/shards "${HOST}:${REMOTE_DIR}/"
+    export_requirements "$req"
+    rsync -az -e "ssh $SSH_OPTS" "$req" "${HOST}:${REMOTE_DIR}/analysis/requirements-jarvis.txt"
+    # The job checks every pushed file against this list (sha256sum -c).
+    shasum -a 256 analysis/*.py analysis/pyproject.toml analysis/uv.lock jobs/c3_hnsw_time.sbatch \
+        results/offline/query_sample.json results/offline/oracle_rows1000000_top100.npz \
+        results/offline/oracle_rows1000000_top100.json data/shards/manifest.json > "$sums"
+    printf '%s  analysis/requirements-jarvis.txt\n' "$(shasum -a 256 "$req" | cut -c1-64)" >> "$sums"
+    rsync -az -e "ssh $SSH_OPTS" "$sums" "${HOST}:${REMOTE_DIR}/ANALYSIS_SHA256"
+    rsync -az -e "ssh $SSH_OPTS" "$info" "${HOST}:${REMOTE_DIR}/ANALYSIS_INFO"
+    rm -f "$info" "$req" "$sums"
+    echo "push-analysis: done"
+}
+
+# Python on JARVIS without uv: uv 0.6.6 hung on the GPFS home (2026-10-27; its extraction thread
+# blocked and the process could not be killed), while curl, tar and pip work. So the interpreter is
+# the standalone build uv itself would install, checked against its published sha256, and the
+# packages are the exact versions and hashes of analysis/uv.lock, installed by pip.
+PBS_URL='https://github.com/astral-sh/python-build-standalone/releases/download/20250311/cpython-3.12.9%2B20250311-x86_64-unknown-linux-gnu-install_only.tar.gz'
+PY_HOME='$HOME/.local/cpython-3.12.9'
+
+export_requirements() {
+    # The lock's runtime packages, with hashes, for pip --require-hashes on JARVIS.
+    local out=$1
+    uv export --project analysis --frozen --no-dev --no-emit-project --format requirements-txt -o "$out" >/dev/null
+}
+
+do_setup_python() {
+    # Login node: downloads and unpacks into $HOME, installs wheels only (--only-binary),
+    # never edits the shell profile, compiles nothing.
+    local req
+    req=$(mktemp)
+    export_requirements "$req"
+    rsync -az -e "ssh $SSH_OPTS" "$req" "${HOST}:${REMOTE_DIR}/analysis/requirements-jarvis.txt"
+    rm -f "$req"
+    ssh $SSH_OPTS "$HOST" "set -e
+        if [ ! -x ${PY_HOME}/bin/python3.12 ]; then
+            tmp=\$(mktemp -d)
+            curl -sSLf -m 300 -o \$tmp/py.tgz '${PBS_URL}'
+            curl -sSLf -m 60 -o \$tmp/py.sha '${PBS_URL}.sha256'
+            [ \"\$(cut -c1-64 \$tmp/py.sha)\" = \"\$(sha256sum \$tmp/py.tgz | cut -c1-64)\" ] || { echo 'checksum mismatch'; exit 1; }
+            mkdir -p ${PY_HOME} && tar -xzf \$tmp/py.tgz -C ${PY_HOME} --strip-components=1
+            rm -rf \$tmp
+        fi
+        cd ${REMOTE_DIR}
+        [ -x analysis/.venv/bin/python ] || ${PY_HOME}/bin/python3.12 -m venv analysis/.venv
+        analysis/.venv/bin/python -m pip install --quiet --disable-pip-version-check --no-deps \\
+            --require-hashes --only-binary :all: -r analysis/requirements-jarvis.txt
+        analysis/.venv/bin/python -c 'import sys, numpy, faiss; print(\"python\", sys.version.split()[0], \"numpy\", numpy.__version__, \"faiss\", faiss.__version__); print(\"faiss_compile_options\", faiss.get_compile_options())'"
 }
 
 do_build() {
@@ -110,5 +198,7 @@ case "${1:-}" in
     all)    do_push; do_build ;;
     pull)   do_pull ;;
     status) do_status ;;
+    push-analysis) do_push_analysis ;;
+    setup-python)  do_setup_python ;;
     *)      usage ;;
 esac

@@ -190,6 +190,19 @@ Deviation of a measurement from the model: D = (T_measured − T_model) / T_mode
   The held-out queries are corpus rows, usually the easy case for an index, so the share is not
   generalised to other queries in either direction.
 
+**H8 observed at 10^6, added 2026-10-27 after the run.** H8 was committed first (`0fff431`,
+2026-10-05). Laptop, FAISS 1.15.1, 999,000 rows, 1,000 queries; every gate passed. Sources:
+`results/offline/VERDICT_H8.md` and `ann_rows1000000_{hnsw_a,hnsw_b,ivf,summary}.*`.
+
+| Clause | Registered test | Build A | Build B | Verdict |
+|---|---|---|---|---|
+| (a) | ≥ 10% of queries miss at efSearch 40; recall floor 0.90 | 411 of 1,000 (Wilson 38.1% to 44.2%), recall 0.9031 | 415 (38.5% to 44.6%), recall **0.8974** | **Invalid** (build B below the floor) |
+| (b) | some query misses at every efSearch on the grid | fewest 105, at 640 | fewest 103, at 640 | **Holds** |
+
+Reported with no threshold: mean recall 0.999 is not reached on the grid; IVF-Flat misses on 829
+queries at nprobe 1 and 132 at nprobe 128. How papers report the invalid clause is the disclosed
+departure of section 9, 2026-10-27.
+
 ### H8, clause (c): time per query on the node that ran the scan (added 2026-10-27, spec v4 C14)
 
 - **Data:** job C3 on one `gpu-h100sxm` node. Build A of H8 (FAISS `IndexHNSWFlat`, inner product,
@@ -500,3 +513,41 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     (W_cert/K 3.1, 8.3, 9.4); at K = 100 they are 331.5, 637 and 765 (3.3, 6.4, 7.7). The median λ
     is 27.0 at K = 10 and 27.05 at K = 100, and the median δ is 0.0216, so the model at the medians
     gives 32 and 321. No per-query λ and no K other than 10 and 100 had been computed.
+- **2026-10-27. H8 (a): a disclosed departure from the registered consequence, decided by the author
+  after the 10^6 result was seen.** No threshold, floor, grid or verdict changes.
+  - *What was registered.* "If mean recall at efSearch = 40 is below 0.90 in either build, the build
+    is re-examined (metric, parameters, row mapping) and (a) is reported as invalid", and "If the gate
+    fails, or (a) is refuted or invalid: the paper carries one sentence in its threats and no result
+    paragraph."
+  - *What happened* (`../../results/offline/VERDICT_H8.md`). Build A: 411 of 1,000 queries miss at
+    efSearch 40 (Wilson 38.1% to 44.2%), mean recall 0.9031. Build B: 415 miss (38.5% to 44.6%), mean
+    recall 0.8974, below the floor. So (a) is **invalid**, and it stays invalid. (b) holds in both
+    builds. The re-examination found the metric, the parameters and build B's row map as registered:
+    both sidecars, and a gate that searched each index's own stored vectors through its row map with
+    no query differing by row identity (Task 008, Phase 3.2).
+  - *The departure,* decided by the author on 2026-10-27 ("go with option 2"): the consequence clause
+    is not followed. A paper may carry a result paragraph on H8 on five conditions. (1) It says that
+    H8 (a) was registered and was voided by its own registered recall floor, and gives build B's
+    recall and the floor. (2) It reports the re-examination and what it found. (3) The miss shares
+    of both builds are shown as observed numbers and labelled as not a registered verdict. (4) H8 (b)
+    is stated as registered. (5) No sentence says that (a) holds, and the keys say "invalid".
+  - *Reason.* The floor applies rule 5 to recall: it exists to catch a broken instrument. The
+    re-examination shows the instrument as registered, so the low recall is a property of the index
+    at these parameters, not of the measurement. Leaving the observation out would hide a measured
+    property of the index; calling it a registered result would misstate the registration. This
+    entry records the departure before any text that uses it is written.
+- **2026-10-27. H8 clause (c): three clarifications before job C3, from its code review.** Written
+  before C3 was submitted; no C3 number existed. No threshold, reference time or grid changed.
+  - *Which median.* An effort's "median time per query" is the median over all of its timed searches
+    (every timed pass of every query). Its 95% interval is a percentile bootstrap over queries
+    (rule 3's 10,000 resamples and seed 810, each resample drawing 1,000 queries with replacement and
+    keeping all of their timed rows), because the passes repeat the same queries and rule 2's
+    order-statistic interval would treat repeats as independent. The 99th percentile over queries is
+    taken over each query's own median across its passes. A clause's matched effort is chosen by the
+    point median.
+  - *Which node.* "The node that ran the scan" means a node of that type, `gpu-h100sxm`. C1 ran on
+    g011; C3 may run on any node of the partition. The sidecar names the host, and the paper says
+    whether it was the same one.
+  - *What the clock holds.* FAISS's own per-call work is inside it: the Python wrapper's two output
+    arrays, and, in the HNSW search, the per-call table of visited nodes. The cost of the call alone
+    is measured on its own (the null calls) and reported beside the times, never subtracted.

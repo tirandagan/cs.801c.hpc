@@ -85,6 +85,35 @@ ANN_TIE_TOLERANCE: Final = 1e-6 + DIMS * 2.0**-24
 ANN_MISS_SHARE_THRESHOLD: Final = 0.10  # H8 (a): share of queries with a miss
 ANN_INSTRUMENT_RECALL_FLOOR: Final = 0.90  # below it the build is re-examined
 
+# Job C3: H8's indexes timed on one core (spec v4 C14; predictions file, H8 (c)).
+# H8's grid, ANN-Benchmarks' grid and the efforts the window check needed.
+ANN_TIME_EF_SEARCH: Final[tuple[int, ...]] = (
+    10,
+    20,
+    40,
+    80,
+    120,
+    160,
+    200,
+    320,
+    400,
+    600,
+    640,
+    800,
+    1_280,
+    2_560,
+    5_120,
+)
+ANN_TIME_NPROBE: Final[tuple[int, ...]] = (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1_000)
+# Timed passes per effort, set by the effort's median in the untimed pass.
+ANN_TIME_CHEAP_MS: Final = 2.5
+ANN_TIME_COSTLY_MS: Final = 25.0
+ANN_TIME_REPS_CHEAP: Final = 30  # median at most ANN_TIME_CHEAP_MS
+ANN_TIME_REPS_COSTLY: Final = 10  # at most ANN_TIME_COSTLY_MS
+ANN_TIME_REPS_COSTLIEST: Final = 3  # above it; stated in the sidecar
+ANN_TIME_NULL_CALLS: Final = 1_000  # null calls per pass of the calibration
+ANN_TIME_RAW_WARMUP: Final = 10  # untimed calls of the timed path, per effort
+
 # --- GPU measurements: files (jobs/*.sbatch) ---------------------------------
 # Every job writes results/<stamp>_<kind>_h100.csv with one stamp for all of its
 # files, and its SLURM log to results/slurm-<job id>.out. The C0 pilot

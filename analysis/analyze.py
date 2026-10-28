@@ -148,6 +148,35 @@ def wilson_interval(successes: int, count: int) -> tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
+def h8a_verdict(recall_tol: float, miss_queries: int, queries: int) -> str:
+    """H8 (a) for one build, at the default effort (predictions file, H8).
+
+    "invalid" when the build's mean recall is below the instrument floor,
+    whatever its share of queries with a miss.
+    """
+    if recall_tol < config.ANN_INSTRUMENT_RECALL_FLOOR:
+        return "invalid"
+    threshold = config.ANN_MISS_SHARE_THRESHOLD
+    if miss_queries / queries >= threshold:
+        return "holds"
+    _, upper = wilson_interval(miss_queries, queries)
+    return "refuted" if upper < threshold else "unresolved"
+
+
+def h8b_verdict(miss_queries: Sequence[int]) -> str:
+    """H8 (b) for one build, from the queries with a miss at every effort."""
+    return "holds" if all(count >= 1 for count in miss_queries) else "refuted"
+
+
+def h8_combined(verdicts: Sequence[str]) -> str:
+    """Both builds must agree; one build alone is reported as one build."""
+    if "invalid" in verdicts:
+        return "invalid"
+    if len(verdicts) == 1:
+        return f"{verdicts[0]} (one build)"
+    return verdicts[0] if len(set(verdicts)) == 1 else "unresolved (builds disagree)"
+
+
 def ratio_of_medians(
     numerator: npt.NDArray[np.float64],
     denominator: npt.NDArray[np.float64],

@@ -2,7 +2,7 @@
 
 **Complexity:** 🟡 STANDARD (sections 1, 2, 4, 6, 8, 9, 10, 11 of `python_task_template.md`; section 3 skipped, the approach was decided with the author on 2026-10-05; section 7 does not apply, the GPU results CSV is not touched)
 **Created:** 2026-10-05
-**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phases 1 and 2 are complete** (2026-10-05). **Gate opened:** the author committed H8 in `0fff431` (2026-10-05 11:47), before any index was built on corpus data, and the pilot ran after it. **Phase 3 done 2026-10-27:** H8 (a) invalid by its recall floor (build B 0.8974 < 0.90; build A holds), H8 (b) holds. Next: Phase 4 on the author's "proceed", and the author's decision on the registered consequence for the paper
+**Status:** In progress. Approved 2026-10-05 (option B). Spec change C13 was approved the same day with its gate note, and H8's thresholds were kept as written. **Phases 1 and 2 are complete** (2026-10-05). **Gate opened:** the author committed H8 in `0fff431` (2026-10-05 11:47), before any index was built on corpus data, and the pilot ran after it. **Phase 3 done 2026-10-27:** H8 (a) invalid by its recall floor (build B 0.8974 < 0.90; build A holds), H8 (b) holds. **Phases 4 and 5 done 2026-10-27** on the author's "proceed"; the author chose a disclosed departure from the registered consequence (predictions §9, 2026-10-27). Next: Phase 6, the code review, on the author's go-ahead
 **Spec baseline:** `docs/spec/spec_v3_delta.md` (approved 2026-10-05, not yet committed; a delta over v2, commit `636869a`)
 **Roadmap phase:** roadmap not yet generated; an addition to the offline study of Task 004
 **Decision record:** [dossier section 8](../literature/related_work.md) (the literature verdict), [spec change log, C13](../spec/spec_changelog.md), [predictions file, H8 and its section 9 entry](../spec/midterm_predictions.md)
@@ -409,14 +409,28 @@ runs on JARVIS. The author commits H8 and approves each gate.
 
 ### Phase 4: Numbers into the pipeline
 
-- [ ] **4.1** `ANN_COLUMNS` and `ann_summary` in `analysis/offline_tables.py`.
-- [ ] **4.2** `Inputs.ann` and `add_ann_keys` in `analysis/make_results_tex.py`; regenerate `results.tex`.
-- [ ] **4.3** "Observed" block for H8 in the predictions file, dated, after the run.
+- [x] **4.1** `ANN_COLUMNS` and `ann_summary` in `analysis/offline_tables.py`. ✓ 2026-10-27, also
+  `ann_summary_path`, and `recall_r1` added to `WINDOW_QUERY_COLUMNS` for `ann.scan8.missq`.
+- [x] **4.2** `Inputs.ann` and `add_ann_keys` in `analysis/make_results_tex.py`; regenerate `results.tex`.
+  ✓ 2026-10-27. 30 `ann.` keys: the list of section 8, plus `ann.floor`, `ann.hnsw.replicate.{recall,
+  missq, missshare, missshare.lo, missshare.hi}` and `ann.ivf.p1.missq`, which the disclosed
+  departure (predictions §9, 2026-10-27) needs to state build B's recall against the floor.
+  `ann.hnsw.r999.ndis` is left out because recall 0.999 is not reached on the grid
+  (`ann.hnsw.r999.ef` reads "not reached"). `ann.h8a.verdict` reads "Invalid". H8's verdict rules
+  moved from `study_ann.py` into `analysis/analyze.py` (`h8a_verdict`, `h8b_verdict`,
+  `h8_combined`) so that `study_ann` and `make_results_tex` use one copy; `study_ann`'s functions
+  call them and its output is unchanged. The regenerated `docs/paper/midterm/generated/results.tex`
+  differs from the tree's copy by the 30 added lines only (checked by a diff against a render to the
+  scratchpad first, because another session has that file modified).
+- [x] **4.3** "Observed" block for H8 in the predictions file, dated, after the run. ✓ 2026-10-27,
+  after H8 in section 4, beside the section 9 entry of the disclosed departure.
 
 ### Phase 5: Basic code validation (AI-only)
 
-- [ ] **5.1** `uv run --project analysis ruff check analysis/` and `uv run --project analysis mypy analysis/`.
-- [ ] **5.2** `uv run --project analysis python -m analysis.make_results_tex --check`.
+- [x] **5.1** `uv run --project analysis ruff check analysis/` and `uv run --project analysis mypy analysis/`.
+  ✓ 2026-10-27: ruff clean, `ruff format --check` clean, mypy strict clean on 20 files.
+- [x] **5.2** `uv run --project analysis python -m analysis.make_results_tex --check`. ✓ 2026-10-27:
+  216 keys defined, 142 used, 0 used but undefined (the nine `ann.` keys were the last PENDING).
 
 ### Phase 6: Comprehensive code review (on the author's go-ahead)
 
