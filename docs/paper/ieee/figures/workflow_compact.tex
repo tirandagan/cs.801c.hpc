@@ -40,7 +40,7 @@
   $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[2pt]
   \stat{Reads 1.53 GB, not 6.14 GB: \result{data.rows.n1e6} scores in
   \result{sel.scan8.n1e6.ms}\,ms$^{*}$}}
-\band{-3.72}{1.00}{win}{4\enspace Certified\\[-1pt]\phantom{4}\enspace window}{%
+\band{-3.72}{1.00}{eight}{4\enspace Certified\\[-1pt]\phantom{4}\enspace window}{%
   Keep $\tilde{s} \ge \tilde{s}_{(10)} - 2\delta$\\[6pt]
   \stat{This query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass, on the GPU
   in \result{sel.h11a.ms}\,ms$^{*}$}}
@@ -51,17 +51,17 @@
 \pgfmathsetmacro{\xcut}{(\wfThreshold-\wlo)/\wrng*3.5}
 \pgfmathsetmacro{\xkth}{(\wfKth-\wlo)/\wrng*3.5}
 \begin{scope}[shift={(5.05,-4.10)}]
-  \fill[win!16] (\xcut,0) rectangle (\xkth,0.24);
-  \node[font=\fontsize{5.6}{6.4}\selectfont, color=win, inner sep=0pt]
+  \fill[eight!22] (\xcut,0) rectangle (\xkth,0.24);
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=ink, inner sep=0pt]
         at ({(\xcut+\xkth)/2},0.12) {$2\delta$};
   \draw[rule, line width=0.5pt] (0,0) -- (3.5,0);
-  \draw[win, line width=0.7pt, dashed] (\xcut,-0.05) -- (\xcut,0.30);
+  \draw[ink, line width=0.7pt, dashed] (\xcut,-0.05) -- (\xcut,0.30);
   \foreach \v in {\wfTopACoarse,\wfTopBCoarse,\wfTopCCoarse,\wfTopDCoarse,\wfTopECoarse,
                   \wfTopFCoarse,\wfTopGCoarse,\wfTopHCoarse,\wfTopICoarse,\wfTopJCoarse} {
     \pgfmathsetmacro{\xv}{(\v-\wlo)/\wrng*3.5}
-    \fill[fp] (\xv,0.09) circle (1.0pt);
+    \fill[eight!85!black] (\xv,0.09) circle (1.0pt);
   }
-  \node[font=\fontsize{5.6}{6.4}\selectfont, color=fp, anchor=south east, inner sep=1pt]
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=eight!85!black, anchor=south east, inner sep=1pt]
         at (3.5,0.15) {top 10};
 \end{scope}
 \band{-4.90}{1.22}{fp}{5\enspace Exact\\[-1pt]\phantom{5}\enspace rescore}{%

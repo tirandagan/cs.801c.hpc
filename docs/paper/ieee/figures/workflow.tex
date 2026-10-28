@@ -39,7 +39,7 @@
 \node[bar, fill=fp,    anchor=north] at (s1.north) {1\enspace Stored embeddings};
 \node[bar, fill=eight, anchor=north] at (s2.north) {2\enspace 8-bit SZ code};
 \node[bar, fill=eight, anchor=north] at (s3.north) {3\enspace Scan every row};
-\node[bar, fill=win,   anchor=north] at (s4.north) {4\enspace Certified window};
+\node[bar, fill=eight, anchor=north] at (s4.north) {4\enspace Certified window};
 \node[bar, fill=fp,    anchor=north] at (s5.north) {5\enspace Exact rescore};
 
 % 1. Stored embeddings ---------------------------------------------------------------------
@@ -91,19 +91,19 @@
 \pgfmathsetmacro{\xcut}{(\wfThreshold-\wlo)/\wrng*2.8}
 \pgfmathsetmacro{\xkth}{(\wfKth-\wlo)/\wrng*2.8}
 \begin{scope}[shift={($(s4.west)+(5pt,-0.48cm)$)}]
-  \fill[win!14] (\xcut,0) rectangle (\xkth,0.30);
+  \fill[eight!22] (\xcut,0) rectangle (\xkth,0.30);
   \draw[rule, line width=0.6pt] (0,0) -- (2.8,0);
-  \draw[win, line width=0.8pt, dashed] (\xcut,-0.08) -- (\xcut,0.40);
+  \draw[ink, line width=0.8pt, dashed] (\xcut,-0.08) -- (\xcut,0.40);
   \foreach \v in {\wfTopACoarse,\wfTopBCoarse,\wfTopCCoarse,\wfTopDCoarse,\wfTopECoarse,
                   \wfTopFCoarse,\wfTopGCoarse,\wfTopHCoarse,\wfTopICoarse,\wfTopJCoarse} {
     \pgfmathsetmacro{\xv}{(\v-\wlo)/\wrng*2.8}
-    \fill[fp] (\xv,0.12) circle (1.15pt);
+    \fill[eight!85!black] (\xv,0.12) circle (1.15pt);
   }
   \draw[|-|, muted, line width=0.4pt] (\xcut,-0.2) -- node[below=-1.5pt,
         font=\fontsize{5.6}{6.4}\selectfont] {$2\delta$} (\xkth,-0.2);
-  \node[font=\fontsize{5.6}{6.4}\selectfont, color=win, anchor=south west,
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=ink, anchor=south west,
         inner sep=1pt] at (\xcut,0.40) {cutoff \wfThreshold};
-  \node[font=\fontsize{5.6}{6.4}\selectfont, color=fp, anchor=south east, inner sep=1pt]
+  \node[font=\fontsize{5.6}{6.4}\selectfont, color=eight!85!black, anchor=south east, inner sep=1pt]
         at (2.8,0.24) {top 10};
 \end{scope}
 \node[body] at ($(s4.west)+(5pt,-0.98cm)$) {%

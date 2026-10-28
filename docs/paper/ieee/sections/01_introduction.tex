@@ -75,7 +75,9 @@ a GPU.
   \includegraphics[width=\columnwidth]{figures/workflow_compact.pdf}
   \caption{The query on the GPU, with one real query: the held-out passage
   \textit{\wfQueryTitle}. Each band shows a sample from the data and the measured cost of
-  the step. Steps 1 and 2 show the first values of one stored passage and their 8-bit codes.
+  the step. Blue marks FP32 data and orange the 8-bit codes and the coarse scores computed
+  from them, as in Figs.~\ref{fig:time} to~\ref{fig:gpuindex}. Steps 1 and 2 show the first
+  values of one stored passage and their 8-bit codes.
   Step 4 places the query's coarse scores on a line: the ten best (dots), the cutoff
   (dashed) and the band of width $2\delta$ below the tenth, whose rows are rescored too.
   $^{*}$Median on synthetic data at $10^6$ rows; the whole query is the median over the

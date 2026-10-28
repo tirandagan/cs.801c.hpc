@@ -26,10 +26,11 @@
 \input{workflow_sample}
 \usetikzlibrary{arrows.meta,calc}
 
-% The palette of the paper's data figures (analysis/benchmark.mplstyle).
+% Colour by the precision of the data a step handles, as in the paper's data figures
+% (analysis/benchmark.mplstyle): blue for FP32, orange for the 8-bit codes and the coarse
+% scores computed from them. Their red marks HNSW, so it is not used here.
 \definecolor{fp}{HTML}{2F80D6}      % FP32
 \definecolor{eight}{HTML}{F79646}   % 8-bit
-\definecolor{win}{HTML}{A32638}     % the certified window
 \definecolor{ink}{HTML}{1F1F1F}
 \definecolor{muted}{HTML}{575757}
 \definecolor{rule}{HTML}{C8C8C8}
