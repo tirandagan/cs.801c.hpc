@@ -18,8 +18,9 @@
 // distribution, so host and device, and any two compilers, produce the same
 // bits.
 //
-// The stream generator and the query precompute are host-only and are hidden
-// from .cu translation units. That also keeps <random> out of them: with
+// The stream generator is host-only and is hidden from .cu translation units
+// (the query precompute is visible to them: src/two_stage_gpu.cu prescales each
+// query on the host). That keeps <random> out of them: with
 // -march set, libstdc++'s <random> pulls in x86 intrinsics headers, which the
 // CUDA front end has no reason to parse.
 #ifndef DATA_GEN_H
@@ -88,6 +89,27 @@ inline void counter_fill_row(std::uint32_t seed, std::uint64_t row, float* out) 
     }
 }
 
+// Query norm, computed once and reused for every candidate (spec section 11).
+// Accumulated in double so the FP32 arms all divide by the same, best value.
+// (Host code; visible to .cu files too, because the device pipeline
+// prescales each query on the host, src/two_stage_gpu.cu.)
+inline float query_norm_once(const float* query) {
+    double sum = 0.0;
+    for (int d = 0; d < DIMS; ++d) {
+        sum += static_cast<double>(query[d]) * static_cast<double>(query[d]);
+    }
+    return static_cast<float>(std::sqrt(sum));
+}
+
+// |q|_1, the factor that turns the element bound eps into the score bound.
+inline double query_l1_norm(const float* query) {
+    double sum = 0.0;
+    for (int d = 0; d < DIMS; ++d) {
+        sum += std::fabs(static_cast<double>(query[d]));
+    }
+    return sum;
+}
+
 #ifndef __CUDACC__
 
 #include <cstdio>
@@ -120,25 +142,6 @@ public:
 private:
     std::mt19937 rng_;
 };
-
-// Query norm, computed once and reused for every candidate (spec section 11).
-// Accumulated in double so the FP32 arms all divide by the same, best value.
-inline float query_norm_once(const float* query) {
-    double sum = 0.0;
-    for (int d = 0; d < DIMS; ++d) {
-        sum += static_cast<double>(query[d]) * static_cast<double>(query[d]);
-    }
-    return static_cast<float>(std::sqrt(sum));
-}
-
-// |q|_1, the factor that turns the element bound eps into the score bound.
-inline double query_l1_norm(const float* query) {
-    double sum = 0.0;
-    for (int d = 0; d < DIMS; ++d) {
-        sum += std::fabs(static_cast<double>(query[d]));
-    }
-    return sum;
-}
 
 #endif  // !__CUDACC__
 

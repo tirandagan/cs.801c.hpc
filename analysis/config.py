@@ -203,9 +203,77 @@ JOB_COLUMNS: Final[tuple[str, ...]] = (
 )  # fmt: skip
 IMPLS: Final[tuple[str, ...]] = (
     "cpu_oracle", "cpu_simd_omp", "gpu_warp", "two_stage", "gpu_shard", "gpu_tree",
+    # Task 011, WP-B: the device pipeline (job C4 onwards).
+    "two_stage_gpu", "two_stage_gpu_res", "gpu_warp_topk",
 )  # fmt: skip
 FORMATS: Final[tuple[str, ...]] = ("fp32", "int8")
 SCOPES: Final[tuple[str, ...]] = ("kernel", "resident", "streamed")
+
+# --- Job C4: files (Task 011, sections 0.5 and 9; spec C17) ------------------------
+# Two submissions, each with its own kind, as C3 and C3b: "c4" on a whole node,
+# "c4b" on one GPU. A run of kind <kind> writes, with one stamp:
+#   <stamp>_<kind>real_h100.csv  real queries, one row per (impl, query, rep), each
+#                                query clocked from its prescale to K rows on the host
+#   <stamp>_<kind>ans_h100.csv   the K rows returned, one row per (impl, query,
+#                                rank), repetition 0
+#   <stamp>_<kind>cal_h100.csv   calibration (config.CALIBRATION_COLUMNS)
+#   <stamp>_<kind>_h100.csv      the synthetic part, ordinary results rows
+# The suffix keeps "_h100" for either partition; gpu_name says which H100 (SXM or
+# NVL) ran it.
+C4_KINDS: Final = ("c4", "c4b")
+C4_REAL_SUFFIX: Final = "real"
+C4_ANSWERS_SUFFIX: Final = "ans"
+C4_CALIBRATION_SUFFIX: Final = "cal"
+# The corpus: the first 10^6 dataset rows minus the held-out queries (999,000
+# rows), the corpus of the saved exact ranking the answers are checked against.
+C4_NOMINAL_ROWS: Final = 1_000_000
+C4_REAL_IMPLS: Final[tuple[str, ...]] = (
+    "gpu_warp_topk", "two_stage_gpu_res", "two_stage_gpu", "two_stage",
+)  # fmt: skip
+# The arms with a rescore grid of `capacity` slots and a host fallback pass;
+# every other arm writes capacity 0 and fallback 0.
+C4_CAPACITY_IMPLS: Final[tuple[str, ...]] = ("two_stage_gpu_res", "two_stage_gpu")
+# answer_hash: FNV-1a 64-bit over the little-endian bytes of the K uint32 corpus
+# rows in rank order, as 16 lowercase hex digits.
+C4_HASH_PATTERN: Final = r"[0-9a-f]{16}"
+C4_REAL_COLUMNS: Final[Mapping[str, str]] = {
+    "timestamp": "string",
+    "git_commit": "string",
+    "job_id": "string",
+    "hostname": "string",
+    "gpu_name": "string",
+    "corpus": "string",
+    "impl": "string",
+    "n": "int64",
+    "k": "int64",
+    "capacity": "int64",
+    "query": "int64",
+    "rep": "int64",
+    "window_w": "int64",
+    "fallback": "int64",
+    "kth_coarse": "float64",
+    "threshold": "float64",
+    **dict.fromkeys(PHASE_COLUMNS, "float64"),
+    "answer_hash": "string",
+    # The binary's own check of the repetition: returned rows outside the
+    # lossless predicate against FP64, plus 1 if the answer changed. Nonzero
+    # anywhere fails the run.
+    "violations": "int64",
+}
+C4_ANS_COLUMNS: Final[Mapping[str, str]] = {
+    "timestamp": "string",
+    "git_commit": "string",
+    "job_id": "string",
+    "hostname": "string",
+    "corpus": "string",
+    "impl": "string",
+    "query": "int64",
+    "rank": "int64",
+    "row": "int64",
+    "score": "float64",
+}
+# Job-level columns: one value per file, and the same in both files of a run.
+C4_JOB_COLUMNS: Final[tuple[str, ...]] = ("git_commit", "job_id", "hostname", "corpus")
 
 CALIBRATION_COLUMNS: Final[Mapping[str, str]] = {
     "constant": "string",

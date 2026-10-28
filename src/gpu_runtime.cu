@@ -28,6 +28,11 @@ GpuInfo gpu_device_info(int device) {
     info.pci_domain = prop.pciDomainID;
     info.pci_bus    = prop.pciBusID;
     info.pci_device = prop.pciDeviceID;
+    info.sm_count   = prop.multiProcessorCount;
+    info.l2_bytes   = prop.l2CacheSize;
+    CUDA_CHECK(cudaDeviceGetAttribute(&info.memory_clock_khz, cudaDevAttrMemoryClockRate, device));
+    CUDA_CHECK(cudaDeviceGetAttribute(&info.memory_bus_bits, cudaDevAttrGlobalMemoryBusWidth, device));
+    CUDA_CHECK(cudaDeviceGetAttribute(&info.sm_clock_khz, cudaDevAttrClockRate, device));
 
     // Free memory is a property of the device that is current, so make it
     // current for the query and put the previous one back afterwards.

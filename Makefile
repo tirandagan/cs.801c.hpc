@@ -46,7 +46,8 @@ PROBE  = bin/device_probe
 GOLDEN = results/offline/golden_codes_cliprange.bin
 
 SRC_CPP = src/main.cpp src/cpu_oracle.cpp src/cpu_simd_omp.cpp src/two_stage.cpp
-SRC_CU  = src/gpu_runtime.cu src/gpu_warp.cu src/gpu_tree.cu src/gpu_shard.cu src/calibrate.cu
+SRC_CU  = src/gpu_runtime.cu src/gpu_warp.cu src/gpu_tree.cu src/gpu_shard.cu src/calibrate.cu \
+          src/two_stage_gpu.cu
 OBJ     = $(SRC_CPP:src/%.cpp=build/%.o) $(SRC_CU:src/%.cu=build/%.o)
 HDRS    = $(wildcard include/*.h)
 

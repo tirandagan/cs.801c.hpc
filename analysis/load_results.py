@@ -15,6 +15,9 @@ The readers refuse to guess:
   * a row reports a bound violation -> ValueError: no timing is read from a run
                                        that failed validation.
 
+Beside them it reads job C3's index timing (one CPU core) and job C4's real-data
+files (Task 011): the K rows each arm returned per query, and per-query times.
+
 A value that a well-formed file simply does not hold (a configuration that was
 not run, a calibration file that does not exist) is not an error of the file.
 Callers get ``None`` from the lookups here and raise ``NotMeasured`` where the
@@ -23,6 +26,7 @@ value was needed; it is then reported as not measured and never filled in.
 Results files are lab records. Nothing in this module writes.
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -638,3 +642,257 @@ def judging_index_timing(
             c3, None, f"C3 ({c3.stamp}) completed {when} and no C3b exists", False
         )
     return JudgedTiming(None, None, "no *_c3hnsw_h100.csv or *_c3bhnsw_h100.csv", True)
+
+
+# --- Job C4, real-data part (Task 011, sections 0.5 and 9; spec C17) ---------------
+# A run of kind "c4" (whole node) or "c4b" (one GPU) writes, with one stamp,
+# <stamp>_<kind>real_h100.csv (one row per impl, query and timed repetition) and
+# <stamp>_<kind>ans_h100.csv (the K rows each arm returned for each query,
+# repetition 0). Each run is read on its own.
+def real_kind(kind: str) -> str:
+    """The file kind of a run's per-repetition file: "c4real" or "c4breal"."""
+    if kind not in config.C4_KINDS:
+        raise ValueError(f"unknown C4 kind {kind!r}; expected {list(config.C4_KINDS)}")
+    return kind + config.C4_REAL_SUFFIX
+
+
+def answers_kind(kind: str) -> str:
+    """The file kind of a run's answers file: "c4ans" or "c4bans"."""
+    if kind not in config.C4_KINDS:
+        raise ValueError(f"unknown C4 kind {kind!r}; expected {list(config.C4_KINDS)}")
+    return kind + config.C4_ANSWERS_SUFFIX
+
+
+@dataclass(frozen=True, slots=True)
+class RealRun:
+    """The two files of one run of job C4's real-data part.
+
+    ``times`` keeps every column of config.C4_REAL_COLUMNS, one row per (impl,
+    query, rep); ``answers`` every column of config.C4_ANS_COLUMNS, one row per
+    (impl, query, rank). Coverage (which queries and repetitions each arm holds)
+    is not judged here: analysis.check_answers reports it.
+    """
+
+    kind: str  # "c4" (whole node) or "c4b" (one GPU)
+    stamp: str
+    path: Path  # <stamp>_<kind>real_h100.csv
+    answers_path: Path  # <stamp>_<kind>ans_h100.csv
+    times: pd.DataFrame
+    answers: pd.DataFrame
+    git_commit: str
+    job_id: str
+    hostname: str
+    gpu_name: str
+    corpus: str
+    n: int  # corpus rows scored per query
+    k: int
+    capacity: Mapping[str, int]  # by impl: rescore slots, 0 for arms without them
+
+    @property
+    def impls(self) -> tuple[str, ...]:
+        """The arms the run holds, in the order of config.C4_REAL_IMPLS."""
+        present = set(_texts(self.times, "impl")) | set(_texts(self.answers, "impl"))
+        return tuple(impl for impl in config.C4_REAL_IMPLS if impl in present)
+
+
+@dataclass(frozen=True, slots=True)
+class RealRunFile:
+    """Where one run's per-repetition file is, and its kind."""
+
+    kind: str  # "c4" or "c4b"
+    path: Path  # <stamp>_<kind>real_h100.csv
+
+
+@dataclass(frozen=True, slots=True)
+class RealRunsFound:
+    """Every run of job C4's real-data part in a directory, by stamp then kind."""
+
+    runs: tuple[RealRunFile, ...]  # runs whose two files hold rows
+    empty: tuple[RealRunFile, ...]  # runs whose two files hold a header and no row
+
+
+def real_run_path(results_dir: Path, stamp: str, kind: str) -> Path:
+    """The per-repetition file of a run (not checked to exist)."""
+    return results_dir / f"{stamp}{kind_tail(real_kind(kind))}"
+
+
+def real_run_paths(
+    results_dir: Path, kinds: Sequence[str] = config.C4_KINDS
+) -> RealRunsFound:
+    """Every run of the given kinds. Both files of a stamp must exist; a run whose
+    files hold a header and no row (the job stopped before its first query) is
+    passed over and reported."""
+    runs: list[RealRunFile] = []
+    empty: list[RealRunFile] = []
+    for kind in kinds:
+        timed_kind, ans_kind = real_kind(kind), answers_kind(kind)
+        timed = {
+            stamp_of(path, timed_kind): path
+            for path in results_dir.glob(f"*{kind_tail(timed_kind)}")
+        }
+        answers = {
+            stamp_of(path, ans_kind): path
+            for path in results_dir.glob(f"*{kind_tail(ans_kind)}")
+        }
+        unpaired = sorted(set(timed) ^ set(answers))
+        if unpaired:
+            raise FileNotFoundError(
+                f"{results_dir}: stamps {unpaired} have one of "
+                f"*{kind_tail(timed_kind)} and *{kind_tail(ans_kind)} but not the "
+                "other; a run writes both"
+            )
+        for stamp in sorted(timed):
+            holds = has_rows(timed[stamp]), has_rows(answers[stamp])
+            if holds == (True, True):
+                runs.append(RealRunFile(kind, timed[stamp]))
+            elif holds == (False, False):
+                empty.append(RealRunFile(kind, timed[stamp]))
+            else:
+                which = timed[stamp] if holds[1] else answers[stamp]
+                raise ValueError(
+                    f"{which.name} holds no row while the other file of {stamp} does"
+                )
+    runs.sort(key=lambda found: (found.path.name, found.kind))
+    return RealRunsFound(tuple(runs), tuple(empty))
+
+
+def _check_unique(path: Path, frame: pd.DataFrame, columns: Sequence[str]) -> None:
+    repeated = frame[frame.duplicated(subset=list(columns), keep=False)]
+    if not repeated.empty:
+        first = repeated.iloc[0]
+        example = ", ".join(f"{name}={first[name]}" for name in columns)
+        raise ValueError(
+            f"{path}: {len(repeated)} rows repeat a ({', '.join(columns)}) key, "
+            f"for example {example}; each is written once"
+        )
+
+
+def _check_impls(path: Path, frame: pd.DataFrame) -> None:
+    unknown = sorted(set(_texts(frame, "impl")) - set(config.C4_REAL_IMPLS))
+    if unknown:
+        raise ValueError(
+            f"{path}: unknown impl values {unknown}; "
+            f"expected {list(config.C4_REAL_IMPLS)}"
+        )
+
+
+def _check_finite(path: Path, frame: pd.DataFrame, column: str, *, sign: bool) -> None:
+    values = _floats(frame, column)
+    if not bool(np.isfinite(values).all()) or (sign and bool((values < 0.0).any())):
+        what = "a negative or non-finite" if sign else "a non-finite"
+        raise ValueError(f"{path}: {column!r} holds {what} value")
+
+
+def _check_times(path: Path, times: pd.DataFrame, k: int) -> dict[str, int]:
+    """Value checks of the per-repetition file; returns the capacity of each arm."""
+    _check_impls(path, times)
+    _check_unique(path, times, ("impl", "query", "rep"))
+    for column in config.PHASE_COLUMNS:
+        _check_finite(path, times, column, sign=True)
+    for column in ("kth_coarse", "threshold"):
+        _check_finite(path, times, column, sign=False)
+    for column in ("query", "rep", "window_w", "capacity"):
+        if bool((_ints(times, column) < 0).any()):
+            raise ValueError(f"{path}: {column!r} holds a negative value")
+    fallback = _ints(times, "fallback")
+    if not bool(np.isin(fallback, (0, 1)).all()):
+        raise ValueError(f"{path}: 'fallback' holds a value other than 0 and 1")
+    pattern = re.compile(config.C4_HASH_PATTERN)
+    malformed = sorted(
+        {text for text in _texts(times, "answer_hash") if not pattern.fullmatch(text)}
+    )
+    if malformed:
+        raise ValueError(
+            f"{path}: {len(malformed)} answer_hash values are not 16 lowercase hex "
+            f"digits, for example {malformed[:3]}"
+        )
+
+    capacity: dict[str, int] = {}
+    impls = np.asarray(_texts(times, "impl"))
+    for impl in sorted(set(impls.tolist())):
+        mine = times[impls == impl]
+        values = sorted({int(value) for value in _ints(mine, "capacity")})
+        if len(values) != 1:
+            raise ValueError(f"{path}: {impl} has several capacities: {values}")
+        slots = values[0]
+        windows, falls = _ints(mine, "window_w"), _ints(mine, "fallback")
+        if impl in config.C4_CAPACITY_IMPLS:
+            if slots < k:
+                raise ValueError(f"{path}: {impl} has capacity {slots} below K = {k}")
+            # Without a second pass the rescore grid holds every row rescored.
+            over = int(((falls == 0) & (windows > slots)).sum())
+            if over:
+                raise ValueError(
+                    f"{path}: {impl}: {over} rows rescore more than the capacity "
+                    f"{slots} with fallback 0"
+                )
+        else:
+            if slots != 0 or bool((falls != 0).any()):
+                raise ValueError(
+                    f"{path}: {impl} has no rescore grid, yet holds capacity {slots} "
+                    "or a fallback pass"
+                )
+            if impl == "gpu_warp_topk" and bool((windows != 0).any()):
+                raise ValueError(f"{path}: gpu_warp_topk rescores rows (window_w > 0)")
+        capacity[impl] = slots
+    return capacity
+
+
+def _check_answers(path: Path, answers: pd.DataFrame, n: int, k: int) -> None:
+    _check_impls(path, answers)
+    _check_unique(path, answers, ("impl", "query", "rank"))
+    _check_finite(path, answers, "score", sign=False)
+    if bool((_ints(answers, "query") < 0).any()):
+        raise ValueError(f"{path}: 'query' holds a negative value")
+    ranks = _ints(answers, "rank")
+    if bool(((ranks < 0) | (ranks >= k)).any()):
+        raise ValueError(f"{path}: 'rank' outside 0..{k - 1}")
+    rows = _ints(answers, "row")
+    if bool(((rows < 0) | (rows >= n)).any()):
+        raise ValueError(f"{path}: 'row' outside the corpus rows 0..{n - 1}")
+
+
+def read_real_run(path: Path, kind: str) -> RealRun:
+    """Read one run from its per-repetition file; the answers file of the same
+    stamp and kind must exist and agree with it on every job-level column."""
+    stamp = stamp_of(path, real_kind(kind))
+    answers_path = path.with_name(stamp + kind_tail(answers_kind(kind)))
+    if not answers_path.is_file():
+        raise FileNotFoundError(f"{answers_path} is missing beside {path.name}")
+    times = _read(path, config.C4_REAL_COLUMNS)
+    answers = _read(answers_path, config.C4_ANS_COLUMNS)
+
+    job = {
+        column: _job_value(path, times, column)
+        for column in (*config.C4_JOB_COLUMNS, "gpu_name", "n", "k")
+    }
+    for column in config.C4_JOB_COLUMNS:
+        other = _job_value(answers_path, answers, column)
+        if other != job[column]:
+            raise ValueError(
+                f"{answers_path.name} has {column} {other!r}, "
+                f"{path.name} has {job[column]!r}: not the same run"
+            )
+    n, k = int(job["n"]), int(job["k"])
+    if k != config.TOP_K:
+        raise ValueError(f"{path}: k is {k}, expected {config.TOP_K}")
+    if n <= k:
+        raise ValueError(f"{path}: n is {n}, no larger than K = {k}")
+    capacity = _check_times(path, times, k)
+    _check_answers(answers_path, answers, n, k)
+    return RealRun(
+        kind=kind,
+        stamp=stamp,
+        path=path,
+        answers_path=answers_path,
+        times=times,
+        answers=answers,
+        git_commit=job["git_commit"],
+        job_id=job["job_id"],
+        hostname=job["hostname"],
+        gpu_name=job["gpu_name"],
+        corpus=job["corpus"],
+        n=n,
+        k=k,
+        capacity=capacity,
+    )

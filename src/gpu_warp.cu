@@ -210,6 +210,10 @@ void* WarpScanner::device_rows() {
     return impl_->rows.get();
 }
 
+void* WarpScanner::device_scores() {
+    return impl_->scores.get();
+}
+
 std::size_t WarpScanner::capacity_rows() const {
     return impl_->capacity;
 }

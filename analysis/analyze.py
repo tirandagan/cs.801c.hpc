@@ -15,7 +15,9 @@ What applies to which arm follows from what its columns hold (src/main.cpp):
 the CPU arms have one time, which is their time in every scope; gpu_shard keeps
 its shards resident, its phase columns are the slowest device's, and its wall
 time around the parallel region is what H7 reads; two_stage is a pipeline, not
-a scan, so it has a composed and an executed (wall) time.
+a scan, so it has a composed and an executed (wall) time. Task 011's device
+pipeline arms (two_stage_gpu, two_stage_gpu_res, gpu_warp_topk) show their wall
+time only.
 
 The module also holds the statistics the paper pipeline shares: the
 order-statistic interval, the percentile bootstrap of a ratio of medians, and
@@ -55,6 +57,11 @@ QUANTITIES: Final[Mapping[str, tuple[str, ...]]] = {
     "gpu_tree": config.SCOPES,
     "gpu_shard": ("kernel", "resident", WALL),
     "two_stage": (COMPOSED, WALL),
+    # Task 011's device pipeline: its phase columns mean other things (section 9),
+    # so only the recorded wall time until WP-B's quantities are registered.
+    "two_stage_gpu": (WALL,),
+    "two_stage_gpu_res": (WALL,),
+    "gpu_warp_topk": (WALL,),
 }
 
 
@@ -321,7 +328,7 @@ def _sort_key(block: Block) -> tuple[int, str, int, int, int, int]:
 
 def table_lines(run: Run) -> list[str]:
     header = (
-        f"{'impl':<13}{'format':<7}{'n':>9}{'window':>8}{'thr':>4}{'gpus':>5}"
+        f"{'impl':<18}{'format':<7}{'n':>9}{'window':>8}{'thr':>4}{'gpus':>5}"
         f"{'batch':>6}{'reps':>5}  {'quantity':<9}{'median_ms':>14}"
         f"{'ci95_low_ms':>14}{'ci95_high_ms':>14}{'min_ms':>14}"
     )
@@ -330,7 +337,7 @@ def table_lines(run: Run) -> list[str]:
     for block in sorted(run.blocks, key=_sort_key):
         key = block.key
         lead = (
-            f"{key.impl:<13}{key.format:<7}{key.n:>9}{key.window_w:>8}"
+            f"{key.impl:<18}{key.format:<7}{key.n:>9}{key.window_w:>8}"
             f"{key.threads:>4}{key.gpus:>5}{block.batch_m:>6}{block.reps:>5}  "
         )
         for quantity in QUANTITIES[key.impl]:

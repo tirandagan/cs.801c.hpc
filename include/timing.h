@@ -32,9 +32,9 @@ struct PhaseTimes {
     // kernel1_ms and kernel2_ms are per launch: the event span divided by batch_m.
     double h2d_ms     = 0.0;
     double kernel1_ms = 0.0;
-    double kernel2_ms = 0.0;  // gpu_tree only
+    double kernel2_ms = 0.0;  // gpu_tree; the device pipelines' selection span
     double d2h_ms     = 0.0;
-    // two_stage only.
+    // The two_stage arms (rescore and d2h2 also the device pipelines'; spec v4 §17).
     double select_ms  = 0.0;
     double gather_ms  = 0.0;
     double h2d2_ms    = 0.0;

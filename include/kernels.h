@@ -68,7 +68,20 @@ struct GpuInfo {
     int         pci_device      = 0;
     int         runtime_version = 0;  // 1000 * major + 10 * minor
     int         driver_version  = 0;
+    // The hardware record (spec v4 C17): what a result can be carried to other GPUs with.
+    int         sm_count         = 0;
+    int         sm_clock_khz     = 0;  // peak
+    int         memory_clock_khz = 0;  // peak
+    int         memory_bus_bits  = 0;
+    int         l2_bytes         = 0;
 };
+
+// Theoretical device-memory bandwidth in GB/s (double data rate): what the
+// measured read bandwidth of --calibrate is compared with.
+inline double gpu_peak_bandwidth_gbs(const GpuInfo& gpu) {
+    return 2.0 * static_cast<double>(gpu.memory_clock_khz) * 1e3 *
+           (static_cast<double>(gpu.memory_bus_bits) / 8.0) / 1e9;
+}
 
 int     gpu_device_count();           // exits on a CUDA error; 0 means no device
 GpuInfo gpu_device_info(int device);
@@ -175,7 +188,8 @@ public:
     void download(float* host_scores, std::size_t n);     // device-to-host event pair
     WarpPassTimes times();  // synchronizes on each recorded pair; unrecorded phases read 0.0
 
-    void*       device_rows();  // opaque device address of the candidate buffer
+    void*       device_rows();    // opaque device address of the candidate buffer
+    void*       device_scores();  // opaque device address of the scores the last launch wrote
     std::size_t capacity_rows() const;
     Format      format() const;
 
@@ -251,6 +265,67 @@ using TwoStageSink =
     std::function<void(int rep, const PhaseTimes& times, const TwoStageView& view)>;
 
 void run_two_stage(const TwoStageJob& job, const TwoStageSink& sink);
+
+// ---------------------------------------------------------------------------
+// Device selection (src/two_stage_gpu.cu): the whole query on the GPU
+// ---------------------------------------------------------------------------
+// two_stage_gpu       int8 scan, selection on the device, FP32 rescore of the window
+//                     reading the rows from pinned host memory over PCIe (zero-copy)
+// two_stage_gpu_res   the same, rescoring from an FP32 copy of the corpus on the device
+// gpu_warp_topk       gpu_warp fp32 over every row, then the top K selected on the device
+// Only the query goes to the device and only the window's rows and scores come back.
+enum class PipelineKind { two_stage_gpu, two_stage_gpu_res, gpu_warp_topk };
+
+struct PipelineSetup {
+    PipelineKind        kind       = PipelineKind::two_stage_gpu_res;
+    const void*         host_codes = nullptr;  // pinned, n x DIMS codes (the two_stage_gpu arms)
+    const float*        host_rows  = nullptr;  // pinned FP32 corpus, n x DIMS
+    std::size_t         n          = 0;
+    const Sz8Exception* side       = nullptr;  // sorted by row
+    std::size_t         side_count = 0;
+    const float*        centre     = nullptr;  // DIMS values, for the per-query prescale
+    float               delta      = 0.0f;     // bin width of the code
+    double              eps        = 0.0;
+    std::size_t         window     = 0;        // 0: certified window; else a fixed width in [K, n]
+    std::size_t         capacity   = 0;        // certified: rows rescored before a fallback pass
+    int                 k          = TOP_K;
+};
+
+// One query's answer. The vectors are reused from query to query.
+struct PipelineAnswer {
+    std::vector<std::uint32_t> top_k;          // K rows, best first; ties go to the lower row
+    std::vector<float>         top_scores;     // their FP32 cosines
+    std::vector<std::uint32_t> window;         // every row rescored (gpu_warp_topk: the K rows)
+    std::vector<float>         window_scores;  // their FP32 cosines
+    bool                       fallback   = false;  // the certified window exceeded the capacity
+    bool                       tie_pass   = false;  // fixed rule: ties at the r-th score taken by row
+    float                      kth_coarse = 0.0f;   // two_stage_gpu arms: the K-th coarse score
+    double                     threshold  = 0.0;    // certified: kth_coarse - 2 * delta
+};
+
+// Device state for one arm over one corpus: codes, rows and buffers are set up
+// once, untimed. query() runs one whole query and times every phase:
+//   select_ms   host: the query's prescale (q', c0, delta) and the final top K
+//   h2d_ms      the query to the device
+//   kernel1_ms  the scan (WarpScanner, C1's kernel)
+//   kernel2_ms  selection: side-list correction, four radix passes, compaction
+//   rescore_ms  FP32 rescore of the window, a fallback pass included
+//   d2h2_ms     the window's rows and scores back, a fallback copy included
+//   total_ms    host wall time from the prescale to the answer, device idle
+class GpuPipeline {
+public:
+    explicit GpuPipeline(const PipelineSetup& setup);
+    ~GpuPipeline();
+    GpuPipeline(const GpuPipeline&)            = delete;
+    GpuPipeline& operator=(const GpuPipeline&) = delete;
+
+    void        query(const float* q, PhaseTimes& times, PipelineAnswer& answer);
+    std::size_t capacity() const;  // rescore slots of the first pass
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 // ---------------------------------------------------------------------------
 // gpu_shard (src/gpu_shard.cu): gpu_warp over equal shards, one thread per device

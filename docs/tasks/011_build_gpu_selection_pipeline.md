@@ -4,7 +4,7 @@
 real-data mode, new results files, four or five spec changes and three measurement jobs, and it changes what
 the final paper can claim)
 **Created:** 2026-10-27
-**Status:** WP-0 and WP-A approved 2026-10-27 (the author's answer when the IWBDR-6 timeline was raised: "Window rule now, rest later"). WP-B to WP-E are deferred to the final and still await A/B/C there. In progress: Phase 0 and Phase 1 (C15, H10).
+**Status:** WP-0 and WP-A approved 2026-10-27 (the author's answer when the IWBDR-6 timeline was raised: "Window rule now, rest later"). **2026-10-28 06:10, the author reversed the deferral of device selection** ("DO NOT DEFER the GPU based selection - i want to prove we can get the performance numbers way down and better than hnsw in terms of wall time"): WP-B and a minimal WP-C move into the IWBDR-6 timeline as the fast path of section 0.5. **Fast path approved 2026-10-28 06:25** with the author's choices: real queries plus synthetic in one job; C4 submitted twice, a whole-node version and a 1-GPU version, neither `--exclusive` (the author asked whether several GPUs could be requested without exclusivity: yes; the `gpu-h100` NVL partition is a different GPU model and is decided at submission, labelled if used); Claude submits the validate job and C4 (deviation recorded in Phase 7); no new scan kernel. WP-D's figure follows from them; WP-E and the rest of WP-C stay with the final. In progress: Phase 0 done, Phase 1 (C15, H10).
 **Spec baseline:** `docs/spec/spec_v2.md` with `docs/spec/spec_v3_delta.md` (both at commit
 `6f9dcfd`). WP-A needs spec change **C15**, drafted 2026-10-27 in `docs/spec/spec_v4_delta.md`
 beside Task 009's C14. The later work packages need **C16 to C19**, and C20 if D8 B (section 2,
@@ -172,6 +172,54 @@ guarantee. It is how much room to reserve so the pipeline seldom needs a second 
 here gets correctness from the certificate on every query and speed from the capacity X: the GPU
 counts the certified window, and if the count exceeds X, the host runs a second rescore pass for
 the rest. WP-A turns "how big must X be" into a rule with a stated fallback rate.
+
+### 0.5 IWBDR-6 fast path (2026-10-28, on the author's instruction)
+
+**Goal.** Before the IWBDR-6 text freeze, a measured whole-query time (query in, K IDs out) for the
+device pipeline on the 1,000 real queries HNSW and IVF answered in job C3, on the node type C3 times
+them on, with every answer checked against the oracle. That is the wall-time comparison the author
+asked for, measured rather than composed.
+
+**In (one job, C4):**
+- WP-B's three arms: `two_stage_gpu_res` (FP32 rows on the device, expected fastest),
+  `two_stage_gpu` (zero-copy from pinned host memory) and `gpu_warp_topk` (FP32 scan plus top K on
+  the device). Certified mode with capacity X = 101, chosen from the offline maximum of 94 at 10^6
+  (section 0.4), not from WP-A, which continues on the laptop. The host fallback pass stays, timed.
+- Selection by D2 A (radix select, then compaction); the D2 B cut rule (CUB sort) if it slips.
+- Part 1, synthetic, for Q1's phase bars: N ∈ {10^5, 10^6, 3×10^6}, W = 101 only, the frozen
+  `two_stage` and `gpu_warp` fp32 and int8 re-measured in the same job beside the three new arms.
+- Part 2, real (minimal WP-C): our corpus only (999,000 rows), the 1,000 held-out queries, R = 30,
+  each query clocked from the prescale to K IDs on the host; answers written and checked by
+  `check_answers.py` on the laptop. One run.
+- Spec changes C16 and C17 as amendments to spec v4 (they were reserved for spec v5); predictions
+  H11, H12 (one run now; its second run stays with the final) and a new clause against HNSW,
+  committed before C4. The author sets every threshold.
+
+**Hardware record (the author, 2026-10-28 06:40: "as long as you document what architecture the run
+was executed on, so we can draw conclusion based on various hardware we didnt run it on later in the
+article").** C4 may run on either H100 partition (`--partition=gpu-h100sxm,gpu-h100`: H100 SXM or
+H100 NVL), and every run records what it ran on: GPU model, SM count, memory size, memory clock and
+bus width (theoretical bandwidth), PCIe link generation and width, power limit, CPU model, driver and
+CUDA versions, in the run header and the job log. Every C4 run also runs `--calibrate` (launch
+constant, pinned copy rates, measured read bandwidth) into its own calibration file, so the bytes
+model can carry the measured phase times to hardware that was not run, and the paper labels each
+number with the GPU it came from.
+
+**Out (still the final's):** the fixed-W sweep {12, 38, 1,000}, the second C5 run on another node,
+`nsys`, the ada-002 set (D5 B), cuVS Bench (D8 B), WP-E, the window rule's capacity default.
+
+**Expected, not measured (estimates for planning only; nothing here enters the paper).** At 10^6:
+`two_stage_gpu_res` about 0.9 to 1.0 ms per query (C1's int8 scan is 0.822 ms; selection about
+0.03 to 0.1 ms; rescore, copies and the query upload about 0.03 ms); `gpu_warp_topk` about 2.1 ms.
+Beside C3b's preliminary HNSW: about 20% of queries wrong at 1 ms (efSearch 200), and 1.8% wrong at
+its most accurate setting, 24.5 ms (efSearch 5,120). The comparison is one H100 against one CPU core,
+and the paper says so.
+
+**Timeline and cut rule.** Drafts of C16, C17 and the predictions first (the author commits them);
+then Phases 3 and 4 of section 11 compressed; build on the login node; validation on a GPU before
+`measurement-auditor` and C4. Every H100 on JARVIS was allocated on 2026-10-28 06:00, so the queue,
+not the code, is the main risk. If C4 has not run by 2026-10-30 12:00 EDT, the IWBDR-6 paper reports
+the quality result only and names device selection as work in progress, with no number.
 
 ---
 
@@ -695,6 +743,15 @@ encoded once in `main.cpp`. The new arms' rows sit in the same CSV as C1's arms.
 
 ## 9. CLI & Output Changes
 
+> **As built for the IWBDR-6 fast path (2026-10-28): spec v4 §17 (job C4) and §18 are the authority,
+> not the tables below.** The real-data mode is `--real <dir>` (with `--queries`, `--answers`,
+> `--capacity`), not `--data real:`; there is no `--telemetry` file; the files are `c4real` and
+> `c4ans` (`c4breal`, `c4bans` for the 1-GPU run), with `answer_hash` (FNV-1a 64) and a `violations`
+> column, and no `delta` column; `select_ms` of the new arms holds the host prescale and the final top
+> K; part 1 runs fixed W = 101 and part 2 certified mode with capacity 101. Section 8's bit-for-bit
+> rescore check was not built: the rescore is checked with the lossless predicate against FP64 and
+> the window against the host's, row for row.
+
 ### New CLI Flags (Task 005 §9 remains the vocabulary; unknown flags still fail)
 
 | Flag | Applies to | Meaning |
@@ -855,18 +912,46 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
 
 ### Phase 3: Device pipeline (WP-B)
 
-- [ ] **3.1** `two_stage_gpu.cu` kernels and `DeviceSelector`; `kernels.h`; the accessor; Makefile.
-- [ ] **3.2** The three arms in `main.cpp`; flags; console lines; CSV meanings in the header comment.
-- [ ] **3.3** Validate cases of section 6.
-- [ ] **3.4** Single-file syntax checks on the Mac; build on the login node through `jarvis-sync`;
-  zero warnings.
+- [x] **3.1** `two_stage_gpu.cu` kernels and `DeviceSelector`; `kernels.h`; the accessor; Makefile.
+  ✓ 2026-10-28 07:10: `src/two_stage_gpu.cu` (new; the host class is `GpuPipeline`, not
+  `DeviceSelector`: one object per arm holds the scan, the selection buffers and the rescore, so the
+  real mode can reuse it across 1,000 queries); `include/kernels.h` (`PipelineKind`,
+  `PipelineSetup`, `PipelineAnswer`, `GpuPipeline`; hardware fields in `GpuInfo`);
+  `src/gpu_warp.cu` (`device_scores()` only, no kernel change); `src/gpu_runtime.cu` (hardware
+  fields); `include/data_gen.h` (`query_norm_once`, `query_l1_norm` visible to .cu files, bodies
+  unchanged); Makefile (`SRC_CU`). Per-launch telemetry (D3's file) is cut from the fast path: the
+  selection span is one event pair, `kernel2_ms`.
+- [x] **3.2** The three arms in `main.cpp`; flags; console lines; CSV meanings in the header comment.
+  ✓ 2026-10-28 07:10: `Impl` values, `--capacity` (default 101), `run_pipeline_arm`, run-header
+  notes and the hardware record (SMs, clocks, bus width, peak bandwidth, L2).
+- [x] **3.3** Validate cases of section 6. ✓ 2026-10-28 07:10: per N, for both device pipelines: the
+  host's certified window row for row (at ε and ε/20), the oracle's top K, one answer per
+  repetition, a forced fallback (capacity K) giving the same answer, the host's fixed window;
+  `gpu_warp_topk` against the oracle.
+- [x] **3.4** Single-file syntax checks on the Mac; build on the login node through `jarvis-sync`;
+  zero warnings. ✓ 2026-10-28 07:14: clean rebuild on the login node, zero compiler warnings (the
+  sync script's count of 1 is the SSH banner "WARNING: connection is not using a post-quantum key
+  exchange", which its grep counts).
 - [ ] **3.5** 👤 Validate job (`jobs/validate.sbatch` with the new cases) and `compute-sanitizer`
-  memcheck, racecheck and synccheck.
+  memcheck, racecheck and synccheck. 2026-10-28 07:16: `jobs/validate_c4.sbatch` written; `sbatch
+  --test-only` gave a start of 2026-10-30 07:16 (every H100 allocated), so it was not submitted.
+  Instead C4 runs `--validate` and the three sanitizers before it times anything, and the author may
+  run `make ARCH=sm_XY MARCH=native && ./bin/vecsim --validate` on the desktop GPU meanwhile.
 
 ### Phase 4: Real corpus on the GPU (WP-C)
 
-- [ ] **4.1** `--data real:<dir>`, the `.npy` reader, the manifest and code-hash checks.
-- [ ] **4.2** Answers and per-query files; `check_answers.py`.
+- [x] **4.1** `--data real:<dir>`, the `.npy` reader, the manifest and code-hash checks.
+  ✓ 2026-10-28 07:10 as a mode, `--real <dir>` (with `--queries`, `--capacity`, `--answers`):
+  `load_real` and a `.npy` reader (`<f4`, C order, 2-D only) in `src/main.cpp`; the shard hashes are
+  checked by the job script through `analysis.time_ann.verify_shards` (a departure recorded in spec
+  C17); the C++/Python code-hash check is cut from the fast path (the answers are checked against
+  the FP64 oracle, which does not depend on the codes).
+- [x] **4.2** Answers and per-query files; `check_answers.py`. ✓ 2026-10-28: `run_real` writes
+  `<stamp>_c4real_h100.csv` and `<stamp>_c4ans_h100.csv` (`c4b…` for the 1-GPU run); FNV-1a answer
+  hash; FP64 check of the returned rows in the binary. `analysis/check_answers.py` (new) and the
+  `RealRun` readers in `analysis/load_results.py`, tested on fixtures (pass and fail cases); ruff and
+  strict mypy clean. `analysis/analyze.py` gives the three new arms their wall time so it no longer
+  stops on part 1's file.
 - [ ] **4.3** Push `data/shards/` and the oracle files to JARVIS once (shared with Task 009 Phase
   4.2; whichever runs first does it), and the ada-002 shards and oracle if D5 B.
 - [ ] **4.4** 👤 A validate-sized real run (`--queries 10`) to exercise every path.
@@ -884,7 +969,23 @@ Bench reader and a converter from our shards and oracle to `.fbin` / `.ibin`.
 
 ### Phase 7: 👤 Jobs C4 and C5
 
-- [ ] **7.1** 👤 C4: two shuffled orders as in C1; `two_stage` (frozen), `gpu_warp` fp32 and int8,
+> **🚨 Deviation from "Who runs what" (2026-10-28 06:25).** `CLAUDE.md` makes `sbatch` the author's
+> for every measurement job. For the IWBDR-6 fast path the author chose "Claude submits both": the
+> correctness job `jobs/validate_c4.sbatch` (the --validate gate with the new arms, the three
+> sanitizers, and a 5-query real-data run whose files go to `jobs/logs/`, never `results/`) and job
+> C4, as its two submissions (whole node, and 1 GPU). It is acceptable for the reason given for C3
+> in Task 009 Phase 8: the scripts refuse uncommitted binaries and stale builds, bind themselves to
+> the GPU's NUMA node and record the hardware, so the numbers do not depend on who typed `sbatch`,
+> and the predictions are committed by the author first. The authorization covers these jobs only;
+> a resubmission after a failure is reported to the author first.
+
+- [ ] **7.1** 👤 C4 as built (2026-10-28): `jobs/c4_select.sbatch`, submitted twice (`C4_KIND=c4`
+  whole node with `jobs/c4_order_a.txt`; `C4_KIND=c4b`, 16 cores, `jobs/c4_order_b.txt`); 18
+  configurations at N ∈ {10^5, 10^6, 3×10^6}, W = 101; then the real corpus, 1,000 queries × 4 arms ×
+  30 repetitions. The release file `jobs/C4_READY` (one line, `git=<built commit>`, untracked, pushed
+  with the tree) is written only after the predictions and the code are committed; a job that starts
+  without it stops before measuring. Telemetry, `nsys` and the W ∈ {12, 38, 1,000} grid are the
+  final's. The plan as first written: two shuffled orders as in C1; `two_stage` (frozen), `gpu_warp` fp32 and int8,
   `two_stage_gpu`, `two_stage_gpu_res`, `gpu_warp_topk` at N ∈ {10^4, 10^5, 3×10^5, 10^6, 3×10^6},
   fixed W ∈ {12, 38, 101, 1,000}, 30 repetitions or more; telemetry on. Compare the re-measured C1
   arms against `baseline.csv` before reading anything new; record in `rollback.md`.
