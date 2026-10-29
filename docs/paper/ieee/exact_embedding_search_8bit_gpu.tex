@@ -51,24 +51,17 @@ xyu38@stevens.edu}
 \maketitle
 
 \begin{abstract}
-Retrieval-augmented generation retrieves the passages nearest to a question, usually with a
-graph index that trades exactness for speed. We built an exact
-query for a graphics processing unit (GPU) on error-bounded data reduction. Held at eight
-bits, the SZ quantizer cuts the bytes scanned fourfold and gives each row a coarse score with
-a deterministic error bound, and only rows the bound cannot exclude are rescored exactly. On one million real text embeddings and an NVIDIA H100 NVL, the query returned the
-exact top ten for \result{real.res.exactq} of \result{real.queries} held-out queries in every
-repetition, in a median of \result{cmp.tgpu.ms} milliseconds. That time excludes the one-time
-copy of the codes into GPU memory, which later queries reuse whatever their vector. A hierarchical navigable small world (HNSW) graph built with FAISS at
-pgvector's default parameter values got at least \result{cmp.faster.missshare} of the queries
-wrong at every setting that ran faster than ours on one processor core. It first fell below
-10\% wrong at \result{cmp.u10.ratio} times our time, and its most accurate setting took
-\result{cmp.h14b.ratio} times ours and still missed on \result{cmp.h14b.missshare}. An
-inverted-file index was exact only when scanning every list, at \result{cmp.np1000.ratio}
-times ours. Because the index already scores its candidates exactly, re-ranking cannot
-recover neighbors it never visits, whereas our never-violated bound certifies a window of
-\result{rule.n1e6.k10.ratio} rows per answer. It suits uses where an omission is costly or
-one corpus answers many questions, such as generating training data from verified facts.
-Each prediction was committed before its data.
+Graph indexes trade exactness for speed in retrieval-augmented generation. We built an
+exact query for a graphics processing unit (GPU) on error-bounded data reduction. Eight-bit
+SZ codes cut the bytes scanned fourfold and bound each coarse score's error
+deterministically, so the rows rescored exactly provably contain the true top ten. On one
+million real text embeddings, with the codes preloaded in GPU memory, the query returned
+the exact top ten for \result{real.res.exactq} of \result{real.queries} queries in a median
+of \result{cmp.tgpu.ms} milliseconds. A FAISS hierarchical navigable small world (HNSW)
+graph at pgvector's default parameters got at least \result{cmp.faster.missshare} of the
+queries wrong at every setting faster than ours, and its most accurate setting still missed
+on \result{cmp.h14b.missshare} at \result{cmp.h14b.ratio} times our time. Re-ranking cannot
+recover neighbors an index never visits.
 \end{abstract}
 
 \begin{IEEEkeywords}

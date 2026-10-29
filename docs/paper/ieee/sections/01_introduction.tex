@@ -98,7 +98,9 @@ committed to version control before its data existed.
     faster than ours got at least \result{cmp.faster.missshare} of the queries wrong, HNSW
     first fell below 10\% wrong at \result{cmp.u10.ratio} times our time, and its most
     accurate setting took \result{cmp.h14b.ratio} times our time and still missed on
-    \result{cmp.h14b.missshare} (Sections~\ref{sec:res-device} and~\ref{sec:res-equal}).
+    \result{cmp.h14b.missshare}. An inverted-file index was exact only when it scanned every
+    list, at \result{cmp.np1000.ratio} times our time (Sections~\ref{sec:res-device}
+    and~\ref{sec:res-equal}).
   \item A per-query account of what an HNSW index at pgvector's default parameter values
     misses on one million real text embeddings. Mean recall reads high,
     \result{ann.hnsw.max.recall} at sixteen times the default effort, yet

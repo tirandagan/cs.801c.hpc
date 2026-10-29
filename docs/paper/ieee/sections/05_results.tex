@@ -303,8 +303,9 @@ The reason lies in where each method's error comes from. FAISS's HNSW scores eve
 it visits at full precision, so its misses are rows its walk never visited. On one build we
 rescored its top \result{ann.wcheck.w}, the width of our median window, and the top ten
 stayed its own for \result{ann.wcheck.same} of \result{ann.wcheck.queries} queries. Asking it
-for more candidates only widens its search, the same knob as $\mathit{efSearch}$, and no
-setting we tested removed the misses. HNSW has no bound on the rows it skips, so it cannot
+for its top \result{ann.wcheck.wide.w} cut the misses from \result{ann.wcheck.default.missq} to
+\result{ann.wcheck.wide.missq} only because FAISS widened its search to match, the same knob
+as $\mathit{efSearch}$, and no setting we tested removed the misses. HNSW has no bound on the rows it skips, so it cannot
 certify an answer short of visiting every row. Ours scores every row within a known error,
 which is why a window of \result{rule.n1e6.k10.ratio} rows per answer is enough.
 

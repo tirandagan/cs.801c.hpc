@@ -13,7 +13,7 @@ exclude (the *certified window*) are rescored at full precision, so the top ten 
 of a full-precision scan. Every hypothesis was committed to this repository before the data that
 judges it existed, and the commit history shows the order.
 
-**The article:** [`docs/paper/ieee/draft_2026-10-28.pdf`](docs/paper/ieee/draft_2026-10-28.pdf),
+**The article:** [`docs/paper/ieee/draft_2026-10-29.pdf`](docs/paper/ieee/draft_2026-10-29.pdf),
 "Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a
 Graph Index", the draft for the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE
 BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier course paper is
