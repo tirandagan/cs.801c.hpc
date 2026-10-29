@@ -252,9 +252,7 @@ and $3\times10^6$ rows, while the selection takes only \result{sel.res.n1e5.sele
 \result{sel.res.n3e6.select.ms}~ms. A query therefore costs about one pass over the codes.
 Against the host scan alone, which picks no top ten, the whole query is
 \result{rows.cpu.over.query.n1e5}, \result{rows.cpu.over.query.n1e6} and
-\result{rows.cpu.over.query.n3e6} times faster at those sizes. HNSW's time is set by
-$\mathit{efSearch}$ rather than by the rows, and at $10^6$ the setting that matches our time
-misses on \result{cmp.h14a.missshare}. The scans ran on the H100 SXM and the whole query on the
+\result{rows.cpu.over.query.n3e6} times faster at those sizes. The scans ran on the H100 SXM and the whole query on the
 H100 NVL, with the same host processor model, and the host lines exclude the top-ten pick.
 
 \begin{figure}[t]
@@ -294,27 +292,31 @@ median time per query, and its table lists the settings that matter. Our device 
 returned the exact top ten for every query in $T_{\mathrm{gpu}} = \result{cmp.tgpu.ms}$~ms on an
 \result{hw.gpu}. HNSW and IVF ran on \result{ann.time.place.s}, one query per call. Every
 index setting faster than ours got at least \result{cmp.faster.missshare} of the queries
-wrong, so H14~(a) \result{cmp.h14a.verdict.s}. HNSW first falls below 10\% wrong at
-$\mathit{efSearch} = \result{cmp.u10.ef}$, which takes \result{cmp.u10.ratio} times our time
-and still misses on \result{cmp.u10.missshare}. Its most accurate setting takes
-\result{cmp.h14b.ratio} times our time and misses on \result{cmp.h14b.missshare}, so H14~(b)
-\result{cmp.h14b.verdict.s}. IVF returns no wrong answer only at $\mathit{nprobe} = 1{,}000$,
-which scans every list, at \result{cmp.np1000.ratio} times our time. On
+wrong, so H14~(a) \result{cmp.h14a.verdict.s}, and the most accurate HNSW setting took
+\result{cmp.h14b.ratio} times our time and still missed on \result{cmp.h14b.missshare}, so
+H14~(b) \result{cmp.h14b.verdict.s}. On
 \result{ann.time.alt.place.s}, the HNSW times differed from these by
 \result{ann.time.alt.hnsw.diffmin} to \result{ann.time.alt.hnsw.diffmax}, with the same
 misses.
 
-$T_{\mathrm{gpu}}$ is conservative. Within each query the implementations ran in a fixed order,
-and our pipeline's scan started slower after the one before it, with the GPU under a power
-cap. That order, not the design, is why the variant that reads its rows over PCIe shows a
-lower median: on synthetic data, where the order is shuffled, the two took
-\result{sel.res.n1e6.ms} and \result{sel.pcie.n1e6.ms}~ms. The comparison is one GPU holding the
-codes against one host core holding the index, one query each, and it does not rank the
+The reason lies in where each method's error comes from. FAISS's HNSW scores every vector
+it visits at full precision, so its misses are rows its walk never visited. On one build we
+rescored its top \result{ann.wcheck.w}, the width of our median window, and the top ten
+stayed its own for \result{ann.wcheck.same} of \result{ann.wcheck.queries} queries. Asking it
+for more candidates only widens its search, the same knob as $\mathit{efSearch}$, and no
+setting we tested removed the misses. HNSW has no bound on the rows it skips, so it cannot
+certify an answer short of visiting every row. Ours scores every row within a known error,
+which is why a window of \result{rule.n1e6.k10.ratio} rows per answer is enough.
+
+$T_{\mathrm{gpu}}$ is conservative. The implementations ran in a fixed order within each
+query, and our scan started slower after the one before it, under a power cap. That order,
+not the design, also gives the PCIe variant its lower median: with the order shuffled, on
+synthetic data, the two took \result{sel.res.n1e6.ms} and \result{sel.pcie.n1e6.ms}~ms. The
+comparison is one GPU against one host core, one query each, and it does not rank the
 hardware.
 
 Both methods are prepared once and then queried warm. HNSW is a structure built once and
-kept in memory: FAISS built the graph in \result{ann.time.hnsw.build.s}~s (IVF:
-\result{ann.time.ivf.build.s}~s), and the index holds the graph and its own \code{fp32} copy of
+kept in memory: FAISS built the graph in \result{ann.time.hnsw.build.s}~s, and the index holds the graph and its own \code{fp32} copy of
 every vector in host memory, so every HNSW time above is warm. Our preparation is reading the
 corpus (\result{real.load.s}~s), encoding it (\result{real.encode.s}~s) and copying the
 1.53~GB of codes to the GPU (\result{cmp.cold.copy.ms}~ms, against
@@ -326,11 +328,6 @@ copies the codes and then runs the variant whose \code{fp32} rows stay in host m
 From \result{cmp.cold.even.best.q} queries ours is faster than HNSW's most accurate setting,
 and from \result{cmp.cold.even.u10.q} faster than its first setting under 10\% wrong. The copy
 was timed on synthetic codes of the same size, on the same GPU.
-
-At the earlier reference times of H8~(c), \result{ann.time.pipe.ref} and
-\result{ann.time.scan.ref}~ms, HNSW missed on \result{ann.time.pipe.missshare} and
-\result{ann.time.scan.missshare}, so (c1) \result{ann.h8c1.verdict.s} and (c2)
-\result{ann.h8c2.verdict.s}.
 
 \begin{figure}[t]
   \centering
@@ -364,8 +361,7 @@ the scores there.
 Exactness here means agreement with full-precision scoring, up to ties within $\tau$. It
 says nothing about relevance: a row the index missed is a difference from the exact ranking,
 and we did not judge whether it would have changed an answer. The index is FAISS's at
-pgvector's parameter values, and we did not test pgvector itself. The scan sweep used an
-H100 SXM and the device pipelines an H100 NVL, and each GPU time names its GPU. We measured one query at a time, at $K = 10$ and $C = 101$ on the GPU.
+pgvector's parameter values. We measured one query at a time, at $K = 10$ and $C = 101$ on the GPU.
 Other $K$, other capacities and batched queries on the GPU are left for a follow-up study, as
 are a library scan and a GPU index. SZ3 and SZx ran untimed, at the settings their
 command-line tools expose. The

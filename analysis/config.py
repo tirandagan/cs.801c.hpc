@@ -19,6 +19,20 @@ SHARDS_DIR: Final[Path] = DATA_DIR / "shards"  # FP32 .npy shards + manifest
 MANIFEST_PATH: Final[Path] = SHARDS_DIR / "manifest.json"
 
 RESULTS_DIR: Final[Path] = REPO_ROOT / "results"
+# The follow-up check of H8 (2026-10-27): HNSW's own candidates rescored at full
+# precision, one FAISS build on the laptop, accuracy only. It wrote to its research
+# folder, not results/, and its files are committed there (d2bf008).
+WINDOW_CHECK_DIR: Final[Path] = (
+    REPO_ROOT / "docs" / "research" / "2026-10-27_hnsw_window_check" / "data"
+)
+WINDOW_CHECK_SUMMARY: Final[Path] = WINDOW_CHECK_DIR / "summary_window.csv"
+WINDOW_CHECK_META: Final[Path] = WINDOW_CHECK_DIR / "meta_rows1000000.json"
+WINDOW_CHECK_COLUMNS: Final[tuple[str, ...]] = (
+    "ef_search", "window", "ef_effective", "miss_queries", "same_as_own",
+)  # fmt: skip
+WINDOW_CHECK_EF: Final = 40  # pgvector's default efSearch
+WINDOW_CHECK_W: Final = 31  # rescored rows, about our median certified window
+WINDOW_CHECK_WIDE: Final = 101  # our capacity; FAISS raises efSearch to match
 OFFLINE_RESULTS_DIR: Final[Path] = RESULTS_DIR / "offline"
 QUERY_SAMPLE_PATH: Final[Path] = OFFLINE_RESULTS_DIR / "query_sample.json"
 

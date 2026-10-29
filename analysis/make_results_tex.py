@@ -27,6 +27,8 @@ ones.
 """
 
 import argparse
+import csv
+import json
 import math
 import re
 import sys
@@ -1275,6 +1277,50 @@ def add_rows_keys(out: Definitions, gpu: Sources) -> list[str]:
     return []
 
 
+def add_window_check_keys(out: Definitions) -> list[str]:
+    """ann.wcheck.*: the follow-up check of H8 (research note of 2026-10-27).
+    HNSW's top W candidates at efSearch 40 rescored at full precision: how many
+    queries keep HNSW's own top 10, and how many still miss. A window wider than
+    efSearch makes FAISS search wider (ef_effective), which is the only way the
+    misses fall."""
+    path = config.WINDOW_CHECK_SUMMARY
+    if not path.exists():
+        return [f"ann.wcheck.* keys left out: no {shown_path(path)}"]
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        found = list(reader.fieldnames or [])
+        missing = [c for c in config.WINDOW_CHECK_COLUMNS if c not in found]
+        if missing:
+            raise KeyError(
+                f"{path}: missing columns {missing}; expected "
+                f"{list(config.WINDOW_CHECK_COLUMNS)}, found {found}"
+            )
+        rows = {(int(row["ef_search"]), int(row["window"])): row for row in reader}
+    meta = json.loads(config.WINDOW_CHECK_META.read_text(encoding="utf-8"))
+    queries = meta.get("queries") if isinstance(meta, dict) else None
+    if not isinstance(queries, int):
+        raise KeyError(f"{config.WINDOW_CHECK_META}: no integer 'queries'")
+    ef = config.WINDOW_CHECK_EF
+    own = rows[(ef, min(w for e, w in rows if e == ef))]
+    window = rows[(ef, config.WINDOW_CHECK_W)]
+    wide = rows[(ef, config.WINDOW_CHECK_WIDE)]
+    out.add("ann.wcheck.ef", tex_count(ef))
+    out.add("ann.wcheck.queries", tex_count(queries))
+    out.add("ann.wcheck.default.missq", tex_count(int(own["miss_queries"])))
+    out.add("ann.wcheck.w", tex_count(config.WINDOW_CHECK_W))
+    out.add("ann.wcheck.same", tex_count(int(window["same_as_own"])))
+    out.add("ann.wcheck.missq", tex_count(int(window["miss_queries"])))
+    out.add("ann.wcheck.wide.w", tex_count(config.WINDOW_CHECK_WIDE))
+    out.add("ann.wcheck.wide.efeff", tex_count(int(wide["ef_effective"])))
+    out.add("ann.wcheck.wide.missq", tex_count(int(wide["miss_queries"])))
+    out.add("ann.wcheck.wide.same", tex_count(int(wide["same_as_own"])))
+    return [
+        f"ann.wcheck.* from {shown_path(path)}: efSearch {ef}, top "
+        f"{config.WINDOW_CHECK_W} rescored: {window['same_as_own']} of {queries} "
+        "keep HNSW's top 10"
+    ]
+
+
 def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
@@ -1290,6 +1336,7 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     notes += add_rule_keys(out)
     notes += gpu_keys.add_gpu_keys(out, gpu)
     notes += add_rows_keys(out, gpu)
+    notes += add_window_check_keys(out)
     return out, notes
 
 

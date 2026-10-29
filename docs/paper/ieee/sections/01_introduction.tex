@@ -104,7 +104,9 @@ committed to version control before its data existed.
     \result{ann.hnsw.max.recall} at sixteen times the default effort, yet
     \result{ann.hnsw.max.missq} of the \result{data.queries} queries still lose at least one
     of their ten true nearest neighbors, and no effort we tried brings that count to zero
-    (Section~\ref{sec:res-index}).
+    (Section~\ref{sec:res-index}). An index's misses are rows its search never reaches, so
+    no re-ranking of its candidates removes them, while our bound certifies that a window
+    of about \result{rule.n1e6.k10.ratio} rows per answer contains the exact top ten.
   \item The certified window of the 8-bit SZ code on the same data. The bound held on all
     pairs, and the window grew in proportion to the number of answers, as a per-query
     model of the scores describes (Section~\ref{sec:res-window}).

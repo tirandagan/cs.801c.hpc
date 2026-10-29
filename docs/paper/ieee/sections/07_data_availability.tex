@@ -17,11 +17,11 @@ predictions and logged departures are in \code{docs/spec/midterm\_predictions.md
   Bound, window, compression (H3, H4, H5, H10) & \code{offline/VERDICT.md}, \code{offline/error\_*},
     \code{window\_*}, \code{compress\_*} \\
   Exact FP64 ground truth & \code{offline/oracle\_rows*} \\
-  GPU scan sweep, H100 SXM (H1, H2, H6) & \code{2026-10-15\_211139\_*} \\
+  GPU scan sweep, H100 SXM (H1, H2, H6) & \code{2026-10-15\_211139\_*}, job logs \code{slurm-*.out} \\
   Four-GPU shard scan (H7) & \code{2026-10-15\_211725\_*} \\
   Device pipeline, H100 NVL (H11, H12, H14) & \code{2026-10-28\_123615\_*} \\
   Index time, dedicated and shared node & \code{2026-10-29\_044034\_*}, \code{2026-10-27\_230027\_*} \\
   Sample query of Fig.~\ref{fig:workflow} & \code{offline/workflow\_sample\_*} \\
-  Job logs and GPU telemetry & \code{slurm-*.out}, \code{logs/} \\
+  Rescoring HNSW's candidates & \code{docs/research/}\newline\code{2026-10-27\_hnsw\_window\_check/} \\
   \bottomrule
 \end{tabular}}

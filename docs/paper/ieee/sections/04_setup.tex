@@ -40,10 +40,7 @@ recall, and we report only ours.
 \textbf{Comparison.} Table~\ref{tab:setup} sets the methods side by side: the same rows,
 queries and scoring, each index's search widened from its default to far beyond it, and the
 time and errors that result. HNSW computes the exact score of far more vectors per query than
-our window holds, but our window is certified, because every row was scored coarsely first.
-FAISS's HNSW scores every vector it visits at full precision, so rescoring its top $W$
-returns its own top ten, as a follow-up check on one build found for every query. Giving
-HNSW a wider window is therefore the same as raising $\mathit{efSearch}$.
+our window holds, and Section~\ref{sec:res-equal} explains why only ours is certified.
 
 \begin{table*}[t]
   \caption{The Comparison: Same Data, Queries and Scoring, Then Time and Errors}

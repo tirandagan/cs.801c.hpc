@@ -8,12 +8,11 @@ left out at least one of the ten true nearest neighbors for \result{ann.hnsw.max
 \result{data.queries} queries.
 An exact scan avoids that, and an error-bounded 8-bit code, a quarter of the bytes of the
 full-precision vectors, makes it cheaper without changing the answer. On the real corpus the bound was never violated, and the certified window held a
-median of \result{rule.n1e6.k10.ratio} rows per answer, nearly constant in the number of
-answers and the corpus size. Entropy coding would add about \result{h5.gain.n1e6}, which the
-fixed-rate code gives up to be scored in place. On an H100 NVL with the
+median of \result{rule.n1e6.k10.ratio} rows per answer. On an H100 NVL with the
 selection on the device, the whole query took \result{cmp.tgpu.ms}~ms and returned the exact
 top ten for \result{real.res.exactq} of \result{real.queries} real queries, while HNSW on one
-processor core missed on \result{cmp.h14a.missshare} of them at the same time per query.
+processor core missed on \result{cmp.h14a.missshare} of them at the same time per query. The
+difference is a bounded error on every row against misses among rows never visited.
 
 Exact retrieval suits uses where a missing passage changes an answer, and its cost matters
 where one corpus answers many questions, as in building training data from verified facts.
