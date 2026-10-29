@@ -1,0 +1,45 @@
+{
+  "what": "laptop per-query HNSW search time for the research note; not a paper timing",
+  "nominal_rows": 1000000,
+  "corpus_rows": 999000,
+  "queries": 1000,
+  "k": 10,
+  "index": "faiss IndexHNSWFlat, inner product, corpus added in stored order",
+  "graph_sha256": "957c2ed81ab9b2c5e3a40aba195d81456e62369daf481ce6b56f9d42506be486",
+  "search_threads": 1,
+  "queries_per_call": 1,
+  "clock": "time.perf_counter_ns around index.search, Python binding included",
+  "warmup": "one untimed pass of every query at every efSearch",
+  "reps": {
+    "10": 30,
+    "20": 30,
+    "40": 30,
+    "80": 30,
+    "160": 30,
+    "320": 30,
+    "640": 30,
+    "1280": 10,
+    "2560": 10,
+    "5120": 10
+  },
+  "order": "passes outermost, efSearch interleaved inside each pass, queries in stored order",
+  "faiss": "1.15.1",
+  "faiss_compile_options": "OPTIMIZE DD ARM_NEON MAC_METAL",
+  "cpu": "Apple M5 Pro",
+  "performance_cores": "6",
+  "efficiency_cores": "12",
+  "memory_bytes": "25769803776",
+  "os": "macOS-26.5.2-arm64-i386-64bit",
+  "python": "3.12.9",
+  "load_average_before": [
+    12.92,
+    8.24,
+    5.46
+  ],
+  "load_average_after": [
+    1.87,
+    3.12,
+    3.96
+  ],
+  "timed_seconds": 513.6
+}

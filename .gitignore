@@ -13,7 +13,8 @@ __pycache__/
 .venv/
 *.pyc
 
-# Offline study
-data/
+# Offline study: the 15 GB dataset at the top level only. Anchored so that
+# measurement folders such as docs/research/*/data/ stay tracked.
+/data/
 .mypy_cache/
 .ruff_cache/

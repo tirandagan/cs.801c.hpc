@@ -1,0 +1,20 @@
+{
+  "what": "follow-up to H8; not the registered Task 008 run",
+  "nominal_rows": 1000000,
+  "corpus_rows": 999000,
+  "queries": 1000,
+  "k": 10,
+  "index": "faiss IndexHNSWFlat, inner product, corpus added in stored order",
+  "m": 16,
+  "ef_construction": 64,
+  "graph_sha256": "957c2ed81ab9b2c5e3a40aba195d81456e62369daf481ce6b56f9d42506be486",
+  "layer0_link_cap": 32,
+  "in_degree_median": 19.0,
+  "in_degree_zero": 20,
+  "unreachable_from_entry": 20,
+  "tie_tolerance": 9.2552734375e-05,
+  "faiss": "1.15.1",
+  "threads": 18,
+  "machine": "arm64",
+  "build_seconds_context_only": 74.5
+}

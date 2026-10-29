@@ -1,0 +1,8 @@
+label,ms
+CPU FP32 scan,47.567897
+CPU 8-bit scan,13.952421000000001
+GPU FP32 scan,2.016272
+GPU 8-bit scan,0.9148639999999999
+GPU 8-bit + window,11.226455
+HNSW at efSearch 40,0.17046875
+HNSW at efSearch 640,1.895344
