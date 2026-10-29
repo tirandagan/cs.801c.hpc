@@ -37,10 +37,7 @@ default parameter values. We say a query misses when at least one of its ten tru
 neighbors is absent from the ten the index returns. With the search effort, efSearch,
 raised to \result{ann.hnsw.max.ef}, sixteen times the default, \result{ann.hnsw.max.missq}
 of the queries still missed. We had predicted that no effort on our grid would return the
-true ten for every query, and none did. More effort also costs time: on one processor core the index took
-\result{ann.time.ef5120.ms}~ms per query at an efSearch of 5{,}120 and still missed on
-\result{ann.time.ef5120.missq} queries (run \result{ann.time.run}, on
-\result{ann.time.place.s}).
+true ten for every query, and none did.
 
 A scan that scores all rows is exact by construction. It suits the cases above, and
 queries the index was not tuned for, but it reads the whole corpus: one million vectors in
@@ -81,7 +78,7 @@ a GPU.
   Step 4 places the query's coarse scores on a line: the ten best (dots), the cutoff
   (dashed) and the band of width $2\delta$ below the tenth, whose rows are rescored too.
   $^{*}$Median on synthetic data at $10^6$ rows; the whole query is the median over the
-  \result{real.queries} real queries (run \result{c4.run}).}
+  \result{real.queries} real queries.}
   \label{fig:workflow}
 \end{figure}
 
@@ -94,18 +91,20 @@ into question and answer pairs. We do not build that pipeline here.
 Our contributions are measurements on real data, each tied to a prediction that we
 committed to version control before its data existed.
 \begin{enumerate}
+  \item An exact query that beats the index at its own trade. With the codes held in the
+    memory of an H100 NVL GPU and the selection on the device, the certified 8-bit query
+    returned the exact top ten for \result{real.res.exactq} of \result{real.queries} real
+    queries in every repetition, in a median of \result{real.res.ms}~ms. Every index setting
+    faster than ours got at least \result{cmp.faster.missshare} of the queries wrong, HNSW
+    first fell below 10\% wrong at \result{cmp.u10.ratio} times our time, and its most
+    accurate setting took \result{cmp.h14b.ratio} times our time and still missed on
+    \result{cmp.h14b.missshare} (Sections~\ref{sec:res-device} and~\ref{sec:res-equal}).
   \item A per-query account of what an HNSW index at pgvector's default parameter values
     misses on one million real text embeddings. Mean recall reads high,
     \result{ann.hnsw.max.recall} at sixteen times the default effort, yet
-    \result{ann.hnsw.max.missq} of the \result{data.queries} queries still lose at least
-    one of their ten true nearest neighbors, and no effort we tried brings that count to
-    zero (Section~\ref{sec:res-index}).
-  \item An exact query that costs less than the index's best effort. With the selection on
-    an H100 NVL GPU, the certified 8-bit query returned the exact top ten for
-    \result{real.res.exactq} of \result{real.queries} real queries, with a median of
-    \result{real.res.ms}~ms per query. HNSW on one processor core took \result{cmp.h14b.ratio}
-    times as long at its largest effort and still missed on \result{cmp.h14b.missshare} of
-    the queries (Sections~\ref{sec:res-device} and~\ref{sec:res-equal}).
+    \result{ann.hnsw.max.missq} of the \result{data.queries} queries still lose at least one
+    of their ten true nearest neighbors, and no effort we tried brings that count to zero
+    (Section~\ref{sec:res-index}).
   \item The certified window of the 8-bit SZ code on the same data. The bound held on all
     pairs, and the window grew in proportion to the number of answers, as a per-query
     model of the scores describes (Section~\ref{sec:res-window}).

@@ -1,0 +1,27 @@
+% Data Availability: where in the repository the data behind each result is. Added at the
+% author's request (2026-10-29). Paths are relative to results/ unless they start with docs/.
+% The results files are named by date and time; the paper names no run.
+\section*{Data Availability}
+
+All data are at \url{https://github.com/tirandagan/cs.801c.hpc}. Every number in this paper
+is generated from them into \code{docs/paper/midterm/generated/results.tex}, and the
+predictions and logged departures are in \code{docs/spec/midterm\_predictions.md}.
+
+\smallskip
+\noindent{\scriptsize
+\begin{tabular}{@{}L{0.37\columnwidth}@{\hspace{5pt}}L{0.60\columnwidth}@{}}
+  \toprule
+  Result & Files, under \code{results/} \\
+  \midrule
+  Index accuracy (H8) & \code{offline/VERDICT\_H8.md}, \code{offline/ann\_rows1000000\_*} \\
+  Bound, window, compression (H3, H4, H5, H10) & \code{offline/VERDICT.md}, \code{offline/error\_*},
+    \code{window\_*}, \code{compress\_*} \\
+  Exact FP64 ground truth & \code{offline/oracle\_rows*} \\
+  GPU scan sweep, H100 SXM (H1, H2, H6) & \code{2026-10-15\_211139\_*} \\
+  Four-GPU shard scan (H7) & \code{2026-10-15\_211725\_*} \\
+  Device pipeline, H100 NVL (H11, H12, H14) & \code{2026-10-28\_123615\_*} \\
+  Index time, dedicated and shared node & \code{2026-10-29\_044034\_*}, \code{2026-10-27\_230027\_*} \\
+  Sample query of Fig.~\ref{fig:workflow} & \code{offline/workflow\_sample\_*} \\
+  Job logs and GPU telemetry & \code{slurm-*.out}, \code{logs/} \\
+  \bottomrule
+\end{tabular}}

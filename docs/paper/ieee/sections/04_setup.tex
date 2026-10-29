@@ -22,9 +22,9 @@ return ten hits for every query. The accuracy runs use FAISS~1.15.1 on a laptop.
 both indexes were rebuilt on a node of the cluster that ran the GPU jobs and searched on one
 core of the GPU's NUMA node with one FAISS thread and one query per call, with
 $\mathit{efSearch}$ up to 5{,}120 and $\mathit{nprobe}$ up to 1{,}000. Each time is paired
-with an untimed accuracy pass of the same build on the same machine. That run is C3, on a
-whole node, or C3b, on a shared node without a GPU if C3 had not finished by a cutoff we
-fixed in advance. Each index time below names its run.
+with an untimed accuracy pass of the same build on the same machine. The times we report
+are from \result{ann.time.place.s}. The same searches also ran on a node shared with
+other jobs, and Section~\ref{sec:res-equal} gives both.
 
 \textbf{Benchmark protocol.} The index timing follows the default protocol of
 ANN-Benchmarks~\cite{aumuller2020annbenchmarks}: one implementation on a single CPU in a single
@@ -37,69 +37,79 @@ Our corpus embeds them with \texttt{text-embedding-3-large}, so recall on the tw
 Our recall rule, the tie tolerance $\tau$, also differs from the benchmark's distance-based
 recall, and we report only ours.
 
-\textbf{Comparison.} Table~\ref{tab:setup} sets the methods side by side. All of them read
-the same rows, answer the same queries with ten rows each and are scored by the same rule.
-Each has a knob that widens its search, and we turned each one from its default to far
-beyond it. The GPU rescores a window of \result{real.res.wmed} rows in the median, but it
-reaches that window by scoring every row coarsely, so the window is certified rather than
-chosen. HNSW at $\mathit{efSearch} = 640$ computed the exact score of a median of
-\result{ann.hnsw.max.ndis} vectors per query, far more than the GPU's window, and at
-$\mathit{efSearch} = 5{,}120$ its candidate list held $512K$ rows. FAISS's HNSW scores every
-vector it visits at full precision, so asking it for its top $W$ and rescoring them returns
-its own top ten. A follow-up check on one build found exactly that for every query. Giving
-HNSW a wider window is therefore the same as raising $\mathit{efSearch}$. IVF at
-$\mathit{nprobe} = 1{,}000$ scans every list, which is the full-precision scan with no data
-reduction.
+\textbf{Comparison.} Table~\ref{tab:setup} sets the methods side by side: the same rows,
+queries and scoring, each index's search widened from its default to far beyond it, and the
+time and errors that result. HNSW computes the exact score of far more vectors per query than
+our window holds, but our window is certified, because every row was scored coarsely first.
+FAISS's HNSW scores every vector it visits at full precision, so rescoring its top $W$
+returns its own top ten, as a follow-up check on one build found for every query. Giving
+HNSW a wider window is therefore the same as raising $\mathit{efSearch}$.
 
 \begin{table*}[t]
-  \caption{How Each Method Was Set Up and Scored}
+  \caption{The Comparison: Same Data, Queries and Scoring, Then Time and Errors}
   \label{tab:setup}
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}L{1.15in}L{1.80in}L{1.70in}L{2.05in}@{}}
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.12}
+  % Wrong counts are out of the 1,000 real queries; times are medians per query, with the
+  % multiple of ours. IVF's first setting under 10% wrong (nprobe 256) is read off the grid:
+  % 131 wrong at 128, 66 at 256.
+  \newcommand{\w}[2]{\result{#1}\enspace\wrongbar{#1}{#2}}
+  \begin{tabular}{@{}l r r l r r l >{\columncolor{oursfill}[\tabcolsep][0pt]}c@{}}
     \toprule
-    & HNSW (FAISS) & IVF-Flat (FAISS) & GPU: 8-bit scan, certified rescore \\
+    & \multicolumn{3}{c}{\textcolor{hnswred}{\textbf{HNSW}} (FAISS)}
+    & \multicolumn{3}{c}{\textcolor{ivfgray}{\textbf{IVF-Flat}} (FAISS)}
+    & \textbf{Ours: 8-bit scan, certified rescore} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-8}
+    \multicolumn{8}{@{}l}{\textit{Setup}} \\
+    Data and queries & \multicolumn{7}{l}{The same \result{data.rows.n1e6} rows of 1{,}536
+      dimensions and the same \result{data.queries} held-out queries, one query per call} \\
+    Wrong top 10 & \multicolumn{7}{l}{Any of the ten exact nearest neighbors (64-bit, ties
+      within $\tau$) is missing} \\
+    Read per query (median) & \multicolumn{3}{l}{\result{ann.hnsw.default.ndis} to
+      \result{ann.hnsw.max.ndis} vectors} & \multicolumn{3}{l}{\result{ann.ivf.p1.ndis} rows
+      to all} & all \result{real.rows} codes, then \result{real.res.wmed} FP32 rows \\
+    How the search widens & \multicolumn{3}{l}{$\mathit{efSearch}$ 10 to 5{,}120} &
+      \multicolumn{3}{l}{$\mathit{nprobe}$ 1 to 1{,}000} & no setting: the bound sets the window \\
+    Hardware & \multicolumn{6}{l}{One core of an H100 SXM node, one thread, the protocol
+      of~\cite{aumuller2020annbenchmarks}} & one \result{hw.gpu} \\
     \midrule
-    Data and queries
-      & \multicolumn{3}{l}{The same \result{data.rows.n1e6} rows of 1{,}536 dimensions and the
-        same \result{data.queries} held-out queries} \\
-    Rows looked at per query
-      & A graph walk: median \result{ann.hnsw.default.ndis} vectors at the default effort,
-        \result{ann.hnsw.max.ndis} at $\mathit{efSearch} = 640$
-      & The rows of the $\mathit{nprobe}$ nearest lists: median \result{ann.ivf.p1.ndis} at
-        one probe, all rows at 1{,}000
-      & All \result{real.rows} rows, as 8-bit codes \\
-    How the search widens
-      & $\mathit{efSearch}$ from 10 to 5{,}120, that is $K$ to $512K$
-      & $\mathit{nprobe}$ from 1 to all 1{,}000 lists
-      & The window $W_{\mathrm{cert}}$, set per query by the bound: median
-        \result{real.res.wmed} rows, largest \result{real.res.wmax} \\
-    Scored at full precision
-      & Every vector visited
-      & Every row in the probed lists
-      & The rows of the window \\
-    Returned & \multicolumn{3}{l}{The ten rows with the highest exact scores} \\
-    Scored against
-      & \multicolumn{3}{L{5.70in}}{The exact top ten of all \result{data.rows.n1e6} rows in
-        64-bit arithmetic. A returned row is a hit if its exact score is within $\tau$ of the
-        tenth, and a query misses if it has fewer than ten hits.} \\
-    Timed on, one query per call
-      & One core of an H100 SXM node, one thread, the protocol of~\cite{aumuller2020annbenchmarks}
-        (run \result{ann.time.run})
-      & The same
-      & One \result{hw.gpu} (run \result{c4.run}), the whole query \\
+    \multicolumn{8}{@{}l}{\textit{Measured on the \result{real.queries} real queries}} \\[3pt]
+    & \shortstack{setting\\($\mathit{efSearch}$)} & \shortstack{time per query\\ms ($\times$ ours)}
+      & \shortstack{wrong\\of 1{,}000}
+    & \shortstack{setting\\($\mathit{nprobe}$)} & \shortstack{time per query\\ms ($\times$ ours)}
+      & \shortstack{wrong\\of 1{,}000} & \shortstack{time per query\\and result} \\
+    Default setting & 40 & \result{ann.time.ef40.ms} (\result{cmp.ef40.ratio}$\times$)
+      & \w{ann.time.ef40.missq}{hnswred}
+      & 1 & \result{ann.time.np1.ms} (\result{cmp.np1.ratio}$\times$)
+      & \w{ann.time.np1.missq}{ivfgray} & \\
+    Largest within our time & \result{cmp.h14a.ef} & \result{ann.time.ef200.ms}
+      (\result{cmp.ef200.ratio}$\times$) & \w{ann.time.ef200.missq}{hnswred}
+      & \result{cmp.ivf.np} & \result{ann.time.np4.ms} (\result{cmp.np4.ratio}$\times$)
+      & \w{ann.time.np4.missq}{ivfgray} & \\
+    First under 10\% wrong & \result{cmp.u10.ef} & \result{ann.time.ef800.ms}
+      (\result{cmp.ef800.ratio}$\times$) & \w{ann.time.ef800.missq}{hnswred}
+      & 256 & \result{ann.time.np256.ms} (\result{cmp.np256.ratio}$\times$)
+      & \w{ann.time.np256.missq}{ivfgray} & \\
+    Most accurate tried & 5{,}120 & \result{cmp.h14b.hnsw.ms} (\result{cmp.h14b.ratio}$\times$)
+      & \w{ann.time.ef5120.missq}{hnswred}
+      & 1{,}000 & \result{ann.time.np1000.ms} (\result{cmp.np1000.ratio}$\times$)
+      & \w{ann.time.np1000.missq}{ivfgray}
+      & \multirow{-4}{*}{\parbox{1.55in}{\centering\textbf{\result{cmp.tgpu.ms}~ms}
+        ($1\times$)\\[2pt] \textbf{\result{real.res.exactq} of \result{real.queries}
+        exact}\\ in every repetition}} \\
     \bottomrule
   \end{tabular}
 \end{table*}
 
-\textbf{GPU runs.} Run C1 timed the scans on one node with four H100 SXM GPUs
+\textbf{GPU runs.} The scan sweep ran on one node with four H100 SXM GPUs
 (\result{platform.gpu}, host \result{platform.cpu}) on synthetic unit vectors, generated
 once per size from one seeded generator, encoded once outside any timed region and passed to
 all implementations. It covers $N$ from $10^2$ to $3\times10^6$ and the host baseline,
 \code{cpu\_simd\_omp}: a \code{parallel for} over rows with a \code{simd} reduction over
 dimensions, run with 1 and 16 threads bound to the GPU's NUMA node and compiled with the
-same flags as the rest of the code. Run C4 timed the device pipelines on an
+same flags as the rest of the code. The device pipelines ran on an
 \result{hw.gpu}, first on synthetic data at $N \in \{10^5, 10^6, 3\times10^6\}$ and then on
 the \result{real.rows}-row real corpus with each of its \result{real.queries} queries.
 The answers of the real runs were checked afterwards against the 64-bit oracle.
@@ -119,9 +129,9 @@ for bit, and each pipeline returning the oracle's top $K$. Table~\ref{tab:hypoth
 the predictions. Each was committed with its threshold before its data existed. Where we
 departed from what we had committed, the text says so.
 
-\textbf{Availability.} The benchmark code, job scripts, analysis, predictions and every
-results file are at \url{https://github.com/tirandagan/cs.801c.hpc}. Its commit history
-shows when each prediction was committed relative to the data it judges.
+\textbf{Availability.} The code, the predictions and every results file are in a public
+repository, listed at the end of the paper. Its commit history shows when each prediction
+was committed relative to the data it judges.
 
 % Table I. Thresholds are design facts committed in docs/spec/midterm_predictions.md;
 % verdicts are keys. H9 and H13 are reserved for later work and are not listed.

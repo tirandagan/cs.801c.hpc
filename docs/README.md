@@ -98,7 +98,7 @@ against IEEE's rules with `make check`. It reads its numbers and data figures fr
 | File | What it is | Status |
 | --- | --- | --- |
 | `exact_embedding_search_8bit_gpu.tex` | The paper's main file, named for its title ("Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index"; it was `main.tex` until 2026-10-28): title, three authors, abstract and index terms; inputs the sections, the shared `../midterm/generated/results.tex` and the bibliography | Draft, 2026-10-28; every number resolved (HNSW times from job C3b until C3 replaces them) |
-| `sections/` | `01_introduction.tex` to `07_acknowledgment.tex`: Introduction, Background and Related Work, Method, Experimental Setup, Results, Conclusion, Acknowledgment | Draft, 2026-10-28 |
+| `sections/` | `01_introduction.tex` to `08_acknowledgment.tex`: Introduction, Background and Related Work, Method, Experimental Setup, Results, Conclusion, Data Availability (where in `results/` the data behind each result is), Acknowledgment | Draft, 2026-10-28 |
 | `draft_2026-10-28.pdf` | Compiled snapshot of the paper, the copy linked from the root README (10 pages) | Frozen record |
 | `figures/workflow.tex`, `.pdf`, `.png` | The GPU query step by step (stored embeddings, 8-bit code, scan, certified window, exact rescore) with one real query's sample rows and top ten, full width. Shown in the root README's "How the code works". Build with `make workflow` | Current |
 | `figures/workflow_compact.tex`, `.pdf` | The same five steps and query in one column: Fig. 1 of the paper, in place of the midterm's quantizer figure since 2026-10-28 | Current |

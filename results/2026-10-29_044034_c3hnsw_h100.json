@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "what": "Job C3: per-query search time of H8's FAISS indexes on one core of the node type that ran the GPU scan, and their accuracy in the same job",
+  "spec": "spec v4 C14; predictions file, H8 clause (c)",
+  "stamp": "2026-10-29_044034",
+  "kind": "c3",
+  "started_utc": "2026-10-29T08:40:41+00:00",
+  "job_id": "1216040",
+  "hostname": "g003",
+  "git_commit": "aba9733",
+  "cpu_model": "Intel(R) Xeon(R) Platinum 8462Y+",
+  "search_cpu": 63,
+  "pinning": "searching thread pinned to core 63 with sched_setaffinity",
+  "bind_command": "numactl --physcpubind=48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63 --membind=3",
+  "membind_node": "3",
+  "core_state_before_timing": {
+    "transparent_hugepage": "[always] madvise never",
+    "scaling_governor": "performance",
+    "scaling_cur_freq_khz": "3323532"
+  },
+  "core_state_after_timing": {
+    "transparent_hugepage": "[always] madvise never",
+    "scaling_governor": "performance",
+    "scaling_cur_freq_khz": "3337758"
+  },
+  "environment": {
+    "C3_BIND": "numactl --physcpubind=48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63 --membind=3",
+    "C3_MEMBIND_NODE": "3",
+    "OMP_DYNAMIC": "false",
+    "OMP_WAIT_POLICY": "PASSIVE"
+  },
+  "installed_packages": [
+    "PyYAML==6.0.3",
+    "anyio==4.15.1",
+    "click==8.5.0",
+    "contourpy==1.4.0",
+    "cycler==0.12.1",
+    "faiss-cpu==1.15.1",
+    "filelock==4.0.11",
+    "fonttools==4.66.1",
+    "fsspec==2026.9.0",
+    "h11==0.16.0",
+    "hf-xet==1.6.0",
+    "httpcore2==2.13.1",
+    "httpx2==2.13.1",
+    "huggingface_hub==2.1.1",
+    "idna==3.20",
+    "kiwisolver==1.5.1",
+    "matplotlib==3.11.2",
+    "numpy==2.5.3",
+    "packaging==26.3",
+    "pandas==3.0.6",
+    "pillow==12.3.0",
+    "pip==24.3.1",
+    "pyarrow==25.0.1",
+    "pyparsing==3.3.3",
+    "python-dateutil==2.9.0.post0",
+    "six==1.17.0",
+    "tqdm==4.70.1",
+    "truststore==0.10.4",
+    "typing_extensions==4.16.0",
+    "zstandard==0.25.0"
+  ],
+  "cpus_allowed_at_start": "48-63",
+  "cpus_allowed_while_timing": "63",
+  "library": {
+    "name": "faiss-cpu",
+    "version": "1.15.1",
+    "compile_options": "OPTIMIZE DD AVX2 AVX512 AVX512_SPR AVX512_VPOPCNT",
+    "threads_at_build": 16,
+    "threads_while_timing": 1
+  },
+  "python": "3.12.9",
+  "numpy": "2.5.3",
+  "os": "Linux-5.14.0-284.11.1.el9_2.x86_64-x86_64-with-glibc2.34",
+  "inputs": {
+    "manifest": "data/shards/manifest.json",
+    "manifest_sha256": "5e991f4f81fe5153921fe70e3b27f4f5b3432a9034b7a0cc2e31c13e3834026a",
+    "shards_matching_manifest": [
+      {
+        "file": "corpus_0000000.npy",
+        "data_sha256": "bbfab003c0516cecc03a28c338c377153f7c32ecd2496ed3999ee04537f1d31d"
+      },
+      {
+        "file": "corpus_0100000.npy",
+        "data_sha256": "576786b884d386121a53c6b1a83ff9ab1d5152721b9ecea83dcc481a6aec9a97"
+      },
+      {
+        "file": "corpus_0200000.npy",
+        "data_sha256": "7d4ff95f608e618267a7b6497184b2dad62a3156ebc19816d46386e04c09decf"
+      },
+      {
+        "file": "corpus_0300000.npy",
+        "data_sha256": "ae45520adbd6f5b58754dfd6ed5f103761926d6a1f545db7f192baa97a583f04"
+      },
+      {
+        "file": "corpus_0400000.npy",
+        "data_sha256": "b714a16842a0c5585cad1e3a1ae30f80b3599c8b31467753ffa76cc8c9566f76"
+      },
+      {
+        "file": "corpus_0500000.npy",
+        "data_sha256": "63d8e0700dc39f8ec1d15d07f80d750656fa58db349c9eb4dab131e3946c86b5"
+      },
+      {
+        "file": "corpus_0600000.npy",
+        "data_sha256": "19241904b68310af7d1de9b0f28ff3f62fb238cdbc138f71a9449ee2b6c92ad9"
+      },
+      {
+        "file": "corpus_0700000.npy",
+        "data_sha256": "ab2174e1efc6751cab8409c9640e706cf03b60b82bddab2453d9c09f03f785b4"
+      },
+      {
+        "file": "corpus_0800000.npy",
+        "data_sha256": "3b7aa56c950b530bf2d6b87da8240b697e0d19e5e4c591cc5a453f15a4261944"
+      },
+      {
+        "file": "corpus_0900000.npy",
+        "data_sha256": "ded664c74b7676f281c0875113097a04d6c5553069ee10a0f9373ee9e02e5e82"
+      }
+    ],
+    "query_vectors_sha256": "2fff1f56a5eeed6bcda62fc44e55479043b6a729be2dd3966974addbdf66dfd9",
+    "oracle_file": "oracle_rows1000000_top100.npz",
+    "oracle_sha256": "636ed8a2bd000dac4f894038cd793cb666f326cb10b87d0590bb4c5437efed29"
+  },
+  "nominal_rows": 1000000,
+  "corpus_rows": 999000,
+  "queries": 1000,
+  "k": 10,
+  "tie_tolerance": 9.2552734375e-05,
+  "families": {
+    "hnsw": {
+      "effort_name": "efSearch",
+      "details": {
+        "family": "hnsw",
+        "class": "IndexHNSWFlat",
+        "metric": "inner_product",
+        "m": 16,
+        "ef_construction": 64,
+        "build": "A",
+        "insertion_order": "stored order",
+        "add_batches": [
+          99000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000
+        ],
+        "graph_sha256": "5c98236321d8db32d3c7fd55027d137f89f203c57807b888eff7bb8372c9a45b",
+        "threads_at_build": 16,
+        "graph_sha256_at_one_thread": null
+      },
+      "identity_sha256": "5c98236321d8db32d3c7fd55027d137f89f203c57807b888eff7bb8372c9a45b",
+      "build_seconds_context_only": 86.6,
+      "gate": {
+        "passed": true,
+        "max_abs_score_diff": 1.7958216069757782e-07,
+        "max_diff_over_tolerance": 0.0022762587627092913,
+        "queries_differing_by_row_identity": 0
+      },
+      "grid": [
+        10,
+        20,
+        40,
+        80,
+        120,
+        160,
+        200,
+        320,
+        400,
+        600,
+        640,
+        800,
+        1280,
+        2560,
+        5120
+      ],
+      "pass_rule_input_median_ms": {
+        "10": 0.1364465,
+        "20": 0.197863,
+        "40": 0.309912,
+        "80": 0.512166,
+        "120": 0.7051715,
+        "160": 0.8972915,
+        "200": 1.079275,
+        "320": 1.6188215,
+        "400": 1.9666835,
+        "600": 2.824772,
+        "640": 2.9863215,
+        "800": 3.6861615,
+        "1280": 5.7611165,
+        "2560": 11.426757,
+        "5120": 24.1565685
+      },
+      "timed_passes": {
+        "10": 30,
+        "20": 30,
+        "40": 30,
+        "80": 30,
+        "120": 30,
+        "160": 30,
+        "200": 30,
+        "320": 30,
+        "400": 30,
+        "600": 10,
+        "640": 10,
+        "800": 10,
+        "1280": 10,
+        "2560": 10,
+        "5120": 10
+      }
+    },
+    "ivf": {
+      "effort_name": "nprobe",
+      "details": {
+        "family": "ivf",
+        "class": "IndexIVFFlat",
+        "metric": "inner_product",
+        "nlist": 1000,
+        "build": "A",
+        "insertion_order": "stored order",
+        "add_batches": [
+          99000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000,
+          100000
+        ],
+        "training_sample": "numpy default_rng(810).choice(corpus_rows, 256000, replace=False), sorted",
+        "training_rows": 256000,
+        "kmeans": {
+          "iterations": 10,
+          "seed": 1234,
+          "min_points_per_centroid": 39,
+          "max_points_per_centroid": 256,
+          "spherical": true
+        }
+      },
+      "identity_sha256": "13df51956466801c2529958429322ed0bfb2b3e3dbfafa85aabfb25152c7ca19",
+      "build_seconds_context_only": 23.2,
+      "gate": {
+        "passed": true,
+        "max_abs_score_diff": 1.5190056290581566e-07,
+        "max_diff_over_tolerance": 0.001989928038354082,
+        "queries_differing_by_row_identity": 0
+      },
+      "grid": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1000
+      ],
+      "pass_rule_input_median_ms": {
+        "1": 0.512023,
+        "2": 0.8331215,
+        "4": 1.441658,
+        "8": 2.6648025,
+        "16": 5.089584,
+        "32": 9.867702,
+        "64": 19.294695,
+        "128": 37.9948485,
+        "256": 74.985859,
+        "512": 148.6576615,
+        "1000": 286.4086645
+      },
+      "timed_passes": {
+        "1": 30,
+        "2": 30,
+        "4": 30,
+        "8": 10,
+        "16": 10,
+        "32": 10,
+        "64": 10,
+        "128": 3,
+        "256": 3,
+        "512": 3,
+        "1000": 3
+      }
+    }
+  },
+  "passes_rule": "30 timed passes where the untimed median is at most 2.5 ms, 10 up to 25.0 ms, 3 above",
+  "passes_cap": "none",
+  "clock": "time.perf_counter_ns around the library's search call alone, the Python binding and its two output arrays included; one query per call; one FAISS thread; Python's garbage collector off during the null calls and the timed passes; before the first pass, 10 untimed calls of the timed path per effort",
+  "order": "passes outermost; within a pass HNSW then IVF, efforts interleaved, queries in stored order",
+  "null_calls": {
+    "index": "IndexFlatIP holding one vector, k = 1",
+    "passes": 30,
+    "calls_per_pass": 1000
+  },
+  "timed_searches": 472000,
+  "timed_seconds": 2811.3,
+  "load_average_before": [
+    1.0,
+    1.26,
+    1.85
+  ],
+  "load_average_after": [
+    1.0,
+    1.01,
+    1.02
+  ],
+  "peak_rss_bytes": 21443072000,
+  "files": {
+    "time": "2026-10-29_044034_c3hnsw_h100.csv",
+    "acc": "2026-10-29_044034_c3acc_h100.csv",
+    "cal": "2026-10-29_044034_c3cal_h100.csv",
+    "sidecar": "2026-10-29_044034_c3hnsw_h100.json"
+  },
+  "finished_utc": "2026-10-29T09:46:23+00:00"
+}

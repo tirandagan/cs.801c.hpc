@@ -50,9 +50,11 @@ import numpy as np
 import numpy.typing as npt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.font_manager import font_scalings
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from matplotlib.legend_handler import HandlerTuple
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.ticker import (
     FixedLocator,
     FuncFormatter,
@@ -61,6 +63,7 @@ from matplotlib.ticker import (
     NullLocator,
 )
 from matplotlib.transforms import (
+    Bbox,
     ScaledTranslation,
     Transform,
     blended_transform_factory,
@@ -840,7 +843,8 @@ def plot_index_time(
     ax.set_xscale("log")
     ax.set_xlim(*_log_limits(xs_all))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
-    ax.set_ylim(-0.05 * max(top, 10.0), 1.08 * max(top, 10.0))
+    # Room below zero for the label under the constant line.
+    ax.set_ylim(-0.14 * max(top, 10.0), 1.08 * max(top, 10.0))
     ax.grid(axis="both", which="major")
     # The place on its own line: the shared node's wording is wider than the column.
     ax.set_xlabel(f"Median time per query (ms)\nIndexes: {where}")
@@ -901,9 +905,9 @@ class C4Arm:
 
 # label, marker, colour token, filled
 C4_ARM_STYLE: Final[dict[str, tuple[str, str, str, bool]]] = {
-    "two_stage_gpu_res": ("8-bit, select on GPU", "D", "reduced", True),
-    "two_stage_gpu": ("8-bit, rows over PCIe", "D", "reduced", False),
-    "gpu_warp_topk": ("fp32 scan, top 10 on GPU", "^", "fp32", True),
+    "two_stage_gpu_res": ("ours: 8-bit, rows on GPU", "D", "reduced", True),
+    "two_stage_gpu": ("ours: 8-bit, rows over PCIe", "D", "reduced", False),
+    "gpu_warp_topk": ("fp32 scan on GPU, no code", "^", "fp32", True),
     "two_stage": ("8-bit, select on host", "v", "ink", False),
 }
 RING_MARK_PT: Final = 6.4  # an open GPU mark, drawn as a ring behind a filled one
@@ -922,7 +926,17 @@ PHASE_ARMS: Final[tuple[tuple[str, str], ...]] = (
 )
 PHASE_NS: Final[tuple[tuple[int, str], ...]] = ((1_000_000, "1M"), (3_000_000, "3M"))
 GPU_INDEX_FIGURE: Final = "results-5-gpu-vs-index.pdf"
-GPU_INDEX_FIGURE_HEIGHT_IN: Final = 3.0
+GPU_INDEX_FIGURE_HEIGHT_IN: Final = 4.65
+# The arms drawn beside the indexes; the frozen host-selection arm (9 ms) is left to
+# the text. The reference for the top axis is the registered T_gpu (H14).
+GPU_INDEX_ARMS: Final = ("two_stage_gpu_res", "two_stage_gpu", "gpu_warp_topk")
+GPU_INDEX_REFERENCE: Final = "two_stage_gpu_res"
+GPU_INDEX_TEN_PERCENT: Final = 10.0
+# The chart above the comparison table; pgvector's default efSearch; the arms the
+# table lists first.
+GPU_INDEX_HEIGHT_RATIOS: Final = (3.4, 1.4)
+GPU_INDEX_DEFAULT_EF: Final = 40
+GPU_INDEX_TABLE_ARMS: Final = ("two_stage_gpu_res", "two_stage_gpu")
 PHASES_FIGURE: Final = "results-6-phases.pdf"
 RULE_FIGURE: Final = "results-7-window-rule.pdf"
 PHASES_FIGURE_HEIGHT_IN: Final = 2.4
@@ -961,27 +975,48 @@ def _token(tokens: Tokens, name: str) -> str:
     }[name]
 
 
+def _times_text(ratio: float) -> str:
+    """A time as a multiple of the GPU query's: 0.21x, 2.5x, 16x."""
+    if ratio >= 10.0:
+        return f"{ratio:.0f}\u00d7"
+    if ratio >= 1.0:
+        return f"{ratio:.1f}\u00d7"
+    return f"{ratio:.2f}\u00d7"
+
+
 def plot_gpu_vs_index(
     efforts: Sequence[EffortTime],
     arms: Sequence[C4Arm],
     index_where: str,
     gpu: str,
     out_path: Path,
+    cold_ms: float | None = None,
 ) -> Figure:
     """H14: FAISS HNSW and IVF on one CPU core (job C3 or C3b) and the GPU arms of
-    job C4 on the same queries: median time per query (the bar its 95% interval
-    over queries) against the share of queries with a wrong top 10."""
+    job C4 on the same queries: median time per query against the share of
+    queries with a wrong top 10. The top axis gives each time as a multiple of
+    the registered GPU time (two_stage_gpu_res); the shaded band is every time
+    below it, labelled with the fewest wrong answers any index setting there
+    reached. Ours is drawn as a constant from T_gpu on (0 wrong at any budget
+    from there), and the gap between it and HNSW's curve is shaded. A table under
+    the chart gives the compared settings' times, multiples and wrong shares.
+    ``cold_ms``, when given, is a query that first copies the 8-bit codes to the
+    GPU, drawn as an open mark on the constant line and listed in the table."""
     plt.style.use(config.STYLE_PATH)
     tokens = style_tokens()
     colours = {"hnsw": tokens.accent, "ivf": tokens.neutral}
-    fig, _ = _band_figure(GPU_INDEX_FIGURE_HEIGHT_IN, rows=3)
-    ax = fig.add_subplot()
+    t_gpu = next(arm.time.median_ms for arm in arms if arm.impl == GPU_INDEX_REFERENCE)
+    fig, _ = _band_figure(GPU_INDEX_FIGURE_HEIGHT_IN, rows=2)
+    grid = fig.add_gridspec(2, 1, height_ratios=GPU_INDEX_HEIGHT_RATIOS)
+    ax = fig.add_subplot(grid[0])
     xs_all: list[float] = []
     top = 0.0
+    families: dict[str, list[EffortTime]] = {}
     for family, colour in colours.items():
         rows = sorted(
             (e for e in efforts if e.family == family), key=lambda e: e.effort
         )
+        families[family] = rows
         if not rows:
             continue
         xs = [e.median_ms for e in rows]
@@ -996,22 +1031,13 @@ def plot_gpu_vs_index(
                 solid_capstyle="butt",
                 zorder=2,
             )
-            if e.effort in INDEX_NAMED_EFFORTS[family]:
-                ax.annotate(
-                    str(e.effort),
-                    (e.median_ms, y),
-                    xytext=(3.0, 3.0),
-                    textcoords="offset points",
-                    fontsize="x-small",
-                    color=colour,
-                )
         ax.add_line(
             Line2D(
                 xs,
                 ys,
                 linestyle="none",
                 marker=INDEX_MARKERS[family],
-                markersize=FIRST_RUN_MARK_PT,
+                markersize=FIRST_RUN_MARK_PT if family == "hnsw" else 2.0,
                 color=colour,
                 markerfacecolor=colour,
                 zorder=4,
@@ -1020,23 +1046,18 @@ def plot_gpu_vs_index(
         xs_all.extend(e.lower_ms for e in rows)
         xs_all.extend(e.upper_ms for e in rows)
         top = max(top, *ys)
-    handles = [
+
+    handles: list[Line2D | Patch] = [
         _mark_handle(colours[f], INDEX_MARKERS[f], FIRST_RUN_MARK_PT, filled=True)
         for f in colours
     ]
     labels = [INDEX_LABELS[f] for f in colours]
     for arm in arms:
+        if arm.impl not in GPU_INDEX_ARMS:
+            continue
         label, marker, token, filled = C4_ARM_STYLE[arm.impl]
         colour = _token(tokens, token)
         y = 100.0 * arm.wrong_share
-        ax.plot(
-            [arm.time.lower_ms, arm.time.upper_ms],
-            [y, y],
-            color=colour,
-            linewidth=INTERVAL_LINEWIDTH,
-            solid_capstyle="butt",
-            zorder=5,
-        )
         size = REFERENCE_MARK_PT if filled else RING_MARK_PT
         ax.add_line(
             Line2D(
@@ -1052,16 +1073,150 @@ def plot_gpu_vs_index(
             )
         )
         xs_all.extend([arm.time.lower_ms, arm.time.upper_ms])
-        top = max(top, y)
         handles.append(_mark_handle(colour, marker, size, filled=filled))
         labels.append(label)
+
     ax.set_xscale("log")
-    ax.set_xlim(*_log_limits(xs_all))
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    low, high = _log_limits(xs_all)
+    ax.set_xlim(low, high)
     ax.set_ylim(-0.05 * max(top, 10.0), 1.08 * max(top, 10.0))
+    # Everything faster than the GPU query, and the best any index did there.
+    ax.axvspan(low, t_gpu, linewidth=0, zorder=0)
+    faster = [e.miss_share for e in efforts if e.median_ms <= t_gpu]
+    if faster:
+        ax.annotate(
+            f"faster than ours:\nat least {min(faster):.0%} wrong",
+            (t_gpu, 50.0),
+            xytext=(-3.0, 0.0),
+            textcoords="offset points",
+            ha="right",
+            va="center",
+            fontsize="x-small",
+            color=tokens.ink,
+        )
+    ax.axhline(
+        GPU_INDEX_TEN_PERCENT,
+        color=tokens.neutral,
+        linewidth=0.5,
+        linestyle=(0, (1.0, 1.5)),
+        zorder=1,
+    )
+    ax.annotate(
+        f"{GPU_INDEX_TEN_PERCENT:.0f}% wrong",
+        (1.0, GPU_INDEX_TEN_PERCENT),
+        xycoords=("axes fraction", "data"),
+        xytext=(-2.0, 1.5),
+        textcoords="offset points",
+        ha="right",
+        va="bottom",
+        fontsize="x-small",
+        color=tokens.neutral,
+    )
+    hnsw = families.get("hnsw", [])
+    # Ours is constant: 0 wrong at T_gpu, so 0 wrong for any budget at or above it.
+    # The shaded gap is HNSW's wrong answers where ours are all right.
+    ours = _token(tokens, C4_ARM_STYLE[GPU_INDEX_REFERENCE][2])
+    ax.plot([t_gpu, high], [0.0, 0.0], color=ours, linewidth=2.2, zorder=3)
+    gap = [(e.median_ms, 100.0 * e.miss_share) for e in hnsw if e.median_ms > t_gpu]
+    before = [e for e in hnsw if e.median_ms <= t_gpu]
+    if gap and before:
+        x0, y0 = before[-1].median_ms, 100.0 * before[-1].miss_share
+        x1, y1 = gap[0]
+        # The curve's value at T_gpu, linear in log time as the line is drawn.
+        at = y0 + (y1 - y0) * math.log(t_gpu / x0) / math.log(x1 / x0)
+        gap.insert(0, (t_gpu, at))
+    if gap:
+        ax.fill_between(
+            [x for x, _ in gap],
+            0.0,
+            [y for _, y in gap],
+            color=tokens.accent,
+            alpha=0.18,
+            linewidth=0,
+            zorder=1,
+        )
+    ax.annotate(
+        "ours: 0 wrong from here on",
+        (t_gpu, 0.0),
+        xytext=(2.0, -3.0),
+        textcoords="offset points",
+        ha="left",
+        va="top",
+        fontsize="x-small",
+        color=tokens.ink,
+    )
+    if cold_ms is not None:
+        ax.add_line(
+            Line2D(
+                [cold_ms],
+                [0.0],
+                linestyle="none",
+                marker="o",
+                markersize=RING_MARK_PT,
+                color=tokens.ink,
+                markerfacecolor=tokens.surface,
+                zorder=8,
+            )
+        )
+        ax.annotate(
+            "cold",
+            (cold_ms, 0.0),
+            xytext=(0.0, -4.0),
+            textcoords="offset points",
+            ha="center",
+            va="top",
+            fontsize="x-small",
+            color=tokens.ink,
+        )
+    # The settings the table compares, each named on the chart by its effort.
+    under = next(
+        (e for e in hnsw if 100.0 * e.miss_share < GPU_INDEX_TEN_PERCENT), None
+    )
+    at_ours = max(
+        (e for e in hnsw if e.median_ms <= t_gpu),
+        key=lambda e: e.effort,
+        default=None,
+    )
+    compared = [
+        e
+        for e in (
+            next((e for e in hnsw if e.effort == GPU_INDEX_DEFAULT_EF), None),
+            at_ours,
+            under,
+            hnsw[-1] if hnsw else None,
+        )
+        if e is not None
+    ]
+    ivf = families.get("ivf", [])
+    if ivf:
+        compared.append(ivf[-1])
+    for e in compared:
+        ax.annotate(
+            f"{e.effort:,}",
+            (e.median_ms, 100.0 * e.miss_share),
+            xytext=(3.0, 3.0),
+            textcoords="offset points",
+            fontsize="x-small",
+            color=colours[e.family],
+        )
+
+    relative = ax.secondary_xaxis(
+        "top",
+        functions=(
+            lambda x: np.asarray(x, dtype=np.float64) / t_gpu,
+            lambda r: np.asarray(r, dtype=np.float64) * t_gpu,
+        ),
+    )
+    relative.xaxis.set_major_formatter(
+        FuncFormatter(lambda value, _: f"{value:g}\u00d7")
+    )
+    relative.set_xlabel("Time per query as a multiple of ours", fontsize="small")
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
     ax.grid(axis="both", which="major")
     ax.set_xlabel(f"Median time per query (ms)\nGPU: {gpu}; indexes: {index_where}")
     ax.set_ylabel("Queries with a wrong top 10 (%)")
+    handles.append(Patch(facecolor=tokens.accent, alpha=0.18, linewidth=0))
+    labels.append("HNSW wrong where ours is exact")
     legend = fig.legend(
         handles=handles,
         labels=labels,
@@ -1073,8 +1228,73 @@ def plot_gpu_vs_index(
         fontsize="x-small",
     )
     legend.set_in_layout(False)
+
+    table = fig.add_subplot(grid[1])
+    table.axis("off")
+    cells = [
+        [
+            C4_ARM_STYLE[arm.impl][0].replace("ours: ", "Ours, "),
+            _ms_text(arm.time.median_ms),
+            _times_text(arm.time.median_ms / t_gpu),
+            _wrong_text(arm.wrong_share),
+        ]
+        for arm in arms
+        if arm.impl in GPU_INDEX_TABLE_ARMS
+    ]
+    if cold_ms is not None:
+        cells.append(
+            [
+                "Ours, cold: codes copied first",
+                _ms_text(cold_ms),
+                _times_text(cold_ms / t_gpu),
+                "0",
+            ]
+        )
+    for e in compared:
+        name = (
+            f"HNSW, efSearch {e.effort:,}"
+            if e.family == "hnsw"
+            else f"IVF, nprobe {e.effort:,}"
+        )
+        if e.family == "hnsw" and e.effort == GPU_INDEX_DEFAULT_EF:
+            name += " (default)"
+        cells.append(
+            [
+                name,
+                _ms_text(e.median_ms),
+                _times_text(e.median_ms / t_gpu),
+                _wrong_text(e.miss_share),
+            ]
+        )
+    drawn = table.table(
+        cellText=cells,
+        colLabels=["Method", "Median (ms)", "\u00d7 ours", "Wrong top 10"],
+        colWidths=[0.52, 0.16, 0.14, 0.18],
+        cellLoc="right",
+        colLoc="right",
+        edges="horizontal",
+        bbox=Bbox.from_bounds(0.0, 0.0, 1.0, 1.0),
+    )
+    drawn.auto_set_font_size(False)
+    size = font_scalings["x-small"] * float(plt.rcParams["font.size"])
+    for (row, column), cell in drawn.get_celld().items():
+        cell.get_text().set_fontsize(size)
+        cell.set_linewidth(0.4)
+        if column == 0:
+            cell.get_text().set_horizontalalignment("left")
+            cell.PAD = 0.02
+        if row == 0:
+            cell.get_text().set_fontweight("bold")
     save(fig, out_path)
     return fig
+
+
+def _ms_text(ms: float) -> str:
+    return f"{ms:#.3g}".rstrip(".")
+
+
+def _wrong_text(share: float) -> str:
+    return "0" if share == 0.0 else f"{100.0 * share:.1f}%"
 
 
 def plot_phases(
@@ -1395,7 +1615,7 @@ def draw_time_rows_figure(
     c1_gpu = short_gpu(sources.c1_a.gpu_name)
     c4_gpu = short_gpu(judged.run.real.gpu_name)
     where = "1 core" if index.run.kind == "c3" else "1 core, shared node"
-    hardware = f"C1: {c1_gpu}; C4: {c4_gpu}; HNSW: {where}"
+    hardware = f"GPU scans: {c1_gpu}; GPU query: {c4_gpu}; HNSW: {where}"
     plot_time_vs_rows(
         sources.c1_a,
         part_one(judged.run.synthetic),
@@ -1441,7 +1661,11 @@ def draw_c4_figures(results_dir: Path, figures_dir: Path) -> list[str]:
     where = (
         "1 core, H100 node" if index.run.kind == "c3" else "1 core, shared H100 node"
     )
-    plot_gpu_vs_index(effort_times(index.run), arms, where, gpu, gpu_path)
+    # A cold query: the 8-bit codes' copy to the GPU (part 1's int8 scan at 10^6
+    # rows, same job and GPU), then the variant whose fp32 rows stay on the host.
+    copy_ms = part_one(run.synthetic)[("scan8", config.C4_H11_N)].phases["h2d_ms"]
+    cold_ms = copy_ms + arm_time(run.real, "two_stage_gpu").median_ms
+    plot_gpu_vs_index(effort_times(index.run), arms, where, gpu, gpu_path, cold_ms)
     said.append(
         f"wrote {shown_path(gpu_path)} from {run.real.path.name} and "
         f"{index.run.path.name}{when}"

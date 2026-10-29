@@ -19,9 +19,10 @@ Graph Index", the draft for the 6th International Workshop on Big Data Reduction
 BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier course paper is
 [`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
 
-**Status (2026-10-28).** All measurement jobs have run except C3, the HNSW timing on a whole node.
-Its fallback C3b ran on a shared node, and its numbers stand unless C3 finishes by 2026-10-29 18:00
-EDT, the cutoff fixed in advance. The paper's numbers are generated from the files in `results/`.
+**Status (2026-10-29).** Every measurement job has run. The HNSW timing ran on a dedicated node
+(2026-10-29) and, as a fallback, on a node shared with other jobs (2026-10-27); the dedicated run
+is the one reported, as the rule fixed in advance requires. The paper's numbers are generated from
+the files in `results/`.
 
 ## Findings
 
@@ -32,7 +33,7 @@ EDT, the cutoff fixed in advance. The paper's numbers are generated from the fil
 | Compression | Fixed ratio of 4, a 75% saving: the corpus shrinks from 6.14 GB to 1.53 GB. Entropy coding would add about 1.3×; SZ3 reaches 4.6 to 5.1× but cannot be scored without decompression | `VERDICT.md` (H5), `results/offline/compress_*` |
 | The certified window | A median of 31 rows for the top ten, about 3.1 rows per requested answer, nearly constant for K = 5 to 100 and from 10^4 to 10^6 rows; the hardest of 1,000 queries needed 9.4 rows per answer at 10^6 | `VERDICT.md` (H4), `results/offline/window_rule_*` (H10) |
 | The whole exact query on an H100 NVL, selection on the device, real corpus | Median 1.47 ms per query; the exact top ten for 1,000 of 1,000 queries in every one of 30 repetitions; 6.4× faster than selecting on the host | `results/2026-10-28_123615_c4real_h100.csv`, `..._c4ans_h100.csv` |
-| HNSW on one CPU core at the GPU's time per query | At efSearch = 200 (1.04 ms), 20.3% of queries miss; at efSearch = 5,120 HNSW takes 24.5 ms (16.7× the GPU) and 1.8% still miss | `results/2026-10-27_230027_c3b*` (C3b, shared node) |
+| HNSW on one CPU core at the GPU's time per query | At efSearch = 200 (1.07 ms), 20.3% of queries miss; at efSearch = 5,120 HNSW takes 24.1 ms (16.4× the GPU) and 1.8% still miss | `results/2026-10-29_044034_c3*` (dedicated node); `results/2026-10-27_230027_c3b*` (shared node) |
 | GPU scan against a 16-thread CPU scan | With data resident, the FP32 scan on an H100 SXM takes 0.042× the CPU's time at 10^6 rows. Below 10^3 to 10^4 rows the CPU scan is faster | `results/2026-10-15_211139_c1*` |
 | 8-bit against FP32 scan time | 2.35× faster, not the 4× the bytes predict: the 8-bit kernel is not limited by memory bandwidth alone | `c1` files (H1) |
 

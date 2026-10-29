@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+import numpy as np
+
 from . import config, gpu_keys, quantize
 from . import offline_tables as tables
 from . import study_window_rule as window_rule
@@ -44,6 +46,7 @@ from .analyze import (
     h8a_verdict,
     h8b_verdict,
     h8c_verdict,
+    scope_times,
     wilson_interval,
 )
 from .c4_results import (
@@ -668,6 +671,40 @@ def add_clause_keys(
     return said
 
 
+def add_alt_time_keys(
+    out: Definitions, other: IndexTiming, judging: Sequence[EffortTime]
+) -> list[str]:
+    """ann.time.alt.*: the index run that does not judge H8 (c), reported beside
+    the one that does with the difference (the rule of 2026-10-27, 22:50). Each
+    effort's median, and its relative difference from the judging run's."""
+    out.add("ann.time.alt.place.s", INDEX_TIME_PLACE[other.kind])
+    out.add("ann.time.alt.host", other.text("hostname").translate(TEX_SPECIALS))
+    by_effort = {(e.family, e.effort): e for e in judging}
+    differences: list[float] = []
+    for effort in effort_times(other):
+        letter = "ef" if effort.family == "hnsw" else "np"
+        prefix = f"ann.time.alt.{letter}{effort.effort}"
+        out.add(f"{prefix}.ms", tex_ms(effort.median_ms))
+        base = by_effort.get((effort.family, effort.effort))
+        if base is None:
+            continue
+        change = effort.median_ms / base.median_ms - 1.0
+        out.add(f"{prefix}.diff", rf"\ensuremath{{{100.0 * change:+.1f}}}\%")
+        if effort.family == "hnsw":
+            differences.append(change)
+    if not differences:
+        return [f"ann.time.alt.*: {other.path.name} shares no efSearch with the judge"]
+    for key, value in (("min", min(differences)), ("max", max(differences))):
+        out.add(
+            f"ann.time.alt.hnsw.diff{key}", rf"\ensuremath{{{100.0 * value:+.1f}}}\%"
+        )
+    return [
+        f"ann.time.alt.* from {other.path.name}: HNSW medians "
+        f"{100.0 * min(differences):+.1f}% to {100.0 * max(differences):+.1f}% "
+        "against the judging run"
+    ]
+
+
 def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> list[str]:
     """H8 (c) from the run the registered rule names (predictions file, section 9)."""
     judged = judging_index_timing(results_dir)
@@ -694,8 +731,21 @@ def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> li
     out.add("ann.time.host", run.text("hostname").translate(TEX_SPECIALS))
     out.add("ann.time.cpu", run.text("cpu_model").translate(TEX_SPECIALS))
     out.add("ann.time.null.us", tex_significant(null_call_us(run), 2))
+    # Build times, context only: paid once before any query, never timed per query.
+    families = run.sidecar.get("families")
+    if isinstance(families, dict):
+        for family, fields in families.items():
+            seconds = (
+                fields.get("build_seconds_context_only")
+                if isinstance(fields, dict)
+                else None
+            )
+            if isinstance(seconds, (int, float)):
+                out.add(f"ann.time.{family}.build.s", tex_significant(seconds, 3))
     for effort in efforts:
         add_effort_keys(out, effort)
+    if judged.other is not None:
+        notes += add_alt_time_keys(out, judged.other, efforts)
     notes.append(
         add_clause_keys(
             out,
@@ -764,6 +814,18 @@ def tex_ms(value: float) -> str:
     return tex_significant(value, 3)
 
 
+LOG_PREPARATION: Final = re.compile(
+    r"^real: .* loaded in ([0-9.]+) s\nencode: .* ([0-9.]+) s$", re.MULTILINE
+)
+# Queries served from one copy of the codes, for the amortized time per query.
+COLD_AMORTIZED: Final = (1, 10, 100, 1_000)
+
+
+def tex_times(ratio: float) -> str:
+    """A multiple at two significant digits, whole from 100 up: 0.21, 2.5, 16, 195."""
+    return tex_count(round(ratio)) if ratio >= 100.0 else tex_significant(ratio, 2)
+
+
 def add_verdict(out: Definitions, prefix: str, verdict: str) -> None:
     cell, sentence = h8_words(verdict)
     out.add(f"{prefix}.verdict", cell)
@@ -823,6 +885,9 @@ def add_part_one_keys(out: Definitions, run: Run) -> list[str]:
         out.add(f"{prefix}.lo", tex_ms(arm.time.lower))
         out.add(f"{prefix}.hi", tex_ms(arm.time.upper))
         if tag in SCAN_TAGS.values():
+            # The one-time copy of the whole corpus (codes or fp32) to the GPU,
+            # which the device pipelines pay once and not per query.
+            out.add(f"{prefix}.h2d.ms", tex_ms(arm.phases["h2d_ms"]))
             continue
         for column, median in arm.phases.items():
             if median > 0.0:
@@ -981,6 +1046,72 @@ def add_h14_keys(
     if result.ivf is not None:
         out.add("cmp.ivf.np", tex_count(result.ivf.effort))
         out.add("cmp.ivf.missshare", tex_percent(result.ivf.miss_share, 1))
+    # Reported beside H14, no threshold (results-5's top axis and callouts): every
+    # index setting's time as a multiple of T_gpu; the first efSearch under 10%
+    # wrong; the fewest wrong answers of any setting no slower than T_gpu.
+    for effort in efforts:
+        letter = "ef" if effort.family == "hnsw" else "np"
+        out.add(
+            f"cmp.{letter}{effort.effort}.ratio",
+            tex_times(effort.median_ms / gpu.median_ms),
+        )
+    under = min(
+        (e for e in efforts if e.family == "hnsw" and e.miss_share < 0.10),
+        key=lambda e: e.effort,
+        default=None,
+    )
+    if under is not None:
+        out.add("cmp.u10.ef", tex_count(under.effort))
+        out.add("cmp.u10.ms", tex_ms(under.median_ms))
+        out.add("cmp.u10.missq", tex_count(under.miss_queries))
+        out.add("cmp.u10.missshare", tex_percent(under.miss_share, 1))
+        out.add("cmp.u10.ratio", tex_times(under.median_ms / gpu.median_ms))
+    faster = [e.miss_share for e in efforts if e.median_ms <= gpu.median_ms]
+    if faster:
+        out.add("cmp.faster.missshare", tex_percent(min(faster), 1))
+    return notes
+
+
+def add_cold_keys(
+    out: Definitions,
+    arms: Mapping[str, ArmTime],
+    copy_ms: float,
+    index: IndexTiming | None,
+) -> list[str]:
+    """cmp.cold.*: a query that first copies the 8-bit codes to the GPU, reported
+    beside H14 with no threshold. The codes' copy is C4 part 1's measured h2d_ms
+    of the int8 scan at 10^6 rows (same job, same GPU); the query after it is the
+    variant that keeps the fp32 rows in host memory (two_stage_gpu), so nothing
+    else is copied first. Amortized over Q queries, the copy adds copy_ms / Q."""
+    warm = arms["two_stage_gpu"].median_ms
+    cold = copy_ms + warm
+    reference = arms["two_stage_gpu_res"].median_ms
+    out.add("cmp.cold.copy.ms", tex_ms(copy_ms))
+    out.add("cmp.cold.warm.ms", tex_ms(warm))
+    out.add("cmp.cold.ms", tex_ms(cold))
+    out.add("cmp.cold.ratio", tex_times(cold / reference))
+    for queries in COLD_AMORTIZED:
+        out.add(f"cmp.cold.q{queries}.ms", tex_ms(warm + copy_ms / queries))
+    notes = [f"cold query: copy {copy_ms:.2f} ms + warm {warm:.3f} ms = {cold:.2f} ms"]
+    if index is None:
+        return notes
+    efforts = [e for e in effort_times(index) if e.family == "hnsw"]
+    # The fewest queries on one load for which the amortized time is at most an
+    # HNSW setting's: copy / Q + warm <= t, so Q >= copy / (t - warm).
+    under = min(
+        (e for e in efforts if e.miss_share < 0.10),
+        key=lambda e: e.effort,
+        default=None,
+    )
+    for tag, effort in (("u10", under), ("best", max(efforts, key=lambda e: e.effort))):
+        if effort is None or effort.median_ms <= warm:
+            continue
+        queries = math.ceil(copy_ms / (effort.median_ms - warm))
+        out.add(f"cmp.cold.even.{tag}.q", tex_count(queries))
+        notes.append(
+            f"cold query: {queries} queries on one load match HNSW efSearch "
+            f"{effort.effort} ({effort.median_ms:.2f} ms)"
+        )
     return notes
 
 
@@ -1024,6 +1155,14 @@ def add_c4_keys(out: Definitions, results_dir: Path) -> list[str]:
     )
     out.add("c4.host", run.real.hostname.translate(TEX_SPECIALS))
     out.add("c4.commit", run.real.git_commit.translate(TEX_SPECIALS))
+    if run.log is not None:
+        # One-time preparation, context only: the binary's own lines for reading the
+        # corpus into pinned host memory and encoding it; the last pair is part 2's.
+        found = LOG_PREPARATION.findall(run.log.read_text(encoding="utf-8"))
+        if found:
+            loaded, encoded = found[-1]
+            out.add("real.load.s", tex_significant(float(loaded), 2))
+            out.add("real.encode.s", tex_significant(float(encoded), 2))
     add_hardware_keys(out, run, notes)
     notes += add_part_one_keys(out, run.synthetic)
     arms = add_part_two_keys(out, run.real)
@@ -1034,6 +1173,8 @@ def add_c4_keys(out: Definitions, results_dir: Path) -> list[str]:
             + ("; PRELIMINARY" if index.preliminary else "")
         )
     notes += add_h14_keys(out, arms, index.run)
+    copy_ms = part_one(run.synthetic)[("scan8", config.C4_H11_N)].phases["h2d_ms"]
+    notes += add_cold_keys(out, arms, copy_ms, index.run)
     return notes
 
 
@@ -1102,6 +1243,38 @@ def add_rule_keys(out: Definitions) -> list[str]:
     ]
 
 
+def add_rows_keys(out: Definitions, gpu: Sources) -> list[str]:
+    """rows.*: what results-8 (time against rows) shows, as ratios of medians.
+    The 16-thread host scan is C1 run A's (no top 10 timed); our whole query is
+    C4 part 1's two_stage_gpu_res (top 10 included). The two ran on different
+    H100s (C1 on SXM, C4 on NVL) with the same host processor model, which the
+    text says beside these ratios."""
+    judged = judging_c4(gpu.results_dir)
+    if gpu.c1_a is None or judged.run is None or judged.run.synthetic is None:
+        return ["rows.* keys left out: C1 run A or a judging C4 run is missing"]
+    parts = part_one(judged.run.synthetic)
+    threads = config.CPU_BASELINE_THREADS
+    for n in config.C4_PART1_NS:
+        tag = N_TAGS[n]
+        query = parts[("res", n)]
+        cpu = gpu.c1_a.find("cpu_simd_omp", "int8", n, threads=threads)
+        if cpu is not None:
+            host = float(np.median(scope_times(cpu, "kernel")))
+            out.add(f"rows.cpu.over.query.{tag}", tex_times(host / query.time.median))
+        scan = query.phases["kernel1_ms"]
+        out.add(f"rows.scanshare.{tag}", tex_percent(scan / query.time.median, 0))
+    for fmt in config.FORMATS:
+        cpu = gpu.c1_a.find("cpu_simd_omp", fmt, config.C4_H11_N, threads=threads)
+        warp = gpu.c1_a.find("gpu_warp", fmt, config.C4_H11_N)
+        if cpu is None or warp is None:
+            continue
+        ratio = float(np.median(scope_times(cpu, "kernel"))) / float(
+            np.median(scope_times(warp, "resident"))
+        )
+        out.add(f"rows.scan.cpu.over.gpu.{fmt}.n1e6", tex_times(ratio))
+    return []
+
+
 def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     """The definitions, and the notes of the GPU keys (files used, keys left out)."""
     out = Definitions()
@@ -1116,6 +1289,7 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     notes += add_c4_keys(out, gpu.results_dir)
     notes += add_rule_keys(out)
     notes += gpu_keys.add_gpu_keys(out, gpu)
+    notes += add_rows_keys(out, gpu)
     return out, notes
 
 

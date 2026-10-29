@@ -394,6 +394,12 @@ line; Task 006 §0.1; `docs/jarvis/09_verified_environment.md` (where `uv` was i
   so C3 runs on another `gpu-h100sxm` node than C1.
   2026-10-28 05:47: still pending (reason Priority), estimated start 18:39 EDT, end limit 22:39.
   The job checks `ANALYSIS_INFO` when it starts, so it runs whatever was last pushed (now `2cf1258`).
+  2026-10-29 02:31: the estimate had slipped to 2026-10-31 13:00, after the cutoff. On the author's
+  word ("try another h100 partition") Claude widened the job's partition with `scontrol update` to
+  `gpu-h100sxm,gpu-h100` (same CPU model, Xeon Platinum 8462Y+; request, script and binary
+  unchanged; `gpu-h200` not used, its processor unknown). New estimate 2026-10-29 12:35 (reason
+  Resources). Logged in the predictions file, section 9 (2026-10-29, 02:34), before any C3 number.
+  `ANALYSIS_INFO` on JARVIS is `aba9733` (pushed for C4), which C3 will check when it starts.
 - [x] **8.1b** Fallback job C3b, `jobs/c3b_hnsw_time_shared.sbatch`, chosen by the author on
   2026-10-27 ("both so we can have preliminary results") when 1216040 had no start estimate with
   every H100 allocated: no GPU, 16 cores of a shared `gpu-h100sxm` node, files of kind `c3b`. Which run

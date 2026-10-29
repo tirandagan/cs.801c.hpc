@@ -697,3 +697,18 @@ held for every query. H3 at this size: zero violations in 999 million pairs, RMS
     paper (Task 011 §0.5's cut rule), and no estimate stands in for them (rule 6). For the final, the
     whole-node run judges if it exists, otherwise the 1-GPU run.
   - H14 also depends on the run that judges H8 (c); that rule (2026-10-27, 22:50) is unchanged.
+- **2026-10-29, 02:34. Job C3 may also run on a `gpu-h100` node.** Logged before any C3 number
+  existed; no threshold, grid, reference time or cutoff changed. At 02:31 SLURM estimated C3
+  (1216040) would start on 2026-10-31 at 13:00, after the 2026-10-29 18:00 cutoff of the rule of
+  2026-10-27, 22:50. On the author's word ("try another h100 partition"), its partition was widened
+  with `scontrol update` from `gpu-h100sxm` to `gpu-h100sxm,gpu-h100`; the estimate became
+  2026-10-29 12:35. The job, its script, its request (a whole node: 64 cores, 96 GB, one GPU) and the
+  binary are unchanged.
+  - A `gpu-h100` node (two H100 NVL) has the same CPU model as the `gpu-h100sxm` nodes and as C3b's
+    and C4's hosts (Intel Xeon Platinum 8462Y+, 64 cores), so the one-core HNSW and IVF times stay
+    on the same processor as the runs they are compared with. The job log and the sidecar name the
+    host and partition, and the paper names them.
+  - The `gpu-h200` partition was considered and not used: its processor model is not recorded, and
+    a different processor would change the CPU times H8 (c) and H14 read.
+  - The rule of 2026-10-27, 22:50 is otherwise unchanged: C3 judges H8 (c) if it completes by
+    2026-10-29 18:00 EDT, wherever it ran; otherwise C3b judges.

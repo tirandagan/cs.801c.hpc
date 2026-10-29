@@ -1,0 +1,145 @@
+
+=== job ===
+host=g003 date=2026-10-29T04:40:34-04:00 job=1216040 partition=gpu-h100 stamp=2026-10-29_044034
+nodes=g003 cpus_per_task=64 mem_per_node_mb=98304 gpus=1 visible=0
+
+=== cpuset ===
+64
+Cpus_allowed_list:	0-63
+pid 2507315's current affinity list: 0-63
+
+=== cpu ===
+CPU(s):                          64
+Model name:                      Intel(R) Xeon(R) Platinum 8462Y+
+Thread(s) per core:              1
+Core(s) per socket:              32
+Socket(s):                       2
+CPU max MHz:                     4100.0000
+CPU min MHz:                     800.0000
+Flags:                           fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid dca sse4_1 sse4_2 x2apic mov
+L2 cache:                        128 MiB (64 instances)
+L3 cache:                        120 MiB (2 instances)
+NUMA node(s):                    4
+NUMA node0 CPU(s):               0-15
+NUMA node1 CPU(s):               16-31
+NUMA node2 CPU(s):               32-47
+NUMA node3 CPU(s):               48-63
+5.14.0-284.11.1.el9_2.x86_64
+Rocky Linux release 9.3 (Blue Onyx)
+
+=== identity ===
+git=aba9733
+pushed=2026-10-28T08:14:21-04:00
+files_match_push=32
+
+=== python ===
+python 3.12.9 numpy 2.5.3 faiss 1.15.1
+faiss_compile_options OPTIMIZE DD AVX2 AVX512 AVX512_SPR AVX512_VPOPCNT 
+venv matches analysis/requirements-jarvis.txt: 29 packages
+
+=== limits ===
+               total        used        free      shared  buff/cache   available
+Mem:             251          26         104           0         122         224
+Swap:             15           0          15
+mmfs1           1.2P  471T  693T  41% /mmfs1
+
+=== topology ===
+index, name, pci.bus_id
+0, NVIDIA H100 NVL, 00000000:CA:00.0
+gpu_local_cpulist=48-63
+gpu_numa_node=3
+cpus_allowed=0-63
+
+=== tenants ===
+ 04:40:37 up 70 days, 11:53,  2 users,  load average: 1.08, 1.03, 1.01
+JOBID USER CPUS TRES_PER_NODE STATE TIME
+1216040 tdagan 64 gres:gpu:1 RUNNING 0:04
+
+=== binding ===
+bind_command=numactl --physcpubind=48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63 --membind=3
+gpu_local_cores_in_allocation=16 of 64 requested
+search_cpu=63
+
+=== environment ===
+none set
+
+=== core_before ===
+core=63 governor=performance cur_khz=3163355 thp=[always] madvise never
+interrupts_on_search_core=233853809
+
+=== time_ann ===
+c3: 999,000 rows, 1,000 queries, faiss 1.15.1, 16 threads to build, commit aba9733; 10 shards match the manifest
+  hnsw: built in 86.6 s; gate passed (0.002 of the tolerance at worst)
+  ivf: built in 23.2 s; gate passed (0.002 of the tolerance at worst)
+  searching on one FAISS thread, searching thread pinned to core 63 with sched_setaffinity
+  hnsw efSearch 10: untimed median 0.136 ms, 706 queries with a miss
+  hnsw efSearch 20: untimed median 0.198 ms, 553 queries with a miss
+  hnsw efSearch 40: untimed median 0.310 ms, 411 queries with a miss
+  hnsw efSearch 80: untimed median 0.512 ms, 300 queries with a miss
+  hnsw efSearch 120: untimed median 0.705 ms, 263 queries with a miss
+  hnsw efSearch 160: untimed median 0.897 ms, 227 queries with a miss
+  hnsw efSearch 200: untimed median 1.079 ms, 203 queries with a miss
+  hnsw efSearch 320: untimed median 1.619 ms, 157 queries with a miss
+  hnsw efSearch 400: untimed median 1.967 ms, 137 queries with a miss
+  hnsw efSearch 600: untimed median 2.825 ms, 108 queries with a miss
+  hnsw efSearch 640: untimed median 2.986 ms, 105 queries with a miss
+  hnsw efSearch 800: untimed median 3.686 ms, 91 queries with a miss
+  hnsw efSearch 1280: untimed median 5.761 ms, 63 queries with a miss
+  hnsw efSearch 2560: untimed median 11.427 ms, 32 queries with a miss
+  hnsw efSearch 5120: untimed median 24.157 ms, 18 queries with a miss
+  ivf nprobe 1: untimed median 0.512 ms, 829 queries with a miss
+  ivf nprobe 2: untimed median 0.833 ms, 749 queries with a miss
+  ivf nprobe 4: untimed median 1.442 ms, 665 queries with a miss
+  ivf nprobe 8: untimed median 2.665 ms, 590 queries with a miss
+  ivf nprobe 16: untimed median 5.090 ms, 477 queries with a miss
+  ivf nprobe 32: untimed median 9.868 ms, 347 queries with a miss
+  ivf nprobe 64: untimed median 19.295 ms, 238 queries with a miss
+  ivf nprobe 128: untimed median 37.995 ms, 131 queries with a miss
+  ivf nprobe 256: untimed median 74.986 ms, 66 queries with a miss
+  ivf nprobe 512: untimed median 148.658 ms, 14 queries with a miss
+  ivf nprobe 1000: untimed median 286.409 ms, 0 queries with a miss
+  timed passes, efSearch: 10:30, 20:30, 40:30, 80:30, 120:30, 160:30, 200:30, 320:30, 400:30, 600:10, 640:10, 800:10, 1280:10, 2560:10, 5120:10
+  timed passes, nprobe: 1:30, 2:30, 4:30, 8:10, 16:10, 32:10, 64:10, 128:3, 256:3, 512:3, 1000:3
+  pass 1/30 done
+  pass 2/30 done
+  pass 3/30 done
+  pass 4/30 done
+  pass 5/30 done
+  pass 6/30 done
+  pass 7/30 done
+  pass 8/30 done
+  pass 9/30 done
+  pass 10/30 done
+  pass 11/30 done
+  pass 12/30 done
+  pass 13/30 done
+  pass 14/30 done
+  pass 15/30 done
+  pass 16/30 done
+  pass 17/30 done
+  pass 18/30 done
+  pass 19/30 done
+  pass 20/30 done
+  pass 21/30 done
+  pass 22/30 done
+  pass 23/30 done
+  pass 24/30 done
+  pass 25/30 done
+  pass 26/30 done
+  pass 27/30 done
+  pass 28/30 done
+  pass 29/30 done
+  pass 30/30 done
+c3: wrote 2026-10-29_044034_c3hnsw_h100.csv, 2026-10-29_044034_c3acc_h100.csv, 2026-10-29_044034_c3cal_h100.csv, 2026-10-29_044034_c3hnsw_h100.json
+
+=== core_after ===
+core=63 governor=performance cur_khz=3599664 thp=[always] madvise never
+interrupts_on_search_core=237492696
+
+=== exit ===
+ 05:46:24 up 70 days, 12:59,  2 users,  load average: 1.00, 1.01, 1.02
+-rw-r--r-- 1 tdagan tdagan   680386 Oct 29 04:59 results/2026-10-29_044034_c3acc_h100.csv
+-rw-r--r-- 1 tdagan tdagan   346718 Oct 29 04:48 results/2026-10-29_044034_c3cal_h100.csv
+-rw-r--r-- 1 tdagan tdagan 10392353 Oct 29 05:46 results/2026-10-29_044034_c3hnsw_h100.csv
+-rw-r--r-- 1 tdagan tdagan     9326 Oct 29 05:46 results/2026-10-29_044034_c3hnsw_h100.json
+time_ann_rc=0
