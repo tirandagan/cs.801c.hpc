@@ -28,6 +28,7 @@
 | [009](009_add_hnsw_query_timing_jarvis.md) HNSW query timing on a JARVIS node | Created 2026-10-27, **awaiting A/B/C**. Needs spec change C14 and job C3 | Choose A, B, C or D | after 008 Phase 3 |
 | [010](010_build_iwbdr6_ieee_paper.md) IWBDR-6 IEEE paper | **In progress** (created 2026-10-27; first draft 2026-10-28 in `docs/paper/ieee/`). A new paper on IEEE's conference template for IWBDR-6 at IEEE BigData 2026, due 30 Oct AoE: 10 pages including references. Reuses this paper's valid findings and leads with what HNSW misses at 10^6 (H8 (b)), then the exact GPU query with selection on the device against CPU approaches | The author's revision and submission (Task 010 Phase 5) | after C0 to C2 and 008 Phase 3 (done); jobs C3 and C4 (queued) fill the remaining keys |
 | [011](011_build_gpu_selection_pipeline.md) GPU selection pipeline and use-case map (final) | Created 2026-10-27, **awaiting A/B/C**. Freezes C1 as experiment 001's baseline; needs spec changes C15 to C18 and jobs C4, C5 (and C6 in a follow-on task) | Decide D1, D5, D6 and the arm names; its window rule (WP-A) can start on the laptop at once | after C1; WP-D after 009 |
+| [012](012_create_iwbdr_reviewer_objection_register.md) IWBDR-6 reviewer objection register | Created 2026-10-29, revised 2026-10-30, **awaiting A/B/C**. Documents only: a pre-submission shortlist on fit and page 1, then a register ordered by review criterion | Approve; pick shortlist items by 14:00 EDT 30 Oct, made under 010 | with 010, before submission |
 
 ```
 003 ──┬──► 004 ───────────────┐

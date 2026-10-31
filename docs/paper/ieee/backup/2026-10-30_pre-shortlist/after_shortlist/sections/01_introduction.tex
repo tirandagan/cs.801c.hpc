@@ -1,0 +1,132 @@
+% I. Introduction. Leads with H8 (b), the clause that held. The 41% observation of H8 (a)
+% appears only in the disclosure of Section V-A. The quarterly-report example is
+% illustrative and is labelled as invented; nothing in it is measured.
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Motivation}
+\label{sec:intro-motivation}
+
+Retrieval-augmented generation answers a question with a language model that is first
+handed the stored passages nearest to the question~\cite{lewis2020rag}. Nearness is
+measured between embeddings, vectors that a model computes for each passage and for the
+question, as the cosine $q\cdot x/(\lVert q\rVert_2\lVert x\rVert_2)$ of the query $q$ and
+the passage $x$. A large store does not score all of its passages for each question. It
+searches an index, most often a Hierarchical Navigable Small World graph
+(HNSW)~\cite{malkov2020hnsw}, whose greedy search visits a small part of the corpus and
+can omit true nearest neighbors. Its recall is below one by design, and how far below
+depends on the data, the build and the query. Insertion order alone shifts recall by up to
+12 percentage points~\cite{elliott2024hnsw}. With a metadata filter applied after the
+search, recall stays under 0.9 on two evaluated workloads~\cite{patel2024acorn}. Some
+instance families force HNSW to do work linear in the corpus size~\cite{indyk2023worstcase},
+and repeated deletion and reinsertion can leave 3 to 4\% of the stored vectors unreachable
+from the entry point, which no search effort repairs~\cite{xiao2024unreachable}. The
+vectors are still stored, and a scan that reads all rows returns them.
+
+One omission can decide an answer. Consider a fictional quarterly report and the
+question of whether the operating margin improved, and why. Ten passages answer it. Nine
+are narrative paragraphs about costs and margins, and they resemble the question and each
+other. The tenth is an accounting note: operating income includes a one-time reversal of a
+\$42~million warranty reserve, which accounts for most of the gain. With all ten passages
+the answer is that the margin rose but most of the rise does not recur. Without the note
+the model gives a confident, sourced account of operational improvement, and nothing
+warns the reader that it is wrong. The example is invented to show the mechanism. We did
+not measure which passages an index drops or what a dropped passage does to an answer.
+We measured how often the index's top ten differs from the exact top ten.
+
+Exactness matters where an omission is expensive, and the cost of an exact query matters
+where one corpus is asked many questions. One example of the latter is generating training
+data from a store of verified facts: questions are written for the store, the exact
+neighbors of each question supply its candidate answers, and a language model turns them
+into question and answer pairs. We do not build that pipeline here.
+
+\subsection{Challenges}
+\label{sec:intro-challenges}
+
+On \result{data.rows.n1e6} real text embeddings of 1{,}536 dimensions and
+\result{data.queries} held-out queries, we built an HNSW index with FAISS at pgvector's
+default parameter values. We say a query misses when at least one of its ten true nearest
+neighbors is absent from the ten the index returns. With the search effort, efSearch,
+raised to \result{ann.hnsw.max.ef}, sixteen times the default, \result{ann.hnsw.max.missq}
+of the queries still missed. We had predicted that no effort on our grid would return the
+true ten for every query, and none did.
+
+A scan that scores all rows is exact by construction. It suits the cases above, and
+queries the index was not tuned for, but it reads the whole corpus: one million vectors in
+32-bit floating point (\code{fp32}) are 6.1~GB, read once per query, with one multiply-add
+for every four bytes. Graphics processing units (GPUs) read such arrays far faster than a
+host processor. Exact search on a GPU is an established library
+operation~\cite{johnson2021billion}, and one production system scans a reduced-precision
+copy on the GPU before it rescores an empirically chosen window~\cite{das2026gpuretrieval}.
+We asked what a GPU-first exact query costs when the reduced copy carries a deterministic
+error bound, so that the window is certified and the answer cannot change.
+
+\subsection{Approach: Error-Bounded Data Reduction}
+\label{sec:intro-approach}
+
+We treat the reduced copy as error-bounded data reduction. We take the quantizer of the
+SZ compressor~\cite{tao2017sz} and hold its rate at eight bits. That is a fixed compression
+ratio of four: a vector shrinks from 6{,}144 to 1{,}536 bytes, so the scan reads 75\% fewer
+bytes. The codes can be scored without decompression, and each coarse score is within a known
+bound of the exact one. A query then has three steps (Fig.~\ref{fig:workflow}). A reduced
+scan scores the codes of all $N$ rows. A
+selection keeps the certified window, every row whose coarse score lies close enough to
+the $K$-th best that the bound cannot exclude it. An exact rescore computes the
+\code{fp32} scores of the window and returns its top $K$, which equals the top $K$ of a
+full \code{fp32} scan. A loose bound widens the window and slows the query, but it cannot
+change the answer. Filter and refine with a bound is decades
+old~\cite{weber1998vafile,li2017fexipro}, and so is arithmetic on quantized codes, SZ's
+included~\cite{agarwal2024szops}. To our
+knowledge, the width of the window that such a bound certifies on 1{,}536-dimensional text
+embeddings at a million rows, beside the window the data needed, has not been reported for
+a GPU.
+
+Fig.~\ref{fig:workflow} follows one real query, the held-out passage
+\textit{\wfQueryTitle}, through these steps. Its steps 1 and 2 are done once for the corpus
+and show the first values of one stored passage and their 8-bit codes; steps 3 to 5 are the
+query. In step 4 the dots are the query's ten best coarse scores, and the rows in the band
+of width $2\delta$ below the tenth are rescored too. The time of the whole query in step 5
+is the median over the \result{real.queries} real queries. Blue marks \code{fp32} data and
+orange the 8-bit codes and the coarse scores computed from them, here and in
+Figs.~\ref{fig:time} to~\ref{fig:gpuindex}.
+
+% Fig. 1: figures/workflow_compact.tex, built by "make workflow". Its sample values are
+% \wf... macros from figures/workflow_sample.tex (analysis/workflow_sample.py).
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/workflow_compact.pdf}
+  \caption{The query on the GPU, traced for one real query, with the measured cost of each
+  step. $^{*}$Median on synthetic data at $10^6$ rows.}
+  \label{fig:workflow}
+\end{figure}
+
+\subsection{Contributions}
+\label{sec:intro-contributions}
+
+Our contributions are measurements on real data, each tied to a prediction that we
+committed to version control before its data existed.
+\begin{enumerate}
+  \item An exact query on the GPU, set against a graph index on one CPU core. With the codes held in the
+    memory of an H100 NVL GPU and the selection on the device, the certified 8-bit query
+    returned the exact top ten for \result{real.res.exactq} of \result{real.queries} real
+    queries in every repetition, in a median of \result{real.res.ms}~ms. Every index setting
+    faster than ours got at least \result{cmp.faster.missshare} of the queries wrong, HNSW
+    first fell below 10\% wrong at \result{cmp.u10.ratio} times our time, and its most
+    accurate setting took \result{cmp.h14b.ratio} times our time and still missed on
+    \result{cmp.h14b.missshare}. An inverted-file index was exact only when it scanned every
+    list, at \result{cmp.np1000.ratio} times our time (Sections~\ref{sec:res-device}
+    and~\ref{sec:res-equal}).
+  \item A per-query account of what an HNSW index at pgvector's default parameter values
+    misses on one million real text embeddings. Mean recall reads high,
+    \result{ann.hnsw.max.recall} at sixteen times the default effort, yet
+    \result{ann.hnsw.max.missq} of the \result{data.queries} queries still lose at least one
+    of their ten true nearest neighbors, and no effort we tried brings that count to zero
+    (Section~\ref{sec:res-index}). An index's misses are rows its search never reaches, so
+    no re-ranking of its candidates removes them, while our bound certifies that a window
+    of about \result{rule.n1e6.k10.ratio} rows per answer contains the exact top ten.
+  \item The certified window of the 8-bit SZ code on the same data. The bound held on all
+    pairs, and the window grew in proportion to the number of answers, as a per-query
+    model of the scores describes (Section~\ref{sec:res-window}).
+  \item What prediction, entropy coding, SZ3 and SZx add at the same bound, and why
+    prediction does not help on embeddings (Section~\ref{sec:res-reduction}).
+\end{enumerate}

@@ -634,3 +634,29 @@ protocol. The candidates and why this one was chosen are in
   the passages our corpus re-embeds. That the two share all 1,000,000 passage identifiers is our own
   check (`../research/2026-10-27_hnsw_benchmark_search/README.md` §2), not the repository's claim.
   *Not for:* any published result on those sets (the repository hosts none).
+
+## 13. Credits a reduction workshop will look for (2026-10-30)
+
+Checked for the IWBDR-6 paper's pre-submission shortlist (Task 012,
+`../research/2026-10-29_iwbdr_reviewer_objections/shortlist.md` items 4–6). Each Crossref record was
+opened on 2026-10-30 and its title, authors, venue, year and pages match.
+
+- **`mackenzie2023lossy`** J. Mackenzie, A. Moffat, "Lossy Compression Options for Dense Index
+  Retention," *Proc. SIGIR-AP 2023*, ACM, pp. 185–194, doi:10.1145/3624918.3625316. VERIFIED [F]: the
+  author copy (jmmackenzie.io/pdf/mm23-sigirap.pdf) was read in the novelty search
+  (`../research/2026-10-06_novelty_search/05_citation_chase.md` §2.1). Table 3: for 256 fixed-range
+  (uniform-width) bins, a zero-order arithmetic coder stores the 768-d Contriever-ArguAna index at
+  6.17 bits per value instead of 8.00. *Cite for:* that number and that setting. *Not for:* our
+  per-dimension centre (theirs is one global range), 1,536-d embeddings, prediction, SZ3 or SZx, or
+  any score bound; they test none of these.
+- **`agarwal2024szops`** T. Agarwal, S. Di, J. Huang, Y. Huang, G. Gopalakrishnan, R. Underwood,
+  K. Zhao, X. Liang, G. Li, F. Cappello, "SZOps: Scalar Operations for Error-bounded Lossy Compressor
+  for Scientific Data," *SC24-W*, IEEE, pp. 260–269, doi:10.1109/SCW63240.2024.00042. VERIFIED [A]
+  (`../research/2026-10-06_novelty_search/03_compression.md` §3.8). *Cite for:* operations computed on
+  SZ's quantized data without full decompression. *Not for:* inner products with an outside query,
+  ranking, embeddings, or a GPU path; the record shows none.
+- **`tian2020cusz`** J. Tian, S. Di, K. Zhao, C. Rivera, M. H. Fulp, R. Underwood, S. Jin, X. Liang,
+  J. Calhoun, D. Tao, F. Cappello, "cuSZ: An Efficient GPU-Based Error-Bounded Lossy Compression
+  Framework for Scientific Data," *Proc. PACT 2020*, ACM, pp. 3–15, doi:10.1145/3410463.3414624.
+  VERIFIED [M], as in section 7; the record was opened again here. *Cite for:* existence and topic, an SZ
+  compressor that runs on the GPU. *Not for:* any number or design detail.

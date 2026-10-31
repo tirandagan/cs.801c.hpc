@@ -1,0 +1,19 @@
+% VI. Conclusion. No new number; every value is a key already used in Section V.
+\section{Conclusion}
+\label{sec:conclusion}
+
+An HNSW index at pgvector's default parameter values, in FAISS, was not exact at any effort
+we tried on one million real text embeddings: at sixteen times its default effort it still
+left out at least one of the ten true nearest neighbors for \result{ann.hnsw.max.missq} of
+\result{data.queries} queries.
+An exact scan avoids that, and an error-bounded 8-bit code, a quarter of the bytes of the
+full-precision vectors, makes it cheaper without changing the answer. On the real corpus the bound was never violated, and the certified window held a
+median of \result{rule.n1e6.k10.ratio} rows per answer. On an H100 NVL with the
+selection on the device, the whole query took \result{cmp.tgpu.ms}~ms and returned the exact
+top ten for \result{real.res.exactq} of \result{real.queries} real queries, while HNSW on one
+processor core missed on \result{cmp.h14a.missshare} of them at the same time per query. The
+difference is a bounded error on every row against misses among rows never visited.
+
+Exact retrieval suits uses where a missing passage changes an answer, and its cost matters
+where one corpus answers many questions, as in building training data from verified facts.
+We leave that use open, with batched queries and several nodes.

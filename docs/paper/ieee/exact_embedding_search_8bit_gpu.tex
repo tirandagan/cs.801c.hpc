@@ -1,6 +1,6 @@
 % exact_embedding_search_8bit_gpu.tex -- the IWBDR-6 paper (Task 010): 6th International
 % Workshop on Big Data Reduction at IEEE BigData 2026. The file name is a shorthand of the
-% title. Full paper, at most 10 pages including references, no appendix, single-blind.
+% first title (retitled 2026-10-30, Task 012). Full paper, at most 10 pages including references, no appendix, single-blind.
 %
 % Build:  make pdf      Checks:  make check
 % Rules that bind the text (CLAUDE.md, Task 010 section 2):
@@ -24,8 +24,7 @@
 % Every author of a work with fewer than six is named (bstctl.bib).
 \bstctlcite{ieee:BSTcontrol}
 
-\title{Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors,
-Measured Against a Graph Index}
+\title{Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU}
 
 % Authors in the order the first author gave on 2026-10-28. IEEE's block carries name,
 % department, organization, city and e-mail; home pages are not part of it.
@@ -51,17 +50,20 @@ xyu38@stevens.edu}
 \maketitle
 
 \begin{abstract}
-Graph indexes trade exactness for speed in retrieval-augmented generation. We built an
-exact query for a graphics processing unit (GPU) on error-bounded data reduction. Eight-bit
-SZ codes cut the bytes scanned fourfold and bound each coarse score's error
+Graph indexes trade exactness for speed in retrieval-augmented generation (RAG). We built an
+exact query for a graphics processing unit (GPU) on error-bounded data reduction: eight-bit
+quantization cuts the bytes scanned fourfold and bounds each coarse score's error
 deterministically, so the rows rescored exactly provably contain the true top ten. On one
-million real text embeddings, with the codes preloaded in GPU memory, the query returned
-the exact top ten for \result{real.res.exactq} of \result{real.queries} queries in a median
-of \result{cmp.tgpu.ms} milliseconds. A FAISS hierarchical navigable small world (HNSW)
-graph at pgvector's default parameters got at least \result{cmp.faster.missshare} of the
-queries wrong at every setting faster than ours, and its most accurate setting still missed
-on \result{cmp.h14b.missshare} at \result{cmp.h14b.ratio} times our time. Re-ranking cannot
-recover neighbors an index never visits.
+million real text embeddings, with the codes in GPU memory, the query returned the
+exact top ten for \result{real.res.exactq} of \result{real.queries} queries in a median of
+\result{cmp.tgpu.ms}~ms, \result{rows.cpu.over.query.n1e6} times faster than an exact 8-bit scan
+on 16 CPU threads. A FAISS hierarchical navigable small world (HNSW) graph at pgvector's defaults,
+timed on one CPU core, got at least \result{cmp.faster.missshare} of the queries
+wrong at every setting faster than ours, and its most accurate setting still missed on
+\result{cmp.h14b.missshare} at \result{cmp.h14b.ratio} times our time. Re-ranking cannot recover
+neighbors an index never visits, so a graph index cannot guarantee the exact top ten. The
+takeaway for RAG is that, with 8-bit codes on a GPU, its retrieval step can return the exact top
+ten for every query, with no misses, faster than the index can approach that accuracy.
 \end{abstract}
 
 \begin{IEEEkeywords}

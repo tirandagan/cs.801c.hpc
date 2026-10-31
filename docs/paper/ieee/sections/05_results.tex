@@ -126,7 +126,9 @@ would gain a factor of \result{h5.gain.n1e6} over eight bits, just under our thr
 places one standard deviation at \result{eps.sigmabins} bins, and a Gaussian of that width
 has an entropy of $\log_2(\sigma\sqrt{2\pi e}/\Delta)$ bits, which matches the measurement
 to two decimal places. The value therefore belongs to the distribution of the values and
-the code range rather than to this corpus. Differencing against the
+the code range rather than to this corpus. Mackenzie and Moffat measured the same 6.17 bits
+for 256 uniform bins on another collection of dense retrieval vectors~\cite{mackenzie2023lossy}.
+Differencing against the
 previous dimension or row, the simplest prediction, raises the entropy to \result{h5.entropy.prev} bits, because
 values adjacent in index order are nearly uncorrelated (lag-1 autocorrelation
 \result{h5.lag1.dims}) and the difference of two such values has twice the variance of
@@ -236,7 +238,9 @@ against \result{sel.scan8.n1e6.ms}~ms for the 8-bit scan alone, and H11~(b)
 (\result{sel.speedup.n1e6.lo} to \result{sel.speedup.n1e6.hi}), and H11~(c)
 \result{sel.h11c.verdict.s}.
 
-Fig.~\ref{fig:rows} shows how the terms of~\eqref{eq:tquery} scale. Both axes are
+Fig.~\ref{fig:rows} shows how the terms of~\eqref{eq:tquery} scale. Its scan lines leave
+the top-ten pick untimed, a GPU point at $N \le 10^4$ averages a batch of 100 launches, and
+the shaded band spans the measured sizes where the scans cross. Both axes are
 logarithmic, so a line that rises one decade per decade of rows is a time proportional to
 the rows, and a flat line is a fixed cost, such as a launch or a copy back, that the rows
 hardly change. For small corpora the GPU scan is flat near
@@ -258,11 +262,9 @@ H100 NVL, with the same host processor model, and the host lines exclude the top
 \begin{figure}[t]
   \centering
   \paperfig{results-8-time-vs-rows}{\columnwidth}{2.40in}
-  \caption{Median time per query against the number of rows, all measured and nothing
-  fitted. Host and GPU scans (top 10 untimed) are synthetic data; at $N \le 10^4$ a GPU
-  point averages a batch of 100 launches. The device pipeline's whole query, top 10
-  included, and its terms are also synthetic. HNSW at $10^6$ rows is marked with its share
-  of queries that miss. The band spans the measured sizes where the scans cross.}
+  \caption{Median time per query against the number of rows, all measured, none fitted.
+  Scans and the device pipeline use synthetic data; HNSW is marked with its share of queries
+  that miss.}
   \label{fig:rows}
 \end{figure}
 
@@ -288,9 +290,12 @@ long on the same queries.
 \label{sec:res-equal}
 
 Fig.~\ref{fig:gpuindex} sets each method's share of queries with a wrong top ten against its
-median time per query, and its table lists the settings that matter. Our device pipeline
-returned the exact top ten for every query in $T_{\mathrm{gpu}} = \result{cmp.tgpu.ms}$~ms on an
-\result{hw.gpu}. HNSW and IVF ran on \result{ann.time.place.s}, one query per call. Every
+median time per query, and its table lists the settings that matter. Ours is the orange
+line, exact from our time on; the red area is where HNSW is wrong and ours is exact, and the
+grey area holds the settings faster than ours. The cold point includes the first copy of the
+8-bit codes to the GPU, and the host-selection pipeline (\result{real.host.ms}~ms) is not
+drawn. Our device pipeline returned the exact top ten for every query in
+$T_{\mathrm{gpu}} = \result{cmp.tgpu.ms}$~ms on an \result{hw.gpu}, \result{c4.place.s}. HNSW and IVF ran on \result{ann.time.place.s}, one query per call. Every
 index setting faster than ours got at least \result{cmp.faster.missshare} of the queries
 wrong, so H14~(a) \result{cmp.h14a.verdict.s}, and the most accurate HNSW setting took
 \result{cmp.h14b.ratio} times our time and still missed on \result{cmp.h14b.missshare}, so
@@ -334,14 +339,7 @@ was timed on synthetic codes of the same size, on the same GPU.
   \centering
   \paperfig{results-5-gpu-vs-index}{\columnwidth}{4.65in}
   \caption{Share of queries with a wrong top 10 against median time per query on the
-  \result{real.queries} real queries, with the settings that matter below the chart. Ours runs
-  on an \result{hw.gpu} (\result{c4.place.s}), HNSW and IVF-Flat on \result{ann.time.place.s}.
-  From our time on, ours returns every query exactly (orange line). The red area is where
-  HNSW is wrong and ours is exact, and every setting in the grey area, faster than ours, gets
-  at least \result{cmp.faster.missshare} wrong. The cold point first copies the 8-bit codes
-  to the GPU. The PCIe variant's lower time comes from the order the variants ran in
-  (Section~\ref{sec:res-equal}). The host-selection pipeline, \result{real.host.ms}~ms, is not
-  drawn.}
+  \result{real.queries} real queries, with the settings that matter below the chart.}
   \label{fig:gpuindex}
 \end{figure}
 

@@ -1,4 +1,4 @@
-# Exact Embedding Search With Error-Bounded 8-Bit Codes on GPUs
+# Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU
 
 A Stevens CS 810-C (High Performance Computing) project by Tiran Dagan, Fall 2026. The IEEE paper
 built from it is co-authored with William Eiers and Xiaodong Yu (School of Computing, Stevens
@@ -13,10 +13,11 @@ exclude (the *certified window*) are rescored at full precision, so the top ten 
 of a full-precision scan. Every hypothesis was committed to this repository before the data that
 judges it existed, and the commit history shows the order.
 
-**The article:** [`docs/paper/ieee/draft_2026-10-29.pdf`](docs/paper/ieee/draft_2026-10-29.pdf),
-"Exact Embedding Search With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a
-Graph Index", the draft for the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE
-BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier course paper is
+**The article:** "Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU", for
+the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE BigData 2026. Its latest
+snapshot, [`docs/paper/ieee/draft_2026-10-29.pdf`](docs/paper/ieee/draft_2026-10-29.pdf), predates
+the retitling of 2026-10-30 and carries the earlier title, "Exact Embedding Search With
+Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index". Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier course paper is
 [`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
 
 **Status (2026-10-29).** Every measurement job has run. The HNSW timing ran on a dedicated node

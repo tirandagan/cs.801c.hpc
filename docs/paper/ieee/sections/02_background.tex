@@ -30,8 +30,8 @@ around the prediction and stores the index of the interval that holds the value.
 outside the available indices is stored separately as unpredictable data, and an entropy
 coder then shortens the indices. SZ3 makes the predictor and the coder
 modular~\cite{liang2023sz3}, SZx trades ratio for speed with bitwise and additive
-operations only~\cite{yu2022szx}, and FZ-GPU runs quantization and encoding on the
-GPU~\cite{zhang2023fzgpu}. We keep SZ's quantizer and leave out the rest of its pipeline
+operations only~\cite{yu2022szx}, and cuSZ~\cite{tian2020cusz} and FZ-GPU~\cite{zhang2023fzgpu}
+run quantization and encoding on the GPU. We keep SZ's quantizer and leave out the rest of its pipeline
 (step 2 of Fig.~\ref{fig:workflow}, and Table~\ref{tab:sz}), so that each vector has the
 same length and can be scored where it lies.
 

@@ -512,6 +512,10 @@ Timeline: Phases 1 to 4 by the end of 28 Oct, the author's revision on 29 Oct, s
 ### Phase 5: 👤 Revision and submission (author)
 
 - [ ] 👤 Revise the text into your voice, and approve the title and the AI-use statement
+      (both changed on 2026-10-30 under Task 012: title "Error-Bounded 8-Bit Codes for Certified
+      Top-10 Embedding Search on a GPU"; AI statement cut to systems, sections and level, with one
+      reference naming both models. Also declare in CyberChair any conflict with the chairs, see
+      Task 012 `shortlist.md` item 9)
 - [ ] 👤 Make the repository link work for reviewers. §IV "Availability." (p. 5) cites
       https://github.com/tirandagan/cs.801c.hpc, which was **private** on 2026-10-28. It also
       tracks the course's lecture decks (`docs/course/slides/`, 7 files, also in history), which

@@ -73,7 +73,10 @@ $\varepsilon$, so for every row
 The encoder works in 32-bit floating point, and rounding in its subtraction and division
 can enlarge the element error by a relative factor of at most $127.5\cdot2^{-22}$, about
 $3\times10^{-5}$. If the element errors are roughly uniform on $[-\varepsilon, \varepsilon]$,
-the root-mean-square of the score error is $\varepsilon/\sqrt{3}$.
+the root-mean-square of the score error is $\varepsilon/\sqrt{3}$. The window of
+Section~\ref{sec:window} uses the larger margin $\delta' = \delta(1 + 127.5\cdot2^{-22}) +
+3{,}072\cdot2^{-24}(\lvert c_0\rvert + 127\Delta\lVert q\rVert_1) + 4\times10^{-6}$, which also
+bounds rounding in the 32-bit scores, so the certificate holds in 32-bit arithmetic.
 
 A larger $\varepsilon$ loosens $\delta$ and widens the window, and a smaller one narrows the
 range the codes cover and creates exceptions. We fixed the rule for choosing it in advance:

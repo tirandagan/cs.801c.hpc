@@ -1,0 +1,165 @@
+% III. Method: the code and its bound, the certified window and its model, the query on
+% the GPU. Ported from the midterm's Section III-B and III-C, with the window model (H10)
+% and the selection on the device (spec v4 C16) added.
+\section{Method}
+\label{sec:method}
+
+\subsection{The 8-Bit Code and Its Bound}
+\label{sec:code}
+
+For dimension $j$, let $\mu_j$ be the mean over the corpus and let $\Delta = 2\varepsilon$.
+Each element $x_j$ is stored as the signed byte
+\begin{equation}
+  k_j = \operatorname{clamp}\bigl(\operatorname{round}\bigl((x_j-\mu_j)/\Delta\bigr),\,-127,\,127\bigr),
+  \label{eq:code}
+\end{equation}
+with ties rounded to even. When the rounded value falls outside the range of a byte, the
+element becomes an exception, and its row, dimension and residual
+$x_j - (\mu_j + k_j\Delta)$ are kept in a side list. A vector then occupies 1{,}536 bytes
+where it took 6{,}144.
+
+\textbf{Compression ratio.} The code has a fixed rate, so its ratio does not depend on the
+data: every vector shrinks by a factor of \result{red.b8.ratio}, a saving of 75\%. Only the
+side list varies with the data, and at the chosen $\varepsilon$ it holds the exceptions of
+\result{h4.exceptions.n1e6} of the \result{data.rows.n1e6} rows. A compressor that adapts its
+prediction and coding to the data, as SZ does, reaches a different ratio on each dataset
+(Section~\ref{sec:res-reduction}). In gigabytes ($10^9$ bytes), our corpus takes 6.14~GB
+in \code{fp32} and 1.53~GB as codes, so each query's scan reads 4.60~GB less from the GPU's
+device memory. At $3\times10^6$ rows the scan reads 4.61~GB instead of 18.43~GB. The same
+factor applies to the bytes that cross PCIe when the codes are sent from the host. It also
+applies to how many vectors fit on one device: an 80~GB H100 SXM holds \result{cap.int8}
+codes against \result{cap.fp32} \code{fp32} vectors. The device pipeline of
+Section~\ref{sec:gpu} also keeps an \code{fp32} copy for the rescore. Its PCIe variant
+keeps that copy in host memory, so the device holds only the codes, and each query fetches
+just the rows of its window. Fewer bytes did not mean proportionally less time
+(Section~\ref{sec:res-scan}).
+
+\begin{table}[t]
+  \caption{What We Keep From SZ and What We Leave Out}
+  \label{tab:sz}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}L{0.21\columnwidth}L{0.35\columnwidth}L{0.38\columnwidth}@{}}
+    \toprule
+    Stage & SZ~\cite{tao2017sz} & This work \\
+    \midrule
+    Prediction & From neighboring values (multidimensional prediction)
+               & Replaced by the mean of each dimension, fixed for the corpus \\
+    Quantization & Intervals of width $2\varepsilon$ around the prediction
+                 & Kept, limited to the 255 codes of a signed byte \\
+    Values out of range & Stored as unpredictable data
+                        & Kept as a side list, corrected exactly when scoring \\
+    Entropy coding & Shortens the codes to variable length
+                   & Left out, so every vector keeps 1{,}536 bytes \\
+    Use of the data & Decompress, then compute
+                    & Score the codes directly, no decompression \\
+    Ratio on our corpus & SZ3: \result{h5.sz3.min} to \result{h5.sz3.max}, best with its
+                          predictor off
+                        & \result{red.b8.ratio}, fixed by design \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The query is prescaled once, as $c_0 = q\cdot\mu$ and $q'_j = \Delta q_j$, and the coarse
+score of a row is $\tilde{s} = c_0 + \sum_j q'_j k_j$, computed from the codes directly. For
+each side-list entry, $q_j$ times the residual is added to the score of its row, which
+cancels the error of that element. In exact arithmetic the other elements are reconstructed to within
+$\varepsilon$, so for every row
+\begin{equation}
+  \lvert \tilde{s} - q\cdot x \rvert \;\le\; \varepsilon \lVert q\rVert_1 \;=\; \delta .
+  \label{eq:bound}
+\end{equation}
+The encoder works in 32-bit floating point, and rounding in its subtraction and division
+can enlarge the element error by a relative factor of at most $127.5\cdot2^{-22}$, about
+$3\times10^{-5}$. If the element errors are roughly uniform on $[-\varepsilon, \varepsilon]$,
+the root-mean-square of the score error is $\varepsilon/\sqrt{3}$. The window of
+Section~\ref{sec:window} uses the larger margin $\delta' = \delta(1 + 127.5\cdot2^{-22}) +
+3{,}072\cdot2^{-24}(\lvert c_0\rvert + 127\Delta\lVert q\rVert_1) + 4\times10^{-6}$, which also
+bounds rounding in the 32-bit scores, so the certificate holds in 32-bit arithmetic.
+
+A larger $\varepsilon$ loosens $\delta$ and widens the window, and a smaller one narrows the
+range the codes cover and creates exceptions. We fixed the rule for choosing it in advance:
+on a 100{,}000-row slice, take the $\varepsilon$ with the smallest median certified window,
+counting each row that holds an exception as rescored. The rule chose
+$\varepsilon = \result{eps.value}$, a code range of \result{eps.clip} pooled standard
+deviations, which we use at all corpus sizes.
+
+\subsection{The Certified Window and Its Width}
+\label{sec:window}
+
+Let $\tilde{s}_{(K)}$ be the $K$-th largest coarse score. The $K$ rows at or above it have
+exact scores of at least $\tilde{s}_{(K)} - \delta$, so the $K$-th largest exact score is at
+least that much. A member of the exact top $K$ therefore has a coarse score of at least
+$\tilde{s}_{(K)} - 2\delta$, and a row whose coarse score is lower cannot belong to it. One
+$\delta$ covers the uncertain cutoff and the other covers the row's own score. The rows at
+or above $\tilde{s}_{(K)} - 2\delta$ form the certified window, of size $W_{\mathrm{cert}}$
+(Fig.~\ref{fig:window}). Rescoring it in \code{fp32} returns the top $K$ of a full
+\code{fp32} scan. This is the VA-file's filter rule~\cite{weber1998vafile} with one bound
+shared by all rows. We also report $W_{99}$, the window that was large enough for 99\% of
+the queries in our data. The first is a guarantee and the second an observation.
+
+The width is not a parameter. It counts the rows whose coarse scores fall in a band of
+$2\delta$ below the $K$-th, so it depends on how densely the scores of a query crowd there.
+For query $q$, let $\lambda_q$ be the slope of $\ln(\text{rank})$ against exact score over
+ranks $K$ to $20K$, which measures how fast the count of rows grows as the score falls
+below the $K$-th best. If the count grows at that rate across the band, the window is
+\begin{equation}
+  W_{\mathrm{model}} = K\, e^{2\delta_q \lambda_q}, \qquad \delta_q = \varepsilon\lVert q\rVert_1 .
+  \label{eq:wmodel}
+\end{equation}
+The model says that the window grows in proportion to $K$ when the slope near the cutoff
+changes little with $K$, and that it does not grow with the corpus unless the slope does. We
+write $r = W_{\mathrm{cert}}/K$ for the window per requested answer, so a query that asks for
+$K$ answers rescores about $rK$ rows. A buffer of fixed size $C$ is therefore a capacity,
+sized for how often a query may exceed it. When a window is wider than $C$, the rescore runs a
+second pass over the rest, and the answer stays exact. Nothing here fixes $K$, $r$ or $C$: we
+measured $r$ for $K$ from 1 to 100 offline, and the GPU runs use $K = 10$ and $C = 101$.
+
+\begin{figure}[t]
+  \centering
+  \paperfig{concept-3-window}{\columnwidth}{1.90in}
+  \caption{The certified window on the axis of coarse scores for one query, drawn for
+  $K = 4$. Rows more than $2\delta$ below the $K$-th best coarse score are provably outside
+  the top $K$. The remaining $W$ rows form the window that is rescored at full precision.}
+  \label{fig:window}
+\end{figure}
+
+\subsection{The Query on the GPU}
+\label{sec:gpu}
+
+The scan kernel, \code{gpu\_warp}, gives each row to one warp of 32 threads and eight rows
+to a block of 256. Lane $\ell$ accumulates elements $\ell, \ell+32, \dots$ in registers, so a
+warp reads 32 consecutive values in one transaction, and five shuffle steps reduce the
+partial sums into lane 0. It uses no shared memory and no barrier. The 8-bit path keeps the
+mapping, reads 384 four-byte words per row, unpacks each into four codes and multiplies them
+by four prescaled query values. The \code{fp32} path also computes the norm of each row.
+
+We measured three ways to finish the query. In the host pipeline (\code{two\_stage}) the
+$N$ coarse scores return to the host, one thread there selects the window, and the
+window's \code{fp32} rows are gathered, uploaded and rescored by \code{gpu\_warp}. In the
+device pipeline (\code{two\_stage\_gpu\_res}) no coarse score leaves the device. A radix
+select over order-preserving 32-bit keys finds $\tilde{s}_{(K)}$, the side-list correction
+runs before it, and one compaction pass writes the rows at or above
+$\tilde{s}_{(K)} - 2\delta$ to a list. A rescore kernel reads those rows from an \code{fp32}
+copy of the corpus held on the device, in a grid of $C$ slots, and runs a second pass if the
+list is longer. Only the window's rows and exact scores return, and the host picks the final
+top $K$. A variant (\code{two\_stage\_gpu}) reads the window's rows from pinned host memory
+over PCIe instead of from a device copy, and \code{gpu\_warp\_topk} runs the same selection
+over an \code{fp32} scan with no rescore. For the device pipelines one timed repetition is
+the whole query, from the prescale of the query to the $K$ rows in host memory. The host
+pipeline's clock, fixed before the device pipelines existed, leaves out the prescale and
+the upload of the query, which favors it by those microseconds.
+
+The time of the device pipeline splits into terms that scale differently:
+\begin{equation}
+  T(N, K) = t_{\mathrm{f}} + \frac{N d\, b}{B_{\mathrm{read}}} + t_{\mathrm{sel}}(N)
+            + t_{\mathrm{res}}\bigl(rK\bigr),
+  \label{eq:tquery}
+\end{equation}
+where $t_{\mathrm{f}}$ covers the launches, the upload of the query, the return of the window
+and the host's final pick, the second term is the scan of $N$ rows of $d$ elements at $b$
+bytes each against the read bandwidth $B_{\mathrm{read}}$, $t_{\mathrm{sel}}$ is the
+selection, and $t_{\mathrm{res}}$ is the rescore of $rK$ rows. Only the scan term grows in
+proportion to $N$, so at small $N$ the fixed terms dominate. We report each term as measured
+and fit nothing to it.

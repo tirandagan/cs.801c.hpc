@@ -1,7 +1,8 @@
 % refs.bib -- bibliography of the IWBDR-6 paper (Task 010). A copy of docs/paper/midterm/refs.bib
 % as it stood on 2026-10-28, plus three entries at the end: anthropic2026opus (the AI system used
 % for this paper) and aumuller2020annbenchmarks and annbenchmarks2025repo (VERIFIED 2026-10-28,
-% related_work.md section 12). On 2026-10-28 the notes of dbpedia-entities-openai-1M,
+% related_work.md section 12). On 2026-10-30 anthropic2026claude was retitled to name both
+% models and anthropic2026opus left uncited (one AI reference, author's request). On 2026-10-28 the notes of dbpedia-entities-openai-1M,
 % qdrant2024dbpedia and xiao2026spherical were shortened to fit the page limit; the
 % source entries are unchanged. The midterm copy's own header follows.
 %
@@ -390,7 +391,7 @@
 
 @misc{anthropic2026claude,
   author       = {{Anthropic}},
-  title        = {{Claude Fable 5.1 (accessed through Claude Code)}},
+  title        = {{Claude Fable 5.1 and Claude Opus 5.5 (accessed through Claude Code)}},
   year         = {2026},
   url          = {https://www.anthropic.com/claude},
 }
@@ -457,4 +458,34 @@
   howpublished = {GitHub repository, file ann\_benchmarks/datasets.py at commit 6b71849},
   year         = {2025},
   url          = {https://github.com/erikbern/ann-benchmarks},
+}
+
+@inproceedings{mackenzie2023lossy,
+  author       = {Mackenzie, Joel and Moffat, Alistair},
+  title        = {{Lossy Compression Options for Dense Index Retention}},
+  booktitle    = {Proceedings of the Annual International ACM SIGIR Conference on Research and Development in Information Retrieval in the Asia Pacific Region (SIGIR-AP)},
+  pages        = {185--194},
+  publisher    = {ACM},
+  year         = {2023},
+  doi          = {10.1145/3624918.3625316},
+}
+
+@inproceedings{agarwal2024szops,
+  author       = {Agarwal, Tripti and Di, Sheng and Huang, Jiajun and Huang, Yafan and Gopalakrishnan, Ganesh and Underwood, Robert and Zhao, Kai and Liang, Xin and Li, Guanpeng and Cappello, Franck},
+  title        = {{SZOps: Scalar Operations for Error-bounded Lossy Compressor for Scientific Data}},
+  booktitle    = {SC24-W: Workshops of the International Conference for High Performance Computing, Networking, Storage and Analysis},
+  pages        = {260--269},
+  publisher    = {IEEE},
+  year         = {2024},
+  doi          = {10.1109/SCW63240.2024.00042},
+}
+
+@inproceedings{tian2020cusz,
+  author       = {Tian, Jiannan and Di, Sheng and Zhao, Kai and Rivera, Cody and Fulp, Megan Hickman and Underwood, Robert and Jin, Sian and Liang, Xin and Calhoun, Jon and Tao, Dingwen and Cappello, Franck},
+  title        = {{cuSZ: An Efficient GPU-Based Error-Bounded Lossy Compression Framework for Scientific Data}},
+  booktitle    = {Proceedings of the ACM International Conference on Parallel Architectures and Compilation Techniques (PACT)},
+  pages        = {3--15},
+  publisher    = {ACM},
+  year         = {2020},
+  doi          = {10.1145/3410463.3414624},
 }

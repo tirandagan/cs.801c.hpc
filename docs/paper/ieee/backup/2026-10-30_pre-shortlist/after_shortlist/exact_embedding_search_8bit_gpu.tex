@@ -1,0 +1,86 @@
+% exact_embedding_search_8bit_gpu.tex -- the IWBDR-6 paper (Task 010): 6th International
+% Workshop on Big Data Reduction at IEEE BigData 2026. The file name is a shorthand of the
+% first title (retitled 2026-10-30, Task 012). Full paper, at most 10 pages including references, no appendix, single-blind.
+%
+% Build:  make pdf      Checks:  make check
+% Rules that bind the text (CLAUDE.md, Task 010 section 2):
+%   - A number enters the paper only through \result{key}; never type one. The keys come
+%     from ../midterm/generated/results.tex, which both papers share.
+%   - Job C3 (HNSW time) and job C4 (selection on the device) numbers appear only as keys.
+%     Until those runs land, their keys print PENDING or hold C3b's preliminary values.
+%   - H8 (a) is invalid. Any H8 paragraph meets the five conditions of Task 010 section 2,
+%     and no sentence says that (a) holds.
+%   - No new algorithm is claimed, and neither is the exactness of the answer.
+%   - The index is FAISS's, at pgvector's default parameter values; never "pgvector".
+
+\documentclass[conference]{IEEEtran}
+
+\input{macros}
+\input{../midterm/generated/results}   % \defresult{key}{value}, from analysis/make_results_tex.py
+\input{figures/workflow_sample}        % \wf... macros: Fig. 1's sample query (analysis/workflow_sample.py)
+
+\begin{document}
+
+% Every author of a work with fewer than six is named (bstctl.bib).
+\bstctlcite{ieee:BSTcontrol}
+
+\title{Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU}
+
+% Authors in the order the first author gave on 2026-10-28. IEEE's block carries name,
+% department, organization, city and e-mail; home pages are not part of it.
+\author{\IEEEauthorblockN{Tiran Dagan}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+tdagan@stevens.edu}
+\and
+\IEEEauthorblockN{William Eiers}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+weiers@stevens.edu}
+\and
+\IEEEauthorblockN{Xiaodong Yu}
+\IEEEauthorblockA{\textit{School of Computing (SoC)} \\
+\textit{Stevens Institute of Technology}\\
+Hoboken, NJ, USA \\
+xyu38@stevens.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Graph indexes trade exactness for speed in retrieval-augmented generation (RAG). We built an
+exact query for a graphics processing unit (GPU) on error-bounded data reduction. Eight-bit
+quantization cuts the bytes scanned fourfold and bounds each coarse score's error
+deterministically, so the rows rescored exactly provably contain the true top ten. On one
+million real text embeddings, with the codes preloaded in GPU memory, the query returned the
+exact top ten for \result{real.res.exactq} of \result{real.queries} queries in a median of
+\result{cmp.tgpu.ms}~ms, \result{rows.cpu.over.query.n1e6} times faster than an exact 8-bit scan
+on 16 CPU threads. A FAISS hierarchical navigable small world (HNSW) graph built at pgvector's
+defaults and timed on one CPU core got at least \result{cmp.faster.missshare} of the queries
+wrong at every setting faster than our query, and its most accurate setting still missed on
+\result{cmp.h14b.missshare} at \result{cmp.h14b.ratio} times our time. Re-ranking cannot recover
+neighbors an index never visits, so a graph index cannot guarantee the exact top ten however its
+output is re-ranked. A scan that scores every row can, and error-bounded 8-bit codes make that
+scan affordable on a GPU.
+\end{abstract}
+
+\begin{IEEEkeywords}
+error-bounded lossy compression, graphics processing units, nearest neighbor search,
+quantization, vector retrieval
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_background}
+\input{sections/03_method}
+\input{sections/04_setup}
+\input{sections/05_results}
+\input{sections/06_conclusion}
+\input{sections/07_data_availability}
+\input{sections/08_acknowledgment}
+
+\bibliographystyle{IEEEtran}
+\bibliography{bstctl,refs}
+
+\end{document}

@@ -1,0 +1,183 @@
+% IV. Experimental setup: data, index, platform, runs, statistics, pre-registration.
+% Run names (C1, C3, C3b, C4) are kept because captions must name the run (Task 010 §2).
+\section{Experimental Setup}
+\label{sec:setup}
+
+\textbf{Data.} The corpus is the DBpedia entity set~\cite{dbpedia-entities-openai-1M},
+embedded with \texttt{text-embedding-3-large} at 1{,}536
+dimensions~\cite{qdrant2024dbpedia}, with unit norm. We held out \result{data.queries} rows
+as queries and removed them from all three corpora, which leaves \result{data.rows.n1e4},
+\result{data.rows.n1e5} and \result{data.rows.n1e6} rows at three sizes. The ground truth
+is the exact ranking in 64-bit arithmetic. A returned row counts as a hit if its exact score
+is at least the tenth exact score minus $\tau = 9.26\times10^{-5}$, the largest rounding
+error we allow a 32-bit dot product of unit vectors, and a query misses if it has fewer than
+ten hits. Rows within $\tau$ of the cutoff are ties, and either may be returned.
+
+\textbf{Index.} We built FAISS's \code{IndexHNSWFlat} with inner product, $M = 16$ and
+$\mathit{efConstruction} = 64$, and searched it alone for each query. Build A adds the
+corpus in stored order and build B in a seeded permutation. An IVF-Flat index with 1{,}000
+lists, the rows-over-1{,}000 rule pgvector recommends, is reported beside it. Before any
+number from an index was read, an exhaustive search of the vectors that index stores had to
+return ten hits for every query. The accuracy runs use FAISS~1.15.1 on a laptop. For time,
+both indexes were rebuilt on a node of the cluster that ran the GPU jobs and searched on one
+core of the GPU's NUMA node with one FAISS thread and one query per call, with
+$\mathit{efSearch}$ up to 5{,}120 and $\mathit{nprobe}$ up to 1{,}000. Each time is paired
+with an untimed accuracy pass of the same build on the same machine. The times we report
+are from \result{ann.time.place.s}. The same searches also ran on a node shared with
+other jobs, and Section~\ref{sec:res-equal} gives both.
+
+\textbf{Benchmark protocol.} The index timing follows the default protocol of
+ANN-Benchmarks~\cite{aumuller2020annbenchmarks}: one implementation on a single CPU in a single
+thread, with queries issued one at a time and batched search kept apart. We ran it with our own
+timing code, because the benchmark's harness builds through Docker, which our cluster does not
+offer. The benchmark's DBpedia sets are built from the original embedding of the same
+passages with an earlier OpenAI model~\cite{annbenchmarks2025repo,dbpedia-entities-openai-1M},
+and we checked that our corpus and that dataset share all 1{,}000{,}000 passage identifiers.
+Our corpus embeds them with \texttt{text-embedding-3-large}, so recall on the two need not agree.
+Our recall rule, the tie tolerance $\tau$, also differs from the benchmark's distance-based
+recall, and we report only ours.
+
+\textbf{Comparison.} Table~\ref{tab:setup} sets the methods side by side: the same rows,
+queries and scoring, each index's search widened from its default to far beyond it, and the
+time and errors that result. HNSW computes the exact score of far more vectors per query than
+our window holds, and Section~\ref{sec:res-equal} explains why only ours is certified.
+
+\begin{table*}[t]
+  \caption{The Comparison: Same Data, Queries and Scoring, Then Time and Errors}
+  \label{tab:setup}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.2pt}
+  \renewcommand{\arraystretch}{1.12}
+  % Wrong counts are out of the 1,000 real queries; times are medians per query, with the
+  % multiple of ours. IVF's first setting under 10% wrong (nprobe 256) is read off the grid:
+  % 131 wrong at 128, 66 at 256.
+  \newcommand{\w}[2]{\result{#1}\enspace\wrongbar{#1}{#2}}
+  \begin{tabular}{@{}l r r l r r l >{\columncolor{oursfill}[\tabcolsep][0pt]}c@{}}
+    \toprule
+    & \multicolumn{3}{c}{\textcolor{hnswred}{\textbf{HNSW}} (FAISS)}
+    & \multicolumn{3}{c}{\textcolor{ivfgray}{\textbf{IVF-Flat}} (FAISS)}
+    & \textbf{Ours: 8-bit scan, certified rescore} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-8}
+    \multicolumn{8}{@{}l}{\textit{Setup}} \\
+    Data and queries & \multicolumn{7}{l}{The same \result{data.rows.n1e6} rows of 1{,}536
+      dimensions and the same \result{data.queries} held-out queries, one query per call} \\
+    Wrong top 10 & \multicolumn{7}{l}{Any of the ten exact nearest neighbors (64-bit, ties
+      within $\tau$) is missing} \\
+    Read per query (median) & \multicolumn{3}{l}{\result{ann.hnsw.default.ndis} to
+      \result{ann.hnsw.max.ndis} vectors} & \multicolumn{3}{l}{\result{ann.ivf.p1.ndis} rows
+      to all} & all \result{real.rows} codes, then \result{real.res.wmed} FP32 rows \\
+    How the search widens & \multicolumn{3}{l}{$\mathit{efSearch}$ 10 to 5{,}120} &
+      \multicolumn{3}{l}{$\mathit{nprobe}$ 1 to 1{,}000} & no setting: the bound sets the window \\
+    Hardware & \multicolumn{6}{l}{One core of an H100 SXM node, one thread, the protocol
+      of~\cite{aumuller2020annbenchmarks}} & one \result{hw.gpu} \\
+    \midrule
+    \multicolumn{8}{@{}l}{\textit{Measured on the \result{real.queries} real queries}} \\[3pt]
+    & \shortstack{setting\\($\mathit{efSearch}$)} & \shortstack{time per query\\ms ($\times$ ours)}
+      & \shortstack{wrong\\of 1{,}000}
+    & \shortstack{setting\\($\mathit{nprobe}$)} & \shortstack{time per query\\ms ($\times$ ours)}
+      & \shortstack{wrong\\of 1{,}000} & \shortstack{time per query\\and result} \\
+    Default setting & 40 & \result{ann.time.ef40.ms} (\result{cmp.ef40.ratio}$\times$)
+      & \w{ann.time.ef40.missq}{hnswred}
+      & 1 & \result{ann.time.np1.ms} (\result{cmp.np1.ratio}$\times$)
+      & \w{ann.time.np1.missq}{ivfgray} & \\
+    Largest within our time & \result{cmp.h14a.ef} & \result{ann.time.ef200.ms}
+      (\result{cmp.ef200.ratio}$\times$) & \w{ann.time.ef200.missq}{hnswred}
+      & \result{cmp.ivf.np} & \result{ann.time.np4.ms} (\result{cmp.np4.ratio}$\times$)
+      & \w{ann.time.np4.missq}{ivfgray} & \\
+    First under 10\% wrong & \result{cmp.u10.ef} & \result{ann.time.ef800.ms}
+      (\result{cmp.ef800.ratio}$\times$) & \w{ann.time.ef800.missq}{hnswred}
+      & 256 & \result{ann.time.np256.ms} (\result{cmp.np256.ratio}$\times$)
+      & \w{ann.time.np256.missq}{ivfgray} & \\
+    Most accurate tried & 5{,}120 & \result{cmp.h14b.hnsw.ms} (\result{cmp.h14b.ratio}$\times$)
+      & \w{ann.time.ef5120.missq}{hnswred}
+      & 1{,}000 & \result{ann.time.np1000.ms} (\result{cmp.np1000.ratio}$\times$)
+      & \w{ann.time.np1000.missq}{ivfgray}
+      & \multirow{-4}{*}{\parbox{1.55in}{\centering\textbf{\result{cmp.tgpu.ms}~ms}
+        ($1\times$)\\[2pt] \textbf{\result{real.res.exactq} of \result{real.queries}
+        exact}\\ in every repetition}} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\textbf{GPU runs.} The scan sweep ran on one node with four H100 SXM GPUs
+(\result{platform.gpu}, host \result{platform.cpu}) on synthetic unit vectors, generated
+once per size from one seeded generator, encoded once outside any timed region and passed to
+all implementations. It covers $N$ from $10^2$ to $3\times10^6$ and the host baseline,
+\code{cpu\_simd\_omp}: a \code{parallel for} over rows with a \code{simd} reduction over
+dimensions, run with 1 and 16 threads bound to the GPU's NUMA node and compiled with the
+same flags as the rest of the code. The device pipelines ran on an
+\result{hw.gpu}, first on synthetic data at $N \in \{10^5, 10^6, 3\times10^6\}$ and then on
+the \result{real.rows}-row real corpus with each of its \result{real.queries} queries.
+The answers of the real runs were checked afterwards against the 64-bit oracle.
+
+\textbf{Statistics.} Each configuration runs untimed once and then at least 30 times. We
+report the median with an order-statistic 95\% interval. Ratios are ratios of medians with
+a percentile-bootstrap interval, shares of queries carry a Wilson interval, and index times
+carry a bootstrap over queries~\cite{hoefler2015scientific}. Each GPU phase has its own
+pair of events in the stream that does the work, and the selection on the device is timed
+as one span.
+
+\textbf{Validation and pre-registration.} No timing was read before all implementations
+had passed against the oracle: a lossless implementation within
+$10^{-6} + d\,u\sum_j\lvert q_j x_j\rvert$ with $u = 2^{-24}$, the 8-bit scan with no
+violation of~\eqref{eq:bound}, the C++ encoder reproducing a reference encoder's codes bit
+for bit, and each pipeline returning the oracle's top $K$. Table~\ref{tab:hypotheses} lists
+the predictions. Each was committed with its threshold before its data existed. Where we
+departed from what we had committed, the text says so.
+
+\textbf{Availability.} The code, the predictions and every results file are in a public
+repository, listed at the end of the paper. Its commit history shows when each prediction
+was committed relative to the data it judges.
+
+% Table I. Thresholds are design facts committed in docs/spec/midterm_predictions.md;
+% verdicts are keys. H9 and H13 are reserved for later work and are not listed.
+\begin{table}[t]
+  \caption{Predictions and Verdicts}
+  \label{tab:hypotheses}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lL{0.68\columnwidth}l@{}}
+    \toprule
+    & Prediction, committed before the data & Verdict \\
+    \midrule
+    H1 & The bytes model gives the scan time at $N \ge 10^5$, and the \code{fp32} to 8-bit
+         kernel ratio nears 4 & \result{h1.verdict} \\
+    H2 & Fed from the host, the GPU never beats 16 host threads & \result{h2.verdict} \\
+    H3 & No violation of~\eqref{eq:bound}, and error RMS within 10\% of $\varepsilon/\sqrt{3}$
+       & \result{h3.verdict} \\
+    H4 & At $10^6$ rows, median $W_{\mathrm{cert}} \le 100K$ and $W_{99} \le 8K$
+       & \result{h4.verdict} \\
+    H5 & Entropy coding gains under $1.3\times$, and SZ3 and SZx stay under $6\times$
+       & \result{h5.verdict} \\
+    H6 & The host pipeline's time equals the sum of its phases within 20\%
+       & \result{h6.verdict} \\
+    H7 & Four GPUs scan four shards at an efficiency of at least 0.8 & \result{h7.verdict} \\
+    \addlinespace
+    H8a & At the default $\mathit{efSearch}$ at least 10\% of queries miss, if recall
+          is at least 0.90 & \result{ann.h8a.verdict} \\
+    H8b & At every $\mathit{efSearch}$ on the grid some query misses & \result{ann.h8b.verdict} \\
+    H8c1 & Within \result{ann.time.pipe.ref}~ms, HNSW misses on at least 1\%
+         & \result{ann.h8c1.verdict} \\
+    H8c2 & Within \result{ann.time.scan.ref}~ms, HNSW misses on at least 5\%
+         & \result{ann.h8c2.verdict} \\
+    \addlinespace
+    H10a & Median $W_{\mathrm{cert}}/K$ at $K = 5, 20, 50$ within 25\% of $K = 10$
+         & \result{rule.h10a.verdict} \\
+    H10b & \eqref{eq:wmodel} within $2\times$ of $W_{\mathrm{cert}}$ for at least 90\% of
+           queries & \result{rule.h10b.verdict} \\
+    \addlinespace
+    H11a & Selection on the device takes at most 0.1~ms & \result{sel.h11a.verdict} \\
+    H11b & The device query takes at most $1.2\times$ the 8-bit scan
+         & \result{sel.h11b.verdict} \\
+    H11c & The host pipeline takes at least $8\times$ the device pipeline
+         & \result{sel.h11c.verdict} \\
+    H12 & Exact top 10 for every real query in every repetition & \result{real.h12.verdict} \\
+    H14a & At the device query's time, HNSW misses on at least 10\%
+         & \result{cmp.h14a.verdict} \\
+    H14b & HNSW at $\mathit{efSearch} = 5{,}120$ takes at least $10\times$ the device query
+         & \result{cmp.h14b.verdict} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
