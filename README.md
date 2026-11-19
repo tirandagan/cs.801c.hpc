@@ -10,20 +10,26 @@ true neighbors. This project measures the alternative: an **exact** scan of ever
 on an NVIDIA H100, made cheaper by an **error-bounded 8-bit code** taken from the SZ compressor. The
 code gives every row a coarse score with a deterministic error bound. Only the rows the bound cannot
 exclude (the *certified window*) are rescored at full precision, so the top ten always equals that
-of a full-precision scan. Every hypothesis was committed to this repository before the data that
-judges it existed, and the commit history shows the order.
+of a full-precision scan. The paper's conclusion: the retrieval step of RAG can return the exact
+top ten for every query, with no misses, faster than the index can approach that accuracy. Every
+hypothesis was committed to this repository before the data that judges it existed, and the commit
+history shows the order.
 
-**The article:** "Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU", for
-the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE BigData 2026. Its latest
-snapshot, [`docs/paper/ieee/draft_2026-10-29.pdf`](docs/paper/ieee/draft_2026-10-29.pdf), predates
-the retitling of 2026-10-30 and carries the earlier title, "Exact Embedding Search With
-Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index". Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier course paper is
-[`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
+**The article:** [`docs/paper/ieee/draft_2026-10-30.pdf`](docs/paper/ieee/draft_2026-10-30.pdf),
+"Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU" (10 pages), the version
+prepared for submission to the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE
+BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier snapshots
+(`draft_2026-10-28.pdf`, `draft_2026-10-29.pdf`) carry the first title, "Exact Embedding Search
+With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index". The earlier
+course paper is [`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
 
-**Status (2026-10-29).** Every measurement job has run. The HNSW timing ran on a dedicated node
-(2026-10-29) and, as a fallback, on a node shared with other jobs (2026-10-27); the dedicated run
-is the one reported, as the rule fixed in advance requires. The paper's numbers are generated from
-the files in `results/`.
+**Status (2026-10-30).** The IWBDR-6 paper is complete. On 30 October it was retitled and revised
+for fit with a workshop whose program committee works on error-bounded compression; the record,
+with the committee research, is
+[`docs/research/2026-10-29_iwbdr_reviewer_objections/`](docs/research/2026-10-29_iwbdr_reviewer_objections/).
+Every measurement job has run. The HNSW timing ran on a dedicated node (2026-10-29) and, as a
+fallback, on a node shared with other jobs (2026-10-27); the dedicated run is the one reported, as
+the rule fixed in advance requires. The paper's numbers are generated from the files in `results/`.
 
 ## Findings
 
@@ -35,7 +41,7 @@ the files in `results/`.
 | The certified window | A median of 31 rows for the top ten, about 3.1 rows per requested answer, nearly constant for K = 5 to 100 and from 10^4 to 10^6 rows; the hardest of 1,000 queries needed 9.4 rows per answer at 10^6 | `VERDICT.md` (H4), `results/offline/window_rule_*` (H10) |
 | The whole exact query on an H100 NVL, selection on the device, real corpus | Median 1.47 ms per query; the exact top ten for 1,000 of 1,000 queries in every one of 30 repetitions; 6.4× faster than selecting on the host | `results/2026-10-28_123615_c4real_h100.csv`, `..._c4ans_h100.csv` |
 | HNSW on one CPU core at the GPU's time per query | At efSearch = 200 (1.07 ms), 20.3% of queries miss; at efSearch = 5,120 HNSW takes 24.1 ms (16.4× the GPU) and 1.8% still miss | `results/2026-10-29_044034_c3*` (dedicated node); `results/2026-10-27_230027_c3b*` (shared node) |
-| GPU scan against a 16-thread CPU scan | With data resident, the FP32 scan on an H100 SXM takes 0.042× the CPU's time at 10^6 rows. Below 10^3 to 10^4 rows the CPU scan is faster | `results/2026-10-15_211139_c1*` |
+| GPU against a 16-thread CPU scan | With data resident, the FP32 scan on an H100 SXM takes 0.042× the CPU's time at 10^6 rows, and the whole 8-bit query, top ten included, is 14× faster than the CPU's 8-bit scan alone (synthetic data). Below 10^3 to 10^4 rows the CPU scan is faster | `results/2026-10-15_211139_c1*`, `results/2026-10-28_123615_c4_h100.csv` |
 | 8-bit against FP32 scan time | 2.35× faster, not the 4× the bytes predict: the 8-bit kernel is not limited by memory bandwidth alone | `c1` files (H1) |
 
 The authoritative numbers are the generated keys in
@@ -200,7 +206,8 @@ results/                   every measured file, one CSV row per timed repetition
   logs/, slurm-*.out       GPU telemetry and the job logs (validation and placement lines)
 data/                      the embedding corpus and third-party tools (not in git)
 docs/
-  paper/ieee/              the IEEE article: source and dated PDF snapshots
+  paper/ieee/              the IEEE article: source, dated PDF snapshots, and backup/ (the
+                           source before the 30 October revisions)
   paper/midterm/           the course paper, its talk script, and the shared results.tex and figures
   spec/                    the specification (v2 with v3 and v4 deltas) and the pre-registered predictions
   literature/              every reference checked at its source, with what it may be cited for
