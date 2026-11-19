@@ -1,0 +1,27 @@
+{
+ "title": "Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU",
+ "venue": "IWBDR-6 (IEEE BigData 2026 workshop)",
+ "literature_cutoff": null,
+ "dimensions": {
+  "originality": 4,
+  "importance": 5,
+  "claims_supported": 6,
+  "soundness": 5,
+  "clarity": 6,
+  "value": 5,
+  "contextualization": 4
+ },
+ "overall_raw": 5.0,
+ "overall": 6.3,
+ "related_work_ids": [
+  "2610.21325",
+  "2610.30697",
+  "2608.28968",
+  "2602.23999",
+  "1706.01449",
+  "2405.12497",
+  "2409.09913",
+  "2308.15136",
+  "2511.16921"
+ ]
+}
