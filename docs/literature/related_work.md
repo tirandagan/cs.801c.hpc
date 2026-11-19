@@ -117,7 +117,7 @@ Swap-in order; each has a BibTeX entry.
 | B3 | `liang2023sz3` | Liang et al., IEEE Trans. Big Data 9(2), 2023 | The SZ3 framework, if the offline comparator is run | VERIFIED [A] |
 | B4 | `zhang2023fzgpu` | Zhang et al., HPDC 2023 | Instructor's GPU pipeline: quantization, bitshuffle, fast encoding | VERIFIED [A] |
 | B5 | `di2019pwrel` | Di et al., IEEE TPDS 30(2), 2019 | Pointwise-relative error bounds, if FP16 is presented that way | VERIFIED [A] |
-| B6 | `lewis2020rag` | Lewis et al., arXiv:2005.11401 (NeurIPS 2020) | Canonical definition of retrieval-augmented generation | VERIFIED [A] |
+| B6 | `lewis2020rag` | Lewis et al., arXiv:2005.11401 (NeurIPS 2020) | Canonical definition of retrieval-augmented generation | VERIFIED [A]; [F] for the opening paragraph of its Section 3 (section 14) |
 | B7 | `harrisNDreduction` | Harris, NVIDIA slide deck, undated | Shared-memory tree reduction and its optimization ladder | VERIFIED [F] |
 | B8 | `xiang2019ipr` | Xiang, Tang, Yang, SIGIR 2019 | Exact inner-product retrieval on CPU-GPU with norm-bound pruning | VERIFIED [F] |
 | B9 | `xiang2021gaips` | Xiang et al., SIGIR 2021 | GPU inner-product search with bound-based pruning | VERIFIED [A]; body not read |
@@ -132,7 +132,8 @@ Shortlist and bench entries only. Quotations are verbatim from the source named 
 ### Retrieval and exact scoring
 
 - **`lewis2020rag`** P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,"
-  arXiv:2005.11401 ("Accepted at NeurIPS 2020" per the arXiv record). VERIFIED [A]. A seq2seq generator with "a
+  arXiv:2005.11401 ("Accepted at NeurIPS 2020" per the arXiv record). VERIFIED [A]; raised to [F] for the opening
+  paragraph of its Section 3 on 2026-11-19 (section 14). A seq2seq generator with "a
   dense vector index of Wikipedia, accessed with a pre-trained neural retriever." *Relation:* defines the pipeline.
 - **`quinn2025accelerating`** D. Quinn et al., "Accelerating Retrieval-Augmented Generation," ASPLOS '25, pp. 15-32,
   doi:10.1145/3669940.3707264. VERIFIED [A], via arXiv:2412.15246. "an exact retrieval model can send a smaller but
@@ -660,3 +661,47 @@ opened on 2026-10-30 and its title, authors, venue, year and pages match.
   Framework for Scientific Data," *Proc. PACT 2020*, ACM, pp. 3–15, doi:10.1145/3410463.3414624.
   VERIFIED [M], as in section 7; the record was opened again here. *Cite for:* existence and topic, an SZ
   compressor that runs on the GPU. *Not for:* any number or design detail.
+
+## 14. FAISS, and the index of the first RAG system (2026-11-19)
+
+Opened for the camera-ready motivation of the IWBDR-6 paper (Task 013). Reviewer 1 asked that FAISS be
+explained, and the author asked for its place in retrieval-augmented generation. Two pages were fetched
+on 2026-11-19 and one PDF page was read directly.
+
+- **FAISS README** (no BibTeX entry; a footnote if it is used, as with the pgvector README of section 8).
+  facebookresearch/faiss, `README.md` on branch `main`, fetched 2026-11-19 from
+  https://raw.githubusercontent.com/facebookresearch/faiss/main/README.md. No tag or commit hash was
+  recorded. VERIFIED [F] for the sentences quoted: "Faiss is a library for efficient similarity search and
+  clustering of dense vectors." "It is developed primarily at Meta's Fundamental AI Research group." "Some
+  index types are simple baselines, such as exact search." "Other methods, like HNSW and NSG add an
+  indexing structure on top of the raw vectors to make searching more efficient." "Some of the most useful
+  algorithms are implemented on the GPU." "Faiss is MIT-licensed". *Cite for:* what FAISS is, who develops
+  it, that it holds exact search beside its indexes, and that it runs on processors and on GPUs. *Not for:*
+  how widely it is used, and no speed claim (its own is dated "as of March 2017").
+- **`douze2026faiss`** The abstract was read again on the arXiv record (arXiv:2401.08281, v4 of 23 Oct
+  2025). Still VERIFIED [A]. "The Faiss library is dedicated to vector similarity search, a core
+  functionality of vector databases." "Faiss is a toolkit of indexing methods and related primitives used
+  to search, cluster, compress and transform vectors." *Cite for:* FAISS as software, with
+  `johnson2021billion`.
+- **`lewis2020rag`** Raised to VERIFIED [F] for the opening paragraph of Section 3 ("Experiments"), read
+  on page 4 of the arXiv PDF: "Each Wikipedia article is split into disjoint 100-word chunks, to make a
+  total of 21M documents. We use the document encoder to compute an embedding for each document, and build
+  a single MIPS index using FAISS [23] with a Hierarchical Navigable Small World approximation for fast
+  retrieval [37]. During training, we retrieve the top k documents for each query. We consider k ∈ {5, 10}
+  for training and set k for test time using dev data." Its reference [23] is `johnson2021billion` in its
+  arXiv form and [37] is `malkov2020hnsw`. The rest of the body stays at [A]. *Cite for:* that the system
+  which introduced RAG retrieved from a FAISS index with an HNSW approximation over 21 million passages.
+  *Not for:* any loss of accuracy from the approximation. The paper reports none and does not compare its
+  index with exact search. Appendix C's memory figures (about 100 GB, 36 GB compressed) were seen only in
+  the ar5iv rendering and are not to be quoted before the PDF is read.
+
+**Wording rules that follow**
+
+- "FAISS is an open-source library for similarity search over vectors, developed mainly by Meta's AI
+  research group" is supported by the README. In the paper the sentence cites `douze2026faiss` or
+  `johnson2021billion`, since the README has no BibTeX entry.
+- "The paper that introduced RAG retrieved its passages from a FAISS graph index" cites `lewis2020rag`.
+  No sentence says that RAG systems in general use FAISS, and none gives a share of systems that search a
+  graph.
+- The rule of section 8 stands: the measured index is FAISS's at pgvector's parameter values, and no
+  sentence says what pgvector returns.

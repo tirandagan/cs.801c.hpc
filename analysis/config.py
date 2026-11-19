@@ -385,3 +385,10 @@ WINDOW_RULE_H10_KS: Final[tuple[int, ...]] = (5, 20, 50)
 WINDOW_RULE_H10_SPREAD: Final = 0.25
 WINDOW_RULE_H10_FACTOR: Final = 2.0
 WINDOW_RULE_H10_SHARE: Final = 0.90
+# Fixed fetch sizes set beside the certified window (Task 013), in tenths of K:
+# 10 is K itself (the 8-bit ranking with no rescore margin), 11 is 1.1 K and 12
+# is 1.2 K, each rounded up to whole rows, so that an over-fetch always adds at
+# least one row (1.2 K is 2 rows at K = 1, where rounding to the nearest row
+# would add none). Derived from the recorded per-query file; no prediction is
+# registered on them.
+FIXED_FETCH_TENTHS: Final[tuple[int, ...]] = (10, 11, 12)

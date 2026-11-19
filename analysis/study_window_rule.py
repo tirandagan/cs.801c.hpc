@@ -248,6 +248,53 @@ def summary_value(summary: pd.DataFrame, family: str, k: int, column: str) -> fl
     return float(rows[column].to_numpy(dtype=np.float64)[0])
 
 
+def read_per_query(nominal_rows: int) -> pd.DataFrame:
+    """The per-query file of one corpus size, as run() wrote it."""
+    path = per_query_path(nominal_rows)
+    frame = pd.read_csv(path)
+    expected = {"family", "query", "k", "w_cert", "w_needed", "cert_ok"}
+    missing = expected - set(frame.columns)
+    if missing:
+        raise KeyError(
+            f"{path}: expected columns {sorted(expected)}, missing {sorted(missing)}, "
+            f"found {list(frame.columns)}"
+        )
+    return frame
+
+
+@dataclass(frozen=True, slots=True)
+class FixedFetch:
+    """What fetching a fixed number of rows by coarse score returns at one K."""
+
+    k: int
+    queries: int
+    rows: dict[int, int]  # by tenths of K: the rows fetched
+    exact: dict[int, int]  # by tenths of K: queries whose exact top K is fetched
+    needed_max: int  # the largest fetch any query needed
+    certified: int  # queries whose certified window holds the exact top K
+
+
+def fixed_fetch(per_query: pd.DataFrame, family: str, k: int) -> FixedFetch:
+    """Fixed fetch sizes beside the certificate (Task 013). ``w_needed`` is the
+    number of rows, in coarse order, down to the last member of the exact top K,
+    so a fetch of that many rows or more returns the exact top K after rescoring."""
+    group = per_query[(per_query["family"] == family) & (per_query["k"] == k)]
+    if group.empty:
+        raise ValueError(f"no per-query rows for {family} K={k}")
+    if group["query"].duplicated().any():
+        raise ValueError(f"{family} K={k}: a query appears more than once")
+    needed = group["w_needed"].to_numpy(dtype=np.int64)
+    rows = {tenths: -(-tenths * k // 10) for tenths in config.FIXED_FETCH_TENTHS}
+    return FixedFetch(
+        k=k,
+        queries=int(needed.size),
+        rows=rows,
+        exact={tenths: int((needed <= size).sum()) for tenths, size in rows.items()},
+        needed_max=int(needed.max()),
+        certified=int(group["cert_ok"].to_numpy(dtype=np.int64).sum()),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class H10:
     """H10 on the global code at 10^6 (predictions file, section 4)."""

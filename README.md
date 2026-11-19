@@ -134,7 +134,7 @@ uv run --project analysis python -m analysis.data_real --rows 1000000
 **Papers.** TeX Live with `latexmk`, `pdflatex` and `bibtex`.
 
 ```bash
-make -C docs/paper/ieee pdf           # docs/paper/ieee/exact_embedding_search_8bit_gpu.pdf
+make -C docs/paper/ieee pdf           # docs/paper/ieee/certified_rescore_windows_8bit_gpu_camera_ready-2026-11-19.pdf
 make -C docs/paper/midterm pdf
 ```
 

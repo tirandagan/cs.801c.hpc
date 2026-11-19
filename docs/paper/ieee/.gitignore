@@ -1,6 +1,7 @@
 # LaTeX build products of docs/paper/ieee.
 # Tracked on purpose: refs.bib, bstctl.bib, the sections and the dated snapshots
 # draft_YYYY-MM-DD.pdf, which are the copies of the article linked from the README.
+/certified_rescore_windows_8bit_gpu_camera_ready-2026-11-19.pdf
 /exact_embedding_search_8bit_gpu.pdf
 *.aux
 *.bbl

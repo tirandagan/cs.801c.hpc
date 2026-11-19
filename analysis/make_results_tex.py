@@ -57,6 +57,7 @@ from .c4_results import (
     N_TAGS,
     SCAN_TAGS,
     ArmTime,
+    arm_phase_median,
     arm_time,
     calibration_median,
     h11,
@@ -124,6 +125,15 @@ H5_LOSSLESS_GAIN: Final = 1.3  # entropy gain and bitshuffle + zstd below 1.3
 H5_SZ_RATIO: Final = 6.0  # SZ3 and SZx below 6x over FP32
 
 NO_VALUE: Final = "none"
+
+# What each arm of job C4's real-data part keeps in GPU memory, in bytes per corpus
+# row: the 8-bit codes, the fp32 vectors, or both (src/main.cpp, the --impl list).
+REAL_GPU_BYTES_PER_ROW: Final[Mapping[str, int]] = {
+    "two_stage": config.DIMS,
+    "two_stage_gpu": config.DIMS,
+    "two_stage_gpu_res": config.DIMS + FP32_BYTES_PER_VECTOR,
+    "gpu_warp_topk": FP32_BYTES_PER_VECTOR,
+}
 
 # H8's verdicts as a table cell and as the end of a sentence ("H8 (a) holds").
 # "invalid" is registered: below the recall floor the clause is void
@@ -555,6 +565,13 @@ def add_ann_keys(out: Definitions, inputs: Inputs) -> list[str]:
     out.add("ann.hnsw.max.recall", tex_fixed(top.number("recall_tol"), 3))
     out.add("ann.hnsw.max.missq", tex_count(top.number("miss_queries_tol")))
     out.add("ann.hnsw.max.ndis", tex_median(top.number("vectors_read_median")))
+    # Task 013: build A at every search effort of the grid, for the accuracy table.
+    for effort in config.ANN_HNSW_EF_SEARCH:
+        row = hnsw["A"].one(effort=effort)
+        prefix = f"ann.grid.ef{effort}"
+        out.add(f"{prefix}.recall", tex_fixed(row.number("recall_tol"), 3))
+        out.add(f"{prefix}.missq", tex_count(row.number("miss_queries_tol")))
+        out.add(f"{prefix}.read", tex_median(row.number("vectors_read_median")))
 
     notes: list[str] = []
     reached = [
@@ -921,6 +938,21 @@ def add_part_one_keys(out: Definitions, run: Run) -> list[str]:
     ]
 
 
+def add_read_rate_keys(out: Definitions, run: C4Run) -> None:
+    """scan8.readrate.*: the rate at which the 8-bit scan kernel read its codes at
+    10^6 rows in part 1, to the nearest 10 GB/s, and its share of the read bandwidth
+    the same job calibrated (Task 013: the kernel was not profiled)."""
+    if run.synthetic is None:
+        return
+    n = config.C4_H11_N
+    scan = part_one(run.synthetic)[("scan8", n)]
+    rate = n * config.DIMS / (1e-3 * scan.time.median)  # bytes per second
+    out.add("scan8.readrate.gbs", tex_count(round(1e-9 * rate, -1)))
+    if run.calibration is not None:
+        calibrated = calibration_median(run.calibration, "B_read_int8")
+        out.add("scan8.readrate.share", tex_percent(rate / calibrated, 0))
+
+
 def add_h12_keys(out: Definitions, result: H12, judging: str | None) -> list[str]:
     """real.h12.* and, for the judging run, each arm's exact and unstable queries."""
     add_verdict(out, "real.h12", result.verdict)
@@ -976,6 +1008,13 @@ def add_part_two_keys(out: Definitions, real: RealRun) -> dict[str, ArmTime]:
         if impl != "gpu_warp_topk":
             out.add(f"{tag}.wmax", tex_count(arm.window_max))
             out.add(f"{tag}.wmed", tex_median(arm.window_median))
+        # Task 013: what the arm holds on the GPU, its scan, and its second pass.
+        held = 1e-9 * real.n * REAL_GPU_BYTES_PER_ROW[impl]
+        out.add(f"{tag}.gpu.gb", tex_significant(held, 3))
+        out.add(f"{tag}.scan.ms", tex_ms(arm_phase_median(real, impl, "kernel1_ms")))
+        rescore = arm_phase_median(real, impl, "rescore_ms")
+        if rescore > 0.0:
+            out.add(f"{tag}.rescore.ms", tex_significant(rescore, 2))
     speedup = real_speedup(arms["two_stage"], arms["two_stage_gpu_res"])
     out.add("real.speedup", tex_significant(speedup.value, 3))
     out.add("real.speedup.lo", tex_significant(speedup.lower, 3))
@@ -1167,6 +1206,7 @@ def add_c4_keys(out: Definitions, results_dir: Path) -> list[str]:
             out.add("real.encode.s", tex_significant(float(encoded), 2))
     add_hardware_keys(out, run, notes)
     notes += add_part_one_keys(out, run.synthetic)
+    add_read_rate_keys(out, run)
     arms = add_part_two_keys(out, run.real)
     index = judging_index_timing(results_dir)
     if index.run is not None:
@@ -1211,6 +1251,17 @@ def add_rule_keys(out: Definitions) -> list[str]:
             out.add(f"{prefix}.model", tex_percent(got["model_within_factor"], 1))
             if k == 10 and got["ratio_max"] > worst[0]:
                 worst = (got["ratio_max"], round(got["w_cert_max"]), n)
+    # Task 013: the range over K of the median rows per requested answer at 10^6.
+    per_answer = [
+        window_rule.summary_value(
+            window_rule.read_summary(largest), "global", k, "ratio_median"
+        )
+        for k in config.WINDOW_RULE_KS
+    ]
+    out.add("rule.n1e6.ratio.min", tex_fixed(min(per_answer), 1))
+    out.add("rule.n1e6.ratio.max", tex_fixed(max(per_answer), 1))
+    out.add("rule.k.min", tex_count(min(config.WINDOW_RULE_KS)))
+    out.add("rule.k.max", tex_count(max(config.WINDOW_RULE_KS)))
     out.add("rule.worst.k10.ratio", tex_significant(worst[0], 3))
     out.add("rule.worst.k10.rows", tex_count(worst[1]))
     out.add("rule.worst.k10.n", tex_count(worst[2]))
@@ -1242,6 +1293,34 @@ def add_rule_keys(out: Definitions) -> list[str]:
         f"{'holds' if result.holds_a else 'refuted'}, (b) "
         f"{'holds' if result.holds_b else 'refuted'} ({result.share:.1%} within "
         f"a factor of {config.WINDOW_RULE_H10_FACTOR:g})"
+    ]
+
+
+def add_fetch_keys(out: Definitions) -> list[str]:
+    """fetch.*: fixed fetch sizes beside the certified window (Task 013), from the
+    recorded per-query file of the window rule at 10^6. For each K: the queries
+    whose exact top K lies in the first K, 1.1 K and 1.2 K rows by coarse score,
+    the largest fetch any query needed, and the queries the certificate covers."""
+    largest = config.OFFLINE_CORPUS_ROWS[-1]
+    path = window_rule.per_query_path(largest)
+    if not path.exists():
+        return [f"fetch.* keys left out: no {shown_path(path)}"]
+    per_query = window_rule.read_per_query(largest)
+    tag = SIZE_TAGS[largest]
+    shown: list[str] = []
+    for k in config.WINDOW_RULE_KS:
+        got = window_rule.fixed_fetch(per_query, "global", k)
+        prefix = f"fetch.{tag}.k{k}"
+        for tenths in config.FIXED_FETCH_TENTHS:
+            out.add(f"{prefix}.f{tenths}", tex_count(got.exact[tenths]))
+            out.add(f"{prefix}.f{tenths}.rows", tex_count(got.rows[tenths]))
+        out.add(f"{prefix}.needed", tex_count(got.needed_max))
+        out.add(f"{prefix}.certok", tex_count(got.certified))
+        counts = "/".join(str(got.exact[t]) for t in config.FIXED_FETCH_TENTHS)
+        shown.append(f"K={k}: {counts}, needed {got.needed_max}")
+    return [
+        f"fetch.* from {shown_path(path)} (exact at K, 1.1 K, 1.2 K rows of "
+        f"{got.queries} queries): " + "; ".join(shown)
     ]
 
 
@@ -1334,6 +1413,7 @@ def build(inputs: Inputs, gpu: Sources) -> tuple[Definitions, list[str]]:
     notes += add_ann_time_keys(out, inputs, gpu.results_dir)
     notes += add_c4_keys(out, gpu.results_dir)
     notes += add_rule_keys(out)
+    notes += add_fetch_keys(out)
     notes += gpu_keys.add_gpu_keys(out, gpu)
     notes += add_rows_keys(out, gpu)
     notes += add_window_check_keys(out)

@@ -194,6 +194,18 @@ def arm_time(real: RealRun, impl: str) -> ArmTime:
     )
 
 
+def arm_phase_median(real: RealRun, impl: str, column: str) -> float:
+    """The median of one phase column over every query and repetition of an arm."""
+    mine = real.times[real.times["impl"].astype(str) == impl]
+    if mine.empty:
+        raise ValueError(f"{real.path.name} holds no rows of {impl}")
+    if column not in mine.columns:
+        raise KeyError(
+            f"{real.path.name}: no column {column!r}; found {list(mine.columns)}"
+        )
+    return float(np.median(mine[column].to_numpy(dtype=np.float64)))
+
+
 def real_speedup(host: ArmTime, res: ArmTime) -> Ratio:
     """The frozen two_stage over two_stage_gpu_res on the real queries (reported),
     each side's queries resampled on their own."""
