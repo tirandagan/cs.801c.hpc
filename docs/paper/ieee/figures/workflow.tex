@@ -37,21 +37,21 @@
 \foreach \i in {1,...,5}
   \node[stage] (s\i) at ({(\i-1)*\pitch}, 0) {};
 \node[bar, fill=fp,    anchor=north] at (s1.north) {1\enspace Stored embeddings};
-\node[bar, fill=eight, anchor=north] at (s2.north) {2\enspace 8-bit SZ code};
+\node[bar, fill=eight, anchor=north] at (s2.north) {2\enspace 8-bit code};
 \node[bar, fill=eight, anchor=north] at (s3.north) {3\enspace Scan every row};
 \node[bar, fill=eight, anchor=north] at (s4.north) {4\enspace Certified window};
 \node[bar, fill=fp,    anchor=north] at (s5.north) {5\enspace Exact rescore};
 
 % 1. Stored embeddings ---------------------------------------------------------------------
 \node[body] at ($(s1.north west)+(5pt,-0.72cm)$) {%
-  \stat{\result{data.rows.n1e6} passages, each a vector of 1{,}536 FP32 values}\\[3pt]
+  \stat{\result{data.rows.n1e6} passages, each a vector of 1{,}536 \texttt{fp32} values}\\[3pt]
   {\smp\begin{tabular}{@{}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{4pt}}>{\ttfamily}r@{\hspace{3pt}}l@{}}
     \samplerow{\wfRowATitle}{\wfRowAFpCells}
     \samplerow{\wfRowBTitle}{\wfRowBFpCells}
     \samplerow{\wfRowCTitle}{\wfRowCFpCells}
   \end{tabular}}};
 \node[foot] at ($(s1.south)+(0,0.5pt)$) {\stat{6{,}144 bytes per row\\
-  \textbf{6.14 GB} for the corpus}};
+  \textbf{\result{real.topk.gpu.gb} GB}, kept in host memory}};
 
 % 2. 8-bit code ------------------------------------------------------------------------------
 \node[body] at ($(s2.north west)+(5pt,-0.72cm)$) {%
@@ -64,7 +64,7 @@
     \samplerow{\wfRowBTitle}{\wfRowBCodeCells}
     \samplerow{\wfRowCTitle}{\wfRowCCodeCells}
   \end{tabular}}};
-\node[foot] at ($(s2.south)+(0,0.5pt)$) {\stat{1{,}536 bytes per row: \textbf{1.53 GB},
+\node[foot] at ($(s2.south)+(0,0.5pt)$) {\stat{1{,}536 bytes per row: \textbf{\result{real.pcie.gpu.gb} GB},
   ratio \result{red.b8.ratio}, \textbf{75\% fewer bytes}. Rare out-of-range values
   (\result{h4.exceptions.n1e6} rows) go to a side list}};
 
@@ -75,8 +75,8 @@
   \stat{The coarse score of every row is within}\\[2pt]
   $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[2pt]
   \stat{of its exact score. For the sample query below, $\delta = \wfBound$.}};
-\node[foot] at ($(s3.south)+(0,0.5pt)$) {\stat{Reads 1.53 GB, not 6.14 GB:
-  \result{data.rows.n1e6} scores in \textbf{\result{sel.scan8.n1e6.ms}\,ms}$^{*}$}};
+\node[foot] at ($(s3.south)+(0,0.5pt)$) {\stat{Reads \result{real.pcie.gpu.gb} GB, not \result{real.topk.gpu.gb} GB:
+  \result{data.rows.n1e6} scores in \textbf{\result{real.pcie.scan.ms}\,ms}}};
 
 % 4. Certified window ----------------------------------------------------------------------
 \node[body] at ($(s4.north west)+(5pt,-0.72cm)$) {%
@@ -110,19 +110,19 @@
   \stat{Sample query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass: the ten
   dots and \the\numexpr\wfWindow-10\relax{} more in the band.}};
 \node[foot] at ($(s4.south)+(0,0.5pt)$) {\stat{On the GPU in
-  \textbf{\result{sel.h11a.ms}\,ms}$^{*}$. Over \result{real.queries} queries: median
-  \result{real.res.wmed} rows, largest \result{real.res.wmax}}};
+  \textbf{\result{real.pcie.select.ms}\,ms}. Over \result{real.queries} queries: median
+  \result{real.pcie.wmed} rows, largest \result{real.pcie.wmax}}};
 
 % 5. Exact rescore -------------------------------------------------------------------------
 \node[body] at ($(s5.north west)+(5pt,-0.72cm)$) {%
-  \stat{Read the \wfWindow{} window rows in FP32, 6{,}144 bytes each, and score them
-  exactly.}\\[4pt]
+  \stat{Read the \wfWindow{} window rows in \texttt{fp32} from host memory, 6{,}144
+  bytes each, and score them exactly.}\\[4pt]
   \stat{Return the best 10 row IDs and their exact scores to the host.}\\[4pt]
-  \stat{They are the ten rows a full FP32 scan of all \result{data.rows.n1e6} rows
+  \stat{They are the ten rows a full \texttt{fp32} scan of all \result{data.rows.n1e6} rows
   returns: the certificate guarantees it.}};
-\node[foot] at ($(s5.south)+(0,0.5pt)$) {\stat{Whole query on an \result{hw.gpu}:
-  \textbf{\result{real.res.ms}\,ms} median. Exact top 10 for \result{real.res.exactq} of
-  \result{real.queries} real queries}};
+\node[foot] at ($(s5.south)+(0,0.5pt)$) {\stat{Whole query on one \result{hw.gpu}:
+  \textbf{\result{real.pcie.ms}\,ms} median, this step \result{real.pcie.rescore.ms}\,ms.
+  Exact top 10 for \result{real.pcie.exactq} of \result{real.queries} real queries}};
 
 % ---- flow between the stages, with what crosses each step -------------------------------
 \foreach \a/\b in {1/2,2/3,3/4,4/5}
@@ -130,7 +130,7 @@
 \path (s1.north east) -- (s2.north west) node[midway, lane, above=3pt]
   {encode once};
 \path (s2.north east) -- (s3.north west) node[midway, lane, above=3pt]
-  {the 1.53 GB of codes stay in GPU memory};
+  {only the \result{real.pcie.gpu.gb} GB of codes are in GPU memory};
 \path (s3.north east) -- (s4.north west) node[midway, lane, above=3pt]
   {\result{data.rows.n1e6} coarse scores never leave the GPU};
 \path (s4.north east) -- (s5.north west) node[midway, lane, above=3pt]
@@ -141,7 +141,7 @@
   at ($(s1.south west)+(0,-0.45cm)$)
   {\fontsize{7.0}{8.4}\selectfont\textbf{Sample query} (a held-out passage):
    \textit{\wfQueryTitle}. The exact top 10 returned to the host, with each row's exact
-   FP32 score and its coarse score from the 8-bit codes:};
+   \texttt{fp32} score and its coarse score from the 8-bit codes:};
 \newcommand{\toptable}[1]{%
   \fontsize{6.4}{7.8}\selectfont
   \begin{tabular}{@{}r@{\hspace{5pt}}p{4.75cm}@{\hspace{6pt}}r@{\hspace{9pt}}r@{}}
@@ -166,11 +166,11 @@
     10 & \textit{\wfTopJTitle} & \wfTopJExact & \wfTopJCoarse \\}};
 \node[anchor=north west, inner sep=0pt, text width=17.6cm, align=left,
       font=\fontsize{6.0}{7.2}\selectfont, color=muted] at ($(tabA.south west)+(0,-5pt)$)
-  {Colors follow the precision of the data each step handles: \textcolor{fp}{blue} for FP32, \textcolor{eight!85!black}{orange} for the 8-bit codes and the coarse scores computed from them.
+  {Colors follow the precision of the data each step handles: \textcolor{fp}{blue} for \texttt{fp32}, \textcolor{eight!85!black}{orange} for the 8-bit codes and the coarse scores computed from them.
    For this query the coarse scores already rank the ten in the exact order. Over
    \result{real.queries} queries the 8-bit scan alone returns a wrong top 10 for
    \result{ann.scan8.missq}, and rescoring the window corrects every one.
-   $^{*}$\,Scan and selection: medians on synthetic data at $10^6$ rows. Whole query:
-   median over the real queries. All times on an \result{hw.gpu}.};
+   All times are medians over the real queries on one \result{hw.gpu}, for the pipeline
+   that keeps only the codes on the GPU and reads the window's rows from host memory.};
 \end{tikzpicture}
 \end{document}

@@ -1,18 +1,24 @@
 % refs.bib -- bibliography of the IWBDR-6 paper (Task 010). A copy of docs/paper/midterm/refs.bib
-% as it stood on 2026-10-28, plus three entries at the end: anthropic2026opus (the AI system used
-% for this paper) and aumuller2020annbenchmarks and annbenchmarks2025repo (VERIFIED 2026-10-28,
-% related_work.md section 12). On 2026-10-30 anthropic2026claude was retitled to name both
-% models and anthropic2026opus left uncited (one AI reference, author's request). On 2026-10-28 the notes of dbpedia-entities-openai-1M,
+% as it stood on 2026-10-28, plus two entries at the end, aumuller2020annbenchmarks and
+% annbenchmarks2025repo (VERIFIED 2026-10-28, related_work.md section 12). On 2026-10-28 the
+% notes of dbpedia-entities-openai-1M,
 % qdrant2024dbpedia and xiao2026spherical were shortened to fit the page limit; the
-% source entries are unchanged. The midterm copy's own header follows.
+% source entries are unchanged. On 2026-11-19 (Task 013, Phase 4) four entries were added at
+% the end (douze2026faiss, leto2024optimal, barnett2024seven, zhang2018highrecall), the venue
+% names of the cited entries were abbreviated as the IEEE Reference Guide prescribes (Proc.,
+% Int., Conf., Symp., Trans.), and the url field was dropped from four entries that already
+% carry an arXiv number or full proceedings details (lewis2020rag, das2026gpuretrieval,
+% xiao2026spherical, weber1998vafile) and the workshop note from xiao2026spherical, all to
+% fit the page limit. Titles, authors, years,
+% pages and DOIs are unchanged, and docs/literature/verified_refs.bib keeps the full names
+% and URLs. The midterm copy's own header follows.
 %
 % (midterm header) refs.bib -- bibliography of the midterm paper (Task 006, Phase 1, Task 1.2).
 %
 % This file is a copy of docs/literature/verified_refs.bib as it stood on 2026-10-04,
-% with ONE addition: the entry for the AI system, at the end of the file. Everything between
-% this header and that entry is the source file, byte for byte; its own header follows and
-% describes the source (so its line "No entry for the AI system" is about the source, not
-% about this copy). To change a reference, change the source and its dossier
+% with ONE addition at the end of the file: the reference that the Acknowledgment cites.
+% Everything between this header and that entry is the source file; its own header follows
+% and describes the source. To change a reference, change the source and its dossier
 % (docs/literature/related_work.md) first, then copy again. Cite only entries the
 % dossier marks VERIFIED, and only for what their read depth supports.
 %
@@ -34,7 +40,6 @@
 % - `eprint` is present only where the arXiv twin was opened in the same pass.
 % - Pages given as 1--N (hoefler2015scientific, gao2024rabitq, gao2025extrabitq) are what Crossref
 %   returns for article-numbered ACM papers; Crossref returned no article number.
-% - The source file has no entry for the AI system the syllabus requires; this copy adds one.
 % - IEEEtran.bst lower-cases the first letter of a `note`; leading acronyms are braced for that reason.
 % - harrisNDreduction breaks the firstauthorYEARkeyword pattern because the deck carries no date.
 
@@ -59,23 +64,21 @@
   archivePrefix = {arXiv},
   primaryClass = {cs.AI},
   howpublished = {arXiv preprint arXiv:2608.28968},
-  url          = {https://arxiv.org/abs/2608.28968},
 }
 
 @inproceedings{weber1998vafile,
   author       = {Weber, Roger and Schek, Hans-J. and Blott, Stephen},
   title        = {{A Quantitative Analysis and Performance Study for Similarity-Search Methods in High-Dimensional Spaces}},
-  booktitle    = {Proceedings of the 24th VLDB Conference},
+  booktitle    = {Proc. 24th VLDB Conf.},
   address      = {New York, USA},
   pages        = {194--205},
   year         = {1998},
-  url          = {https://www.vldb.org/conf/1998/p194.pdf},
 }
 
 @inproceedings{li2017fexipro,
   author       = {Li, Hui and Chan, Tsz Nam and Yiu, Man Lung and Mamoulis, Nikos},
   title        = {{FEXIPRO: Fast and Exact Inner Product Retrieval in Recommender Systems}},
-  booktitle    = {Proceedings of the 2017 ACM International Conference on Management of Data},
+  booktitle    = {Proc. 2017 ACM Int. Conf. Manage. Data (SIGMOD)},
   pages        = {835--850},
   publisher    = {ACM},
   year         = {2017},
@@ -85,7 +88,7 @@
 @inproceedings{tao2017sz,
   author       = {Tao, Dingwen and Di, Sheng and Chen, Zizhong and Cappello, Franck},
   title        = {{Significantly Improving Lossy Compression for Scientific Data Sets Based on Multidimensional Prediction and Error-Controlled Quantization}},
-  booktitle    = {2017 IEEE International Parallel and Distributed Processing Symposium (IPDPS)},
+  booktitle    = {Proc. IEEE Int. Parallel Distrib. Process. Symp. (IPDPS)},
   pages        = {1129--1139},
   publisher    = {IEEE},
   year         = {2017},
@@ -97,7 +100,7 @@
 @inproceedings{yu2022szx,
   author       = {Yu, Xiaodong and Di, Sheng and Zhao, Kai and Tian, Jiannan and Tao, Dingwen and Liang, Xin and Cappello, Franck},
   title        = {{Ultrafast Error-bounded Lossy Compression for Scientific Datasets}},
-  booktitle    = {Proceedings of the 31st International Symposium on High-Performance Parallel and Distributed Computing},
+  booktitle    = {Proc. 31st Int. Symp. High-Perform. Parallel Distrib. Comput. (HPDC)},
   pages        = {159--171},
   publisher    = {ACM},
   year         = {2022},
@@ -125,14 +128,12 @@
   archivePrefix = {arXiv},
   primaryClass = {cs.LG},
   howpublished = {arXiv preprint arXiv:2602.00079},
-  url          = {https://arxiv.org/abs/2602.00079},
-  note         = {{ICLR} 2026 Workshop on Geometry-grounded Representation Learning and Generative Modeling},
 }
 
 @article{gao2024rabitq,
   author       = {Gao, Jianyang and Long, Cheng},
   title        = {{RaBitQ: Quantizing High-Dimensional Vectors with a Theoretical Error Bound for Approximate Nearest Neighbor Search}},
-  journal      = {Proceedings of the ACM on Management of Data},
+  journal      = {Proc. ACM Manage. Data},
   volume       = {2},
   number       = {3},
   pages        = {1--27},
@@ -169,7 +170,7 @@
 @article{johnson2021billion,
   author       = {Johnson, Jeff and Douze, Matthijs and J{\'e}gou, Herv{\'e}},
   title        = {{Billion-Scale Similarity Search with GPUs}},
-  journal      = {IEEE Transactions on Big Data},
+  journal      = {IEEE Trans. Big Data},
   volume       = {7},
   number       = {3},
   pages        = {535--547},
@@ -202,7 +203,7 @@
 @inproceedings{hoefler2015scientific,
   author       = {Hoefler, Torsten and Belli, Roberto},
   title        = {{Scientific benchmarking of parallel computing systems: twelve ways to tell the masses when reporting performance results}},
-  booktitle    = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis},
+  booktitle    = {Proc. Int. Conf. High Perform. Comput., Netw., Storage Anal.},
   pages        = {1--12},
   publisher    = {ACM},
   year         = {2015},
@@ -249,7 +250,7 @@
 @article{gao2025extrabitq,
   author       = {Gao, Jianyang and Gou, Yutong and Xu, Yuexuan and Yang, Yongyi and Long, Cheng and Wong, Raymond Chi-Wing},
   title        = {{Practical and Asymptotically Optimal Quantization of High-Dimensional Vectors in Euclidean Space for Approximate Nearest Neighbor Search}},
-  journal      = {Proceedings of the ACM on Management of Data},
+  journal      = {Proc. ACM Manage. Data},
   volume       = {3},
   number       = {3},
   pages        = {1--26},
@@ -262,7 +263,7 @@
 @inproceedings{di2016sz,
   author       = {Di, Sheng and Cappello, Franck},
   title        = {{Fast Error-Bounded Lossy HPC Data Compression with SZ}},
-  booktitle    = {2016 IEEE International Parallel and Distributed Processing Symposium (IPDPS)},
+  booktitle    = {Proc. IEEE Int. Parallel Distrib. Process. Symp. (IPDPS)},
   pages        = {730--739},
   publisher    = {IEEE},
   year         = {2016},
@@ -272,7 +273,7 @@
 @article{liang2023sz3,
   author       = {Liang, Xin and Zhao, Kai and Di, Sheng and Li, Sihuan and Underwood, Robert and Gok, Ali M. and Tian, Jiannan and Deng, Junjing and Calhoun, Jon C. and Tao, Dingwen and Chen, Zizhong and Cappello, Franck},
   title        = {{SZ3: A Modular Framework for Composing Prediction-Based Error-Bounded Lossy Compressors}},
-  journal      = {IEEE Transactions on Big Data},
+  journal      = {IEEE Trans. Big Data},
   volume       = {9},
   number       = {2},
   pages        = {485--498},
@@ -283,7 +284,7 @@
 @inproceedings{zhang2023fzgpu,
   author       = {Zhang, Boyuan and Tian, Jiannan and Di, Sheng and Yu, Xiaodong and Feng, Yunhe and Liang, Xin and Tao, Dingwen and Cappello, Franck},
   title        = {{FZ-GPU: A Fast and High-Ratio Lossy Compressor for Scientific Computing Applications on GPUs}},
-  booktitle    = {Proceedings of the 32nd International Symposium on High-Performance Parallel and Distributed Computing},
+  booktitle    = {Proc. 32nd Int. Symp. High-Perform. Parallel Distrib. Comput. (HPDC)},
   pages        = {129--142},
   publisher    = {ACM},
   year         = {2023},
@@ -311,7 +312,6 @@
   archivePrefix = {arXiv},
   primaryClass = {cs.CL},
   howpublished = {arXiv preprint arXiv:2005.11401},
-  url          = {https://arxiv.org/abs/2005.11401},
   note         = {Accepted at NeurIPS 2020},
 }
 
@@ -326,7 +326,7 @@
 @inproceedings{xiang2019ipr,
   author       = {Xiang, Long and Tang, Bo and Yang, Chuan},
   title        = {{Accelerating Exact Inner Product Retrieval by CPU-GPU Systems}},
-  booktitle    = {Proceedings of the 42nd International ACM SIGIR Conference on Research and Development in Information Retrieval},
+  booktitle    = {Proc. 42nd Int. ACM SIGIR Conf. Res. Develop. Inf. Retrieval},
   pages        = {1277--1280},
   publisher    = {ACM},
   year         = {2019},
@@ -360,7 +360,7 @@
 @article{williams2009roofline,
   author       = {Williams, Samuel and Waterman, Andrew and Patterson, David},
   title        = {{Roofline: an insightful visual performance model for multicore architectures}},
-  journal      = {Communications of the ACM},
+  journal      = {Commun. ACM},
   volume       = {52},
   number       = {4},
   pages        = {65--76},
@@ -380,14 +380,9 @@
 }
 
 % ------------------------------------------------------------------------------------------
-% ===== ADDED FOR THE PAPER: the AI system (slot 18 of the dossier's shortlist) =====
+% ===== ADDED FOR THE PAPER: the reference that the Acknowledgment cites =====
 %
 % Not in verified_refs.bib and not checked by the dossier's verification pass.
-% Required by the syllabus: AI-generated material is cited like any other reference, and the
-% Acknowledgment cites this entry.
-% Confirm the model string before submission. "Claude Fable 5.1" is the name
-% the system reported for itself in the Claude Code session of 2026-10-04; check it, and the
-% URL, against what was actually used for the draft, the code and the analysis.
 
 @misc{anthropic2026claude,
   author       = {{Anthropic}},
@@ -398,7 +393,7 @@
 @article{malkov2020hnsw,
   author       = {Malkov, Yu A. and Yashunin, D. A.},
   title        = {{Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs}},
-  journal      = {IEEE Transactions on Pattern Analysis and Machine Intelligence},
+  journal      = {IEEE Trans. Pattern Anal. Mach. Intell.},
   volume       = {42},
   number       = {4},
   pages        = {824--836},
@@ -414,7 +409,7 @@
 @inproceedings{indyk2023worstcase,
   author       = {Indyk, Piotr and Xu, Haike},
   title        = {{Worst-case Performance of Popular Approximate Nearest Neighbor Search Implementations: Guarantees and Limitations}},
-  booktitle    = {Advances in Neural Information Processing Systems 36 (NeurIPS 2023)},
+  booktitle    = {Adv. Neural Inf. Process. Syst. 36 (NeurIPS 2023)},
   year         = {2023},
   note         = {arXiv:2310.19126},
 }
@@ -436,16 +431,10 @@
   howpublished = {arXiv:2407.07871},
   year         = {2024},
 }
-@misc{anthropic2026opus,
-  author       = {{Anthropic}},
-  title        = {{Claude Opus 5.5 (accessed through Claude Code)}},
-  year         = {2026},
-  url          = {https://www.anthropic.com/claude},
-}
 @article{aumuller2020annbenchmarks,
   author       = {Aum{\"u}ller, Martin and Bernhardsson, Erik and Faithfull, Alexander},
   title        = {{ANN-Benchmarks: A Benchmarking Tool for Approximate Nearest Neighbor Algorithms}},
-  journal      = {Information Systems},
+  journal      = {Inf. Syst.},
   volume       = {87},
   pages        = {101374},
   year         = {2020},
@@ -463,7 +452,7 @@
 @inproceedings{mackenzie2023lossy,
   author       = {Mackenzie, Joel and Moffat, Alistair},
   title        = {{Lossy Compression Options for Dense Index Retention}},
-  booktitle    = {Proceedings of the Annual International ACM SIGIR Conference on Research and Development in Information Retrieval in the Asia Pacific Region (SIGIR-AP)},
+  booktitle    = {Proc. Annu. Int. ACM SIGIR Conf. Res. Develop. Inf. Retrieval Asia Pac. Region (SIGIR-AP)},
   pages        = {185--194},
   publisher    = {ACM},
   year         = {2023},
@@ -473,7 +462,7 @@
 @inproceedings{agarwal2024szops,
   author       = {Agarwal, Tripti and Di, Sheng and Huang, Jiajun and Huang, Yafan and Gopalakrishnan, Ganesh and Underwood, Robert and Zhao, Kai and Liang, Xin and Li, Guanpeng and Cappello, Franck},
   title        = {{SZOps: Scalar Operations for Error-bounded Lossy Compressor for Scientific Data}},
-  booktitle    = {SC24-W: Workshops of the International Conference for High Performance Computing, Networking, Storage and Analysis},
+  booktitle    = {SC24-W: Workshops Int. Conf. High Perform. Comput., Netw., Storage Anal.},
   pages        = {260--269},
   publisher    = {IEEE},
   year         = {2024},
@@ -483,9 +472,47 @@
 @inproceedings{tian2020cusz,
   author       = {Tian, Jiannan and Di, Sheng and Zhao, Kai and Rivera, Cody and Fulp, Megan Hickman and Underwood, Robert and Jin, Sian and Liang, Xin and Calhoun, Jon and Tao, Dingwen and Cappello, Franck},
   title        = {{cuSZ: An Efficient GPU-Based Error-Bounded Lossy Compression Framework for Scientific Data}},
-  booktitle    = {Proceedings of the ACM International Conference on Parallel Architectures and Compilation Techniques (PACT)},
+  booktitle    = {Proc. ACM Int. Conf. Parallel Archit. Compilation Techn. (PACT)},
   pages        = {3--15},
   publisher    = {ACM},
   year         = {2020},
   doi          = {10.1145/3410463.3414624},
+}
+
+% Added 2026-11-19 (Task 013, Phase 4): douze2026faiss, copied from verified_refs.bib
+% (related_work.md sections 8 and 14), and the three entries of section 15.
+@article{douze2026faiss,
+  author       = {Douze, Matthijs and Guzhva, Alexandr and Deng, Chengqi and Johnson, Jeff and Szilvasy, Gergely and Mazar{\'e}, Pierre-Emmanuel and Lomeli, Maria and Hosseini, Lucas and J{\'e}gou, Herv{\'e}},
+  title        = {{The Faiss Library}},
+  journal      = {IEEE Trans. Big Data},
+  volume       = {12},
+  number       = {2},
+  pages        = {346--361},
+  year         = {2026},
+  doi          = {10.1109/TBDATA.2025.3618474},
+}
+@misc{leto2024optimal,
+  author       = {Leto, Alexandria and Aguerrebere, Cecilia and Bhati, Ishwar and Willke, Ted and Tepper, Mariano and Vo, Vy Ai},
+  title        = {{Toward Optimal Search and Retrieval for RAG}},
+  howpublished = {arXiv:2411.07396},
+  year         = {2024},
+}
+@inproceedings{barnett2024seven,
+  author       = {Barnett, Scott and Kurniawan, Stefanus and Thudumu, Srikanth and Brannelly, Zach and Abdelrazek, Mohamed},
+  title        = {{Seven Failure Points When Engineering a Retrieval Augmented Generation System}},
+  booktitle    = {Proc. IEEE/ACM 3rd Int. Conf. AI Eng. -- Softw. Eng. AI (CAIN)},
+  pages        = {194--199},
+  publisher    = {ACM},
+  year         = {2024},
+  doi          = {10.1145/3644815.3644945},
+}
+@article{zhang2018highrecall,
+  author       = {Zhang, Haotian and Cormack, Gordon V. and Grossman, Maura R. and Smucker, Mark D.},
+  title        = {{Evaluating sentence-level relevance feedback for high-recall information retrieval}},
+  journal      = {Inf. Retrieval J.},
+  volume       = {23},
+  number       = {1},
+  pages        = {1--26},
+  year         = {2020},
+  doi          = {10.1007/s10791-019-09361-0},
 }

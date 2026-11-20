@@ -1,35 +1,45 @@
-# Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU
+# Certified Rescore Windows From Error-Bounded 8-Bit Quantization for Exact Embedding Search on a GPU
 
 A Stevens CS 810-C (High Performance Computing) project by Tiran Dagan, Fall 2026. The IEEE paper
 built from it is co-authored with William Eiers and Xiaodong Yu (School of Computing, Stevens
 Institute of Technology).
 
-Retrieval-augmented generation hands a language model the stored passages nearest to a question.
-Most systems find them with an approximate index such as an HNSW graph, which is fast and can miss
-true neighbors. This project measures the alternative: an **exact** scan of every stored embedding
-on an NVIDIA H100, made cheaper by an **error-bounded 8-bit code** taken from the SZ compressor. The
-code gives every row a coarse score with a deterministic error bound. Only the rows the bound cannot
-exclude (the *certified window*) are rescored at full precision, so the top ten always equals that
-of a full-precision scan. The paper's conclusion: the retrieval step of RAG can return the exact
-top ten for every query, with no misses, faster than the index can approach that accuracy. Every
-hypothesis was committed to this repository before the data that judges it existed, and the commit
-history shows the order.
+Retrieval-augmented generation (RAG) hands a language model the stored passages nearest to a
+question. Most systems find them with an approximate index such as an HNSW graph, which is fast and
+can miss true neighbors with no sign in the result. This project measures the alternative: an
+**exact** search of every stored embedding on one NVIDIA H100, in two passes. The first scans every
+vector in an **error-bounded 8-bit code**, a uniform scalar quantization like the quantization stage
+of the SZ compressor, which gives every row a coarse score with a deterministic error bound. The
+second rescores at full precision only the rows the bound cannot exclude (the *certified window*),
+so the top K always equals that of a full-precision scan. On one million real 1,536-dimensional text
+embeddings the query took a median of 1.12 ms with 1.53 GB of codes on the GPU. A full-precision
+scan on the same GPU took 1.77 ms and holds 6.14 GB. The paper claims no new algorithm, and it
+measured retrieval, not a language model's answers. Its results are the width of the window, the
+cost of the exact query, and what an index returns on the same queries. Every hypothesis was
+committed to this repository before the data that judges it existed, and the commit history shows
+the order.
 
-**The article:** [`docs/paper/ieee/draft_2026-10-30.pdf`](docs/paper/ieee/draft_2026-10-30.pdf),
-"Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU" (10 pages), the version
-prepared for submission to the 6th International Workshop on Big Data Reduction (IWBDR-6) at IEEE
-BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The earlier snapshots
-(`draft_2026-10-28.pdf`, `draft_2026-10-29.pdf`) carry the first title, "Exact Embedding Search
-With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index". The earlier
-course paper is [`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
+**The article:** [`docs/paper/ieee/draft_2026-11-20.pdf`](docs/paper/ieee/draft_2026-11-20.pdf)
+(10 pages), the camera-ready draft for the 6th International Workshop on Big Data Reduction
+(IWBDR-6) at IEEE BigData 2026. Its source is [`docs/paper/ieee/`](docs/paper/ieee/). The version
+submitted on 30 October is [`draft_2026-10-30.pdf`](docs/paper/ieee/draft_2026-10-30.pdf), under the
+title "Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU". The earlier
+snapshots (`draft_2026-10-28.pdf`, `draft_2026-10-29.pdf`) carry the first title, "Exact Embedding
+Search With Error-Bounded 8-Bit Codes on Graphics Processors, Measured Against a Graph Index". The
+earlier course paper is
+[`docs/paper/midterm/draft_2026-10-08.pdf`](docs/paper/midterm/draft_2026-10-08.pdf).
 
-**Status (2026-10-30).** The IWBDR-6 paper is complete. On 30 October it was retitled and revised
-for fit with a workshop whose program committee works on error-bounded compression; the record,
-with the committee research, is
-[`docs/research/2026-10-29_iwbdr_reviewer_objections/`](docs/research/2026-10-29_iwbdr_reviewer_objections/).
+**Status (2026-11-20).** The paper is being revised for its camera-ready version from the reviews
+of the submitted one, and its text is complete. Three things changed. The title is new, and the
+workshop chairs have approved the change. The lead result is the pipeline that keeps only the 8-bit codes on
+the GPU, set beside a full-precision scan on the same GPU. The submitted paper's comparison of
+speed with the index is withdrawn, because the index ran on one CPU core and the query on a GPU.
+No new measurement was made for the revision: every number comes from the files already in
+`results/`. The record of the changes is
+[`docs/tasks/013_build_iwbdr6_camera_ready_paper.md`](docs/tasks/013_build_iwbdr6_camera_ready_paper.md).
 Every measurement job has run. The HNSW timing ran on a dedicated node (2026-10-29) and, as a
 fallback, on a node shared with other jobs (2026-10-27); the dedicated run is the one reported, as
-the rule fixed in advance requires. The paper's numbers are generated from the files in `results/`.
+the rule fixed in advance requires.
 
 ## Findings
 
@@ -38,11 +48,11 @@ the rule fixed in advance requires. The paper's numbers are generated from the f
 | HNSW (FAISS, pgvector's default parameter values M = 16, efConstruction = 64) on 999,000 real embeddings and 1,000 held-out queries | At efSearch = 640, sixteen times the default, 105 of 1,000 queries still miss at least one of their ten true nearest neighbors; mean recall never reaches 0.999 on the grid. At the default efSearch = 40, 411 queries miss (an observation: the prediction for that setting was voided by its own recall floor) | [`results/offline/VERDICT_H8.md`](results/offline/VERDICT_H8.md) |
 | The 8-bit code's error bound | 0 violations in 9.99 × 10^8 query-row pairs at 999,000 rows | [`results/offline/VERDICT.md`](results/offline/VERDICT.md) (H3) |
 | Compression | Fixed ratio of 4, a 75% saving: the corpus shrinks from 6.14 GB to 1.53 GB. Entropy coding would add about 1.3×; SZ3 reaches 4.6 to 5.1× but cannot be scored without decompression | `VERDICT.md` (H5), `results/offline/compress_*` |
-| The certified window | A median of 31 rows for the top ten, about 3.1 rows per requested answer, nearly constant for K = 5 to 100 and from 10^4 to 10^6 rows; the hardest of 1,000 queries needed 9.4 rows per answer at 10^6 | `VERDICT.md` (H4), `results/offline/window_rule_*` (H10) |
-| The whole exact query on an H100 NVL, selection on the device, real corpus | Median 1.47 ms per query; the exact top ten for 1,000 of 1,000 queries in every one of 30 repetitions; 6.4× faster than selecting on the host | `results/2026-10-28_123615_c4real_h100.csv`, `..._c4ans_h100.csv` |
-| HNSW on one CPU core at the GPU's time per query | At efSearch = 200 (1.07 ms), 20.3% of queries miss; at efSearch = 5,120 HNSW takes 24.1 ms (16.4× the GPU) and 1.8% still miss | `results/2026-10-29_044034_c3*` (dedicated node); `results/2026-10-27_230027_c3b*` (shared node) |
-| GPU against a 16-thread CPU scan | With data resident, the FP32 scan on an H100 SXM takes 0.042× the CPU's time at 10^6 rows, and the whole 8-bit query, top ten included, is 14× faster than the CPU's 8-bit scan alone (synthetic data). Below 10^3 to 10^4 rows the CPU scan is faster | `results/2026-10-15_211139_c1*`, `results/2026-10-28_123615_c4_h100.csv` |
-| 8-bit against FP32 scan time | 2.35× faster, not the 4× the bytes predict: the 8-bit kernel is not limited by memory bandwidth alone | `c1` files (H1) |
+| The certified window | A median of 31 rows for the top ten. For K from 1 to 100 the median is 2.0 to 3.3 rows per requested answer, at 10^4 to 10^6 rows; the hardest of 1,000 queries needed 9.4 rows per answer at K = 10 and 10^6 rows. Rescoring the window returned the exact top K for every query at every K. On these queries, which are entries held out of the corpus, a fixed fetch of 1.2 × K rows (rounded up) was also exact | `VERDICT.md` (H4), `results/offline/window_rule_*` (H10) |
+| The whole exact query on one H100 NVL, real corpus, K = 10 | With only the codes on the GPU (1.53 GB): median 1.12 ms, of which the full-precision second pass takes 0.016 ms. With a full-precision copy on the GPU as well (7.67 GB): 1.47 ms. A full-precision scan on the same GPU (6.14 GB): 1.77 ms. Each returned the exact top ten for 1,000 of 1,000 queries in every one of 30 repetitions. The pipelines ran in a fixed order, so no ratio is formed between these times. Selecting the window takes 0.048 ms on the GPU and 8.26 ms on one host thread | `results/2026-10-28_123615_c4real_h100.csv`, `..._c4ans_h100.csv` |
+| HNSW on one CPU core, time per query | 0.302 ms at the default efSearch = 40, where 411 of 1,000 queries miss; 1.07 ms at efSearch = 200, where 203 miss; 24.1 ms at efSearch = 5,120, where 18 still miss. The index ran on one CPU core and the exact query on one GPU, so these times do not rank the two | `results/2026-10-29_044034_c3*` (dedicated node); `results/2026-10-27_230027_c3b*` (shared node) |
+| GPU against a 16-thread CPU scan (in the repository and the submitted paper; not in the camera-ready version) | With data resident, the FP32 scan on an H100 SXM takes 0.042× the CPU's time at 10^6 rows (synthetic data). Below 10^3 to 10^4 rows the CPU scan is faster | `results/2026-10-15_211139_c1*` |
+| 8-bit against FP32 scan time | 2.35× faster on an H100 SXM (synthetic data), not the 4× the bytes predict, so that prediction is refuted. On an H100 NVL the 8-bit kernel read its codes at about 45% of the bandwidth calibrated in the same job; what limits it was not profiled | `c1` files (H1), `results/2026-10-28_123615_c4_h100.csv` |
 
 The authoritative numbers are the generated keys in
 [`docs/paper/midterm/generated/results.tex`](docs/paper/midterm/generated/results.tex), which both
@@ -51,13 +61,14 @@ papers read. Each hypothesis, its refutation rule and any logged departure is in
 
 ## How the code works
 
-![The GPU query, step by step: stored FP32 embeddings, the 8-bit SZ code, the scan of every row, the certified window and the exact rescore, with one real query's top ten](docs/paper/ieee/figures/workflow.png)
+![The GPU query, step by step: stored fp32 embeddings kept in host memory, the 8-bit code on the GPU, the scan of every row, the certified window and the exact rescore, with one real query's top ten](docs/paper/ieee/figures/workflow.png)
 
 *The query on the GPU, with one real query from the corpus. Box statistics are measured
-results; the sample rows, the query's window and its top ten were computed by
+results for the pipeline that keeps only the 8-bit codes on the GPU (medians over the 1,000
+real queries); the sample rows, the query's window and its top ten were computed by
 `analysis/workflow_sample.py` and checked against the offline study's records. A one-column
 version is Fig. 1 of the article. Colors follow the precision of the data each step handles:
-blue for FP32, orange for the 8-bit codes and the coarse scores computed from them. Vector version:
+blue for fp32, orange for the 8-bit codes and the coarse scores computed from them. Vector version:
 [`workflow.pdf`](docs/paper/ieee/figures/workflow.pdf); source:
 [`workflow.tex`](docs/paper/ieee/figures/workflow.tex), rebuilt with
 `make -C docs/paper/ieee workflow`.*
@@ -135,6 +146,7 @@ uv run --project analysis python -m analysis.data_real --rows 1000000
 
 ```bash
 make -C docs/paper/ieee pdf           # docs/paper/ieee/certified_rescore_windows_8bit_gpu_camera_ready-2026-11-19.pdf
+make -C docs/paper/ieee upload        # docs/paper/ieee/camera-ready-upload/: the PDF and its self-contained source, zipped
 make -C docs/paper/midterm pdf
 ```
 
@@ -156,7 +168,7 @@ uv run --project analysis python -m analysis.check_answers
 uv run --project analysis ruff check analysis/
 uv run --project analysis mypy analysis/                         # strict
 uv run --project analysis python -m analysis.make_results_tex --check   # keys the papers use but nothing defines
-make -C docs/paper/ieee check                   # pages, page size, fonts, PENDING keys, links
+make -C docs/paper/ieee check                   # pages, page size, PDF version, fonts, PENDING keys, links, attachments
 ```
 
 A lossless implementation passes when every score is within

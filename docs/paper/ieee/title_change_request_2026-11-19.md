@@ -1,5 +1,6 @@
-Draft of 2026-11-19 for the author to send to the IWBDR-6 workshop chairs. Not sent. Fill in the
-paper number and check the reply date before sending (Task 013, author-only list).
+**Status: sent by the author, and the chairs approved the title change (reported by the author on
+2026-11-20).** The text below is the draft of 2026-11-19, with its placeholders; the letter as sent
+may differ.
 
 ---
 

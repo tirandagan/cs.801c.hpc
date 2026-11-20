@@ -705,3 +705,75 @@ on 2026-11-19 and one PDF page was read directly.
   graph.
 - The rule of section 8 stands: the measured index is FAISS's at pgvector's parameter values, and no
   sentence says what pgvector returns.
+
+## 15. What an exact retrieval step changes, and its limit (2026-11-19)
+
+Opened for Section I-C of the IWBDR-6 camera-ready paper (Task 013, Phase 4), which names where exact
+retrieval could matter and states that answers were not measured. The three were candidates in
+`../paper/ieee/overview_draft_2026-11-19.md`. Each arXiv record and full-text page was fetched on
+2026-11-19 and the quoted sentences were found in it; two Crossref records were opened the same day.
+
+- **`leto2024optimal`** A. Leto, C. Aguerrebere, I. Bhati, T. Willke, M. Tepper, V. A. Vo, "Toward
+  Optimal Search and Retrieval for RAG," arXiv:2411.07396, v1 of 11 Nov 2024 (arXiv comment: "Accepted
+  to NeurIPS 2024 Workshop ATTRIB"; no version of record is asserted, since Crossref answered 429 to the
+  title query). VERIFIED [F] for §3.1, §3.2, §4 and §4.1 with Table 3 (arXiv HTML v1). "Manipulating
+  ANN search recall only results in minor decrements in QA performance. We found that gold document
+  recall ... is a far bigger factor for QA performance than search recall". "Setting the search
+  recall@10 to 0.7 only results in a 2-3% drop in gold document recall with respect to using exhaustive
+  search (Table 3)." "More gold documents correlates with higher correctness." Its stated limit: "our
+  data is limited to a single dense retriever" (BGE-base, searched with the graph index of the Intel SVS
+  library; Table 3 covers ASQA and NQ). *Cite for:* that one study which lowered the recall of an
+  approximate index inside a RAG question-answering pipeline found only small changes in answer
+  accuracy. *Not for:* any claim that exact retrieval improves answers, which it does not support, and
+  no generalization beyond its one retriever and two datasets.
+- **`barnett2024seven`** S. Barnett, S. Kurniawan, S. Thudumu, Z. Brannelly, M. Abdelrazek, "Seven
+  Failure Points When Engineering a Retrieval Augmented Generation System," *Proc. IEEE/ACM 3rd
+  International Conference on AI Engineering - Software Engineering for AI (CAIN 2024)*, ACM,
+  pp. 194–199, doi:10.1145/3644815.3644945 (Crossref record opened 2026-11-19; title, authors, venue and
+  pages match); arXiv:2401.05856 v1. VERIFIED [F] for the abstract and §5 of the arXiv HTML v1; the
+  version of record's text was not opened. "Software engineers are increasingly adding semantic search
+  capabilities to applications using a strategy known as Retrieval Augmented Generation (RAG)." "we
+  present an experience report on the failure points of RAG systems from three case studies from
+  separate domains: research, education, and biomedical." "FP2 Missed the Top Ranked Documents. The
+  answer to the question is in the document but did not rank highly enough to be returned to the user."
+  *Cite for:* RAG as a way engineers build search and question answering over document collections, in
+  practice. *Not for:* what an approximate index misses. FP2 is a ranking cutoff ("the top K documents
+  are returned where K is a value selected based on performance"), not an index omission, and the
+  paper gives no share of systems.
+- **`zhang2018highrecall`** H. Zhang, G. V. Cormack, M. R. Grossman, M. D. Smucker, "Evaluating
+  sentence-level relevance feedback for high-recall information retrieval," *Information Retrieval
+  Journal*, vol. 23, no. 1, pp. 1–26, Feb. 2020 (online 13 Aug 2019), doi:10.1007/s10791-019-09361-0
+  (Crossref record opened 2026-11-19); arXiv:1803.08988 v2. The key keeps the year of the arXiv
+  record. VERIFIED [F] for the abstract and the introduction (ar5iv rendering of the arXiv text; the
+  journal's text was not opened). "There are several application domains—including legal e-discovery
+  and systematic review for evidence-based medicine—where finding all, or substantially all, relevant
+  documents is crucial." "Constructing an ideal test collection for IR evaluation entails a similar
+  need: to identify substantially all of the relevant documents for each topic." *Cite for:* legal
+  discovery and systematic reviews as tasks that must find all or nearly all matching records. *Not
+  for:* nearest-neighbor exactness. Their "relevant" is relevance judged by people; an exact top K is
+  needed for such a pipeline to be complete at the retrieval step and is not enough for it. Their own
+  method (active learning with sentence-level feedback) is not what we cite.
+
+- **`douze2026faiss`** Raised to VERIFIED [F] for Section 3.5 and the paragraph "Scalar quantizers" of
+  Section 4.1 (arXiv:2401.08281, HTML v4 of 23 Oct 2025, fetched 2026-11-19). The rest stays at [A], as
+  in sections 8 and 14. "The ScalarQuantizer also supports uniform quantizers that encode a vector
+  component into 8, 6 or 4 bits – referred to as SQ8, SQ6, SQ4. A scale and offset determine which
+  values are reconstructed. They can be set separately for each dimension on the whole vector."
+  Section 3.5, "Refining (IndexRefine)": "One can combine a fast but inaccurate index with a slower,
+  more accurate search. This is done by querying the fast index to retrieve a shortlist of results. The
+  more accurate search then computes more accurate results only for the shortlist." *Cite for:* that
+  8-bit uniform scalar quantization and a re-ranking step over a shortlist exist in FAISS (Section II-C
+  of the paper; Reviewer 3). *Not for:* how widely either is used, any bound on what a shortlist leaves
+  out (the passage states none and denies none), or what other vector databases store.
+
+**Wording rules that follow**
+
+- The uses in Section I-C are worded as potential. No sentence says that exact retrieval improves a
+  RAG answer, and the sentence that cites `leto2024optimal` states the published evidence that it may
+  not.
+- `barnett2024seven` supports how RAG is used. It does not support a sentence about indexes.
+- "Storing embeddings in eight bits and re-ranking a shortlist is existing practice" rests on two
+  sources only, `douze2026faiss` and `das2026gpuretrieval`. No sentence says that vector databases in
+  general do so.
+- Candidates of the overview draft that were not opened again and stay uncitable: `gao2023ragsurvey`,
+  `pan2023vdbms`, `cuconasu2024noise`, `joshi2026recap`.

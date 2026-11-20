@@ -50,6 +50,7 @@
 \defresult{ann.hnsw.default.worst}{0.0}
 \defresult{ann.hnsw.max.ef}{640}
 \defresult{ann.hnsw.max.missq}{105}
+\defresult{ann.hnsw.max.missshare}{10.5\%}
 \defresult{ann.hnsw.max.ndis}{7{,}704.5}
 \defresult{ann.hnsw.max.recall}{0.987}
 \defresult{ann.hnsw.r999.ef}{not reached}
@@ -65,6 +66,9 @@
 \defresult{ann.ivf.p32.ndis}{34{,}365.5}
 \defresult{ann.ivf.p32.recall}{0.932}
 \defresult{ann.scan8.missq}{49}
+\defresult{ann.time.agree.differing}{0}
+\defresult{ann.time.agree.s}{the same misses and the same vectors read at every setting the two share}
+\defresult{ann.time.agree.settings}{7}
 \defresult{ann.time.alt.ef10.diff}{\ensuremath{-4.0}\%}
 \defresult{ann.time.alt.ef10.ms}{0.124}
 \defresult{ann.time.alt.ef120.diff}{\ensuremath{-2.9}\%}
@@ -129,6 +133,8 @@
 \defresult{ann.time.ef10.ms}{0.129}
 \defresult{ann.time.ef10.p99}{0.248}
 \defresult{ann.time.ef10.passes}{30}
+\defresult{ann.time.ef10.read}{381.5}
+\defresult{ann.time.ef10.recall}{0.721}
 \defresult{ann.time.ef120.hi}{0.711}
 \defresult{ann.time.ef120.lo}{0.686}
 \defresult{ann.time.ef120.min}{0.197}
@@ -136,6 +142,8 @@
 \defresult{ann.time.ef120.ms}{0.696}
 \defresult{ann.time.ef120.p99}{0.987}
 \defresult{ann.time.ef120.passes}{30}
+\defresult{ann.time.ef120.read}{1{,}919.5}
+\defresult{ann.time.ef120.recall}{0.956}
 \defresult{ann.time.ef1280.hi}{5.83}
 \defresult{ann.time.ef1280.lo}{5.62}
 \defresult{ann.time.ef1280.min}{1.64}
@@ -143,6 +151,8 @@
 \defresult{ann.time.ef1280.ms}{5.72}
 \defresult{ann.time.ef1280.p99}{7.98}
 \defresult{ann.time.ef1280.passes}{10}
+\defresult{ann.time.ef1280.read}{14{,}136}
+\defresult{ann.time.ef1280.recall}{0.993}
 \defresult{ann.time.ef160.hi}{0.903}
 \defresult{ann.time.ef160.lo}{0.872}
 \defresult{ann.time.ef160.min}{0.237}
@@ -150,6 +160,8 @@
 \defresult{ann.time.ef160.ms}{0.887}
 \defresult{ann.time.ef160.p99}{1.22}
 \defresult{ann.time.ef160.passes}{30}
+\defresult{ann.time.ef160.read}{2{,}421.5}
+\defresult{ann.time.ef160.recall}{0.963}
 \defresult{ann.time.ef20.hi}{0.193}
 \defresult{ann.time.ef20.lo}{0.187}
 \defresult{ann.time.ef20.min}{0.0815}
@@ -157,6 +169,8 @@
 \defresult{ann.time.ef20.ms}{0.190}
 \defresult{ann.time.ef20.p99}{0.336}
 \defresult{ann.time.ef20.passes}{30}
+\defresult{ann.time.ef20.read}{554}
+\defresult{ann.time.ef20.recall}{0.838}
 \defresult{ann.time.ef200.hi}{1.09}
 \defresult{ann.time.ef200.lo}{1.05}
 \defresult{ann.time.ef200.min}{0.270}
@@ -164,6 +178,8 @@
 \defresult{ann.time.ef200.ms}{1.07}
 \defresult{ann.time.ef200.p99}{1.50}
 \defresult{ann.time.ef200.passes}{30}
+\defresult{ann.time.ef200.read}{2{,}893.5}
+\defresult{ann.time.ef200.recall}{0.969}
 \defresult{ann.time.ef2560.hi}{11.5}
 \defresult{ann.time.ef2560.lo}{11.2}
 \defresult{ann.time.ef2560.min}{3.79}
@@ -171,6 +187,8 @@
 \defresult{ann.time.ef2560.ms}{11.3}
 \defresult{ann.time.ef2560.p99}{15.2}
 \defresult{ann.time.ef2560.passes}{10}
+\defresult{ann.time.ef2560.read}{25{,}724.5}
+\defresult{ann.time.ef2560.recall}{0.997}
 \defresult{ann.time.ef320.hi}{1.63}
 \defresult{ann.time.ef320.lo}{1.57}
 \defresult{ann.time.ef320.min}{0.421}
@@ -178,6 +196,8 @@
 \defresult{ann.time.ef320.ms}{1.60}
 \defresult{ann.time.ef320.p99}{2.23}
 \defresult{ann.time.ef320.passes}{30}
+\defresult{ann.time.ef320.read}{4{,}291}
+\defresult{ann.time.ef320.recall}{0.977}
 \defresult{ann.time.ef40.hi}{0.306}
 \defresult{ann.time.ef40.lo}{0.297}
 \defresult{ann.time.ef40.min}{0.110}
@@ -185,6 +205,8 @@
 \defresult{ann.time.ef40.ms}{0.302}
 \defresult{ann.time.ef40.p99}{0.496}
 \defresult{ann.time.ef40.passes}{30}
+\defresult{ann.time.ef40.read}{857.5}
+\defresult{ann.time.ef40.recall}{0.903}
 \defresult{ann.time.ef400.hi}{1.98}
 \defresult{ann.time.ef400.lo}{1.91}
 \defresult{ann.time.ef400.min}{0.471}
@@ -192,6 +214,8 @@
 \defresult{ann.time.ef400.ms}{1.95}
 \defresult{ann.time.ef400.p99}{2.75}
 \defresult{ann.time.ef400.passes}{30}
+\defresult{ann.time.ef400.read}{5{,}169}
+\defresult{ann.time.ef400.recall}{0.981}
 \defresult{ann.time.ef5120.hi}{24.5}
 \defresult{ann.time.ef5120.lo}{23.9}
 \defresult{ann.time.ef5120.min}{11.6}
@@ -199,6 +223,8 @@
 \defresult{ann.time.ef5120.ms}{24.1}
 \defresult{ann.time.ef5120.p99}{30.3}
 \defresult{ann.time.ef5120.passes}{10}
+\defresult{ann.time.ef5120.read}{46{,}415}
+\defresult{ann.time.ef5120.recall}{0.998}
 \defresult{ann.time.ef600.hi}{2.85}
 \defresult{ann.time.ef600.lo}{2.75}
 \defresult{ann.time.ef600.min}{0.637}
@@ -206,6 +232,8 @@
 \defresult{ann.time.ef600.ms}{2.80}
 \defresult{ann.time.ef600.p99}{3.98}
 \defresult{ann.time.ef600.passes}{10}
+\defresult{ann.time.ef600.read}{7{,}276}
+\defresult{ann.time.ef600.recall}{0.985}
 \defresult{ann.time.ef640.hi}{3.04}
 \defresult{ann.time.ef640.lo}{2.92}
 \defresult{ann.time.ef640.min}{0.662}
@@ -213,6 +241,8 @@
 \defresult{ann.time.ef640.ms}{2.97}
 \defresult{ann.time.ef640.p99}{4.22}
 \defresult{ann.time.ef640.passes}{10}
+\defresult{ann.time.ef640.read}{7{,}704.5}
+\defresult{ann.time.ef640.recall}{0.987}
 \defresult{ann.time.ef80.hi}{0.512}
 \defresult{ann.time.ef80.lo}{0.497}
 \defresult{ann.time.ef80.min}{0.148}
@@ -220,6 +250,8 @@
 \defresult{ann.time.ef80.ms}{0.504}
 \defresult{ann.time.ef80.p99}{0.751}
 \defresult{ann.time.ef80.passes}{30}
+\defresult{ann.time.ef80.read}{1{,}408}
+\defresult{ann.time.ef80.recall}{0.943}
 \defresult{ann.time.ef800.hi}{3.73}
 \defresult{ann.time.ef800.lo}{3.59}
 \defresult{ann.time.ef800.min}{0.968}
@@ -227,6 +259,8 @@
 \defresult{ann.time.ef800.ms}{3.66}
 \defresult{ann.time.ef800.p99}{5.16}
 \defresult{ann.time.ef800.passes}{10}
+\defresult{ann.time.ef800.read}{9{,}366.5}
+\defresult{ann.time.ef800.recall}{0.989}
 \defresult{ann.time.hnsw.build.s}{86.6}
 \defresult{ann.time.host}{g003}
 \defresult{ann.time.ivf.build.s}{23.2}
@@ -237,6 +271,8 @@
 \defresult{ann.time.np1.ms}{0.502}
 \defresult{ann.time.np1.p99}{1.26}
 \defresult{ann.time.np1.passes}{30}
+\defresult{ann.time.np1.read}{2{,}118.5}
+\defresult{ann.time.np1.recall}{0.555}
 \defresult{ann.time.np1000.hi}{287}
 \defresult{ann.time.np1000.lo}{287}
 \defresult{ann.time.np1000.min}{286}
@@ -244,6 +280,8 @@
 \defresult{ann.time.np1000.ms}{287}
 \defresult{ann.time.np1000.p99}{287}
 \defresult{ann.time.np1000.passes}{3}
+\defresult{ann.time.np1000.read}{1{,}000{,}000}
+\defresult{ann.time.np1000.recall}{1.000}
 \defresult{ann.time.np128.hi}{38.2}
 \defresult{ann.time.np128.lo}{37.7}
 \defresult{ann.time.np128.min}{30.1}
@@ -251,6 +289,8 @@
 \defresult{ann.time.np128.ms}{38.0}
 \defresult{ann.time.np128.p99}{41.9}
 \defresult{ann.time.np128.passes}{3}
+\defresult{ann.time.np128.read}{132{,}425}
+\defresult{ann.time.np128.recall}{0.982}
 \defresult{ann.time.np16.hi}{5.13}
 \defresult{ann.time.np16.lo}{5.03}
 \defresult{ann.time.np16.min}{3.39}
@@ -258,6 +298,8 @@
 \defresult{ann.time.np16.ms}{5.08}
 \defresult{ann.time.np16.p99}{6.94}
 \defresult{ann.time.np16.passes}{10}
+\defresult{ann.time.np16.read}{17{,}813}
+\defresult{ann.time.np16.recall}{0.892}
 \defresult{ann.time.np2.hi}{0.837}
 \defresult{ann.time.np2.lo}{0.810}
 \defresult{ann.time.np2.min}{0.414}
@@ -265,6 +307,8 @@
 \defresult{ann.time.np2.ms}{0.823}
 \defresult{ann.time.np2.p99}{1.72}
 \defresult{ann.time.np2.passes}{30}
+\defresult{ann.time.np2.read}{3{,}235}
+\defresult{ann.time.np2.recall}{0.679}
 \defresult{ann.time.np256.hi}{75.3}
 \defresult{ann.time.np256.lo}{74.7}
 \defresult{ann.time.np256.min}{63.4}
@@ -272,6 +316,8 @@
 \defresult{ann.time.np256.ms}{75.0}
 \defresult{ann.time.np256.p99}{81.3}
 \defresult{ann.time.np256.passes}{3}
+\defresult{ann.time.np256.read}{261{,}797}
+\defresult{ann.time.np256.recall}{0.991}
 \defresult{ann.time.np32.hi}{9.93}
 \defresult{ann.time.np32.lo}{9.77}
 \defresult{ann.time.np32.min}{7.26}
@@ -279,6 +325,8 @@
 \defresult{ann.time.np32.ms}{9.85}
 \defresult{ann.time.np32.p99}{12.2}
 \defresult{ann.time.np32.passes}{10}
+\defresult{ann.time.np32.read}{34{,}354.5}
+\defresult{ann.time.np32.recall}{0.932}
 \defresult{ann.time.np4.hi}{1.46}
 \defresult{ann.time.np4.lo}{1.41}
 \defresult{ann.time.np4.min}{0.735}
@@ -286,6 +334,8 @@
 \defresult{ann.time.np4.ms}{1.43}
 \defresult{ann.time.np4.p99}{2.53}
 \defresult{ann.time.np4.passes}{30}
+\defresult{ann.time.np4.read}{5{,}344}
+\defresult{ann.time.np4.recall}{0.770}
 \defresult{ann.time.np512.hi}{149}
 \defresult{ann.time.np512.lo}{148}
 \defresult{ann.time.np512.min}{135}
@@ -293,6 +343,8 @@
 \defresult{ann.time.np512.ms}{149}
 \defresult{ann.time.np512.p99}{157}
 \defresult{ann.time.np512.passes}{3}
+\defresult{ann.time.np512.read}{518{,}848}
+\defresult{ann.time.np512.recall}{0.998}
 \defresult{ann.time.np64.hi}{19.4}
 \defresult{ann.time.np64.lo}{19.2}
 \defresult{ann.time.np64.min}{15.2}
@@ -300,6 +352,8 @@
 \defresult{ann.time.np64.ms}{19.3}
 \defresult{ann.time.np64.p99}{22.2}
 \defresult{ann.time.np64.passes}{10}
+\defresult{ann.time.np64.read}{67{,}212.5}
+\defresult{ann.time.np64.recall}{0.961}
 \defresult{ann.time.np8.hi}{2.69}
 \defresult{ann.time.np8.lo}{2.62}
 \defresult{ann.time.np8.min}{1.66}
@@ -307,6 +361,8 @@
 \defresult{ann.time.np8.ms}{2.65}
 \defresult{ann.time.np8.p99}{3.91}
 \defresult{ann.time.np8.passes}{10}
+\defresult{ann.time.np8.read}{9{,}575.5}
+\defresult{ann.time.np8.recall}{0.839}
 \defresult{ann.time.null.us}{2.9}
 \defresult{ann.time.pipe.ef}{1{,}280}
 \defresult{ann.time.pipe.missq}{63}
@@ -493,13 +549,23 @@
 \defresult{cmp.np64.ratio}{13}
 \defresult{cmp.np8.ratio}{1.8}
 \defresult{cmp.pcie.ef}{200}
+\defresult{cmp.pcie.ef.missq}{203}
+\defresult{cmp.pcie.ef.ms}{1.07}
 \defresult{cmp.pcie.missshare}{20.3\%}
+\defresult{cmp.pcie.np}{2}
+\defresult{cmp.pcie.np.missq}{749}
+\defresult{cmp.pcie.np.ms}{0.823}
 \defresult{cmp.pcie.ratio}{21.6}
 \defresult{cmp.tgpu.hi}{1.47}
 \defresult{cmp.tgpu.lo}{1.46}
 \defresult{cmp.tgpu.ms}{1.47}
 \defresult{cmp.topk.ef}{320}
+\defresult{cmp.topk.ef.missq}{157}
+\defresult{cmp.topk.ef.ms}{1.60}
 \defresult{cmp.topk.missshare}{15.7\%}
+\defresult{cmp.topk.np}{4}
+\defresult{cmp.topk.np.missq}{665}
+\defresult{cmp.topk.np.ms}{1.43}
 \defresult{cmp.topk.ratio}{13.6}
 \defresult{cmp.u10.ef}{800}
 \defresult{cmp.u10.missq}{91}
@@ -732,9 +798,11 @@
 \defresult{real.host.p99}{13.5}
 \defresult{real.host.rescore.ms}{0.0085}
 \defresult{real.host.scan.ms}{0.929}
+\defresult{real.host.select.ms}{8.26}
 \defresult{real.host.unstable}{0}
 \defresult{real.host.wmax}{104}
 \defresult{real.host.wmed}{33}
+\defresult{real.host.wrongq}{0}
 \defresult{real.load.s}{5.4}
 \defresult{real.pcie.exactq}{1{,}000}
 \defresult{real.pcie.fallbacks}{30}
@@ -746,9 +814,11 @@
 \defresult{real.pcie.p99}{1.19}
 \defresult{real.pcie.rescore.ms}{0.016}
 \defresult{real.pcie.scan.ms}{1.00}
+\defresult{real.pcie.select.ms}{0.0478}
 \defresult{real.pcie.unstable}{0}
 \defresult{real.pcie.wmax}{104}
 \defresult{real.pcie.wmed}{33}
+\defresult{real.pcie.wrongq}{0}
 \defresult{real.queries}{1{,}000}
 \defresult{real.reps}{30}
 \defresult{real.res.exactq}{1{,}000}
@@ -761,9 +831,11 @@
 \defresult{real.res.p99}{1.85}
 \defresult{real.res.rescore.ms}{0.011}
 \defresult{real.res.scan.ms}{1.35}
+\defresult{real.res.select.ms}{0.0598}
 \defresult{real.res.unstable}{0}
 \defresult{real.res.wmax}{104}
 \defresult{real.res.wmed}{33}
+\defresult{real.res.wrongq}{0}
 \defresult{real.rows}{999{,}000}
 \defresult{real.speedup}{6.37}
 \defresult{real.speedup.hi}{6.58}
@@ -776,31 +848,37 @@
 \defresult{real.topk.ms}{1.77}
 \defresult{real.topk.p99}{1.78}
 \defresult{real.topk.scan.ms}{1.64}
+\defresult{real.topk.select.ms}{0.0948}
 \defresult{real.topk.unstable}{0}
+\defresult{real.topk.wrongq}{0}
 \defresult{red.b1.bytes}{192}
 \defresult{red.b1.delta}{none}
 \defresult{red.b1.ratio}{32}
 \defresult{red.b1.recall}{0.806}
 \defresult{red.b1.w99}{54}
 \defresult{red.b1.wcert}{none}
+\defresult{red.b1.wneeded}{103}
 \defresult{red.b16.bytes}{3{,}072}
 \defresult{red.b16.delta}{\ensuremath{8.362\times10^{-5}}}
 \defresult{red.b16.ratio}{2}
 \defresult{red.b16.recall}{1.000}
 \defresult{red.b16.w99}{10}
 \defresult{red.b16.wcert}{10}
+\defresult{red.b16.wneeded}{10}
 \defresult{red.b4.bytes}{768}
 \defresult{red.b4.delta}{0.3914}
 \defresult{red.b4.ratio}{8}
 \defresult{red.b4.recall}{0.909}
 \defresult{red.b4.w99}{21}
 \defresult{red.b4.wcert}{none}
+\defresult{red.b4.wneeded}{26}
 \defresult{red.b8.bytes}{1{,}536}
 \defresult{red.b8.delta}{0.02157}
 \defresult{red.b8.ratio}{4}
 \defresult{red.b8.recall}{0.995}
 \defresult{red.b8.w99}{11}
 \defresult{red.b8.wcert}{31}
+\defresult{red.b8.wneeded}{12}
 \defresult{red.entropy.bytes}{1{,}185}
 \defresult{red.entropy.ratio}{5.19}
 \defresult{red.sz3.bytes}{1{,}205}
@@ -810,6 +888,9 @@
 \defresult{rows.cpu.over.query.n1e5}{6.8}
 \defresult{rows.cpu.over.query.n1e6}{14}
 \defresult{rows.cpu.over.query.n3e6}{34}
+\defresult{rows.pcie.scanshare.n1e5}{52\%}
+\defresult{rows.pcie.scanshare.n1e6}{89\%}
+\defresult{rows.pcie.scanshare.n3e6}{95\%}
 \defresult{rows.scan.cpu.over.gpu.fp32.n1e6}{24}
 \defresult{rows.scan.cpu.over.gpu.int8.n1e6}{15}
 \defresult{rows.scanshare.n1e5}{55\%}

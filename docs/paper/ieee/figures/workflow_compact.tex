@@ -3,6 +3,10 @@
 % Build:  make -C docs/paper/ieee workflow   (writes workflow_compact.pdf here)
 % The same five steps and the same real query as workflow.tex, the full-width version in
 % the README. Where the numbers come from: figure_preamble.tex.
+% PDF 1.4, as the paper that includes this figure (the conference asks for Acrobat 5.0
+% compatibility).
+\pdfminorversion=4
+\pdfobjcompresslevel=0
 \documentclass[tikz,border=0.5pt]{standalone}
 \input{figure_preamble}
 
@@ -28,22 +32,22 @@
 \begin{tikzpicture}[font=\fontsize{7}{8.3}\selectfont, color=ink]
 \band{0}{0.96}{fp}{1\enspace Stored\\[-1pt]\phantom{1}\enspace embeddings}{%
   \cells{\wfRowATitle}{\wfRowAFpCells}\\[1pt]
-  \stat{\result{data.rows.n1e6} rows of 1{,}536 FP32 values: 6{,}144 bytes per row,
-  6.14 GB}}
-\band{-1.14}{1.20}{eight}{2\enspace 8-bit\\[-1pt]\phantom{2}\enspace SZ code}{%
+  \stat{\result{data.rows.n1e6} rows of 1{,}536 \texttt{fp32} values: 6{,}144 bytes per
+  row, \result{real.topk.gpu.gb} GB, kept in host memory}}
+\band{-1.14}{1.20}{eight}{2\enspace 8-bit\\[-1pt]\phantom{2}\enspace code}{%
   $k_j = \mathrm{round}\bigl((x_j-\mu_j)/2\varepsilon\bigr)$, clamped to $\pm127$, once\\[1pt]
   \cells{\wfRowATitle}{\wfRowACodeCells}\\[1pt]
-  \stat{1{,}536 bytes per row: \textbf{1.53 GB}, ratio \result{red.b8.ratio},
-  \textbf{75\% fewer bytes}}}
+  \stat{1{,}536 bytes per row: \textbf{\result{real.pcie.gpu.gb} GB on the GPU}, ratio
+  \result{red.b8.ratio}, \textbf{75\% fewer bytes}}}
 \band{-2.52}{1.02}{eight}{3\enspace GPU scan\\[-1pt]\phantom{3}\enspace of every row}{%
   $\tilde{s} = q\cdot\mu + \sum_j (2\varepsilon q_j)\,k_j$,\quad
   $|\tilde{s} - q\cdot x| \le \delta = \varepsilon\lVert q\rVert_1$\\[2pt]
-  \stat{Reads 1.53 GB, not 6.14 GB: \result{data.rows.n1e6} scores in
-  \result{sel.scan8.n1e6.ms}\,ms$^{*}$}}
+  \stat{Reads \result{real.pcie.gpu.gb} GB, not \result{real.topk.gpu.gb} GB:
+  \result{data.rows.n1e6} scores in \result{real.pcie.scan.ms}\,ms}}
 \band{-3.72}{1.00}{eight}{4\enspace Certified\\[-1pt]\phantom{4}\enspace window}{%
   Keep $\tilde{s} \ge \tilde{s}_{(10)} - 2\delta$\\[6pt]
-  \stat{This query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass, on the GPU
-  in \result{sel.h11a.ms}\,ms$^{*}$}}
+  \stat{This query: \textbf{\wfWindow{} of \result{data.rows.n1e6}} rows pass, selected
+  on the GPU in \result{real.pcie.select.ms}\,ms}}
 % the sample query's coarse scores on a number line, right of the rule
 \pgfmathsetmacro{\wlo}{\wfThreshold-0.010}
 \pgfmathsetmacro{\whi}{\wfTopACoarse+0.010}
@@ -64,11 +68,12 @@
   \node[font=\fontsize{5.6}{6.4}\selectfont, color=eight!85!black, anchor=south east, inner sep=1pt]
         at (3.5,0.15) {top 10};
 \end{scope}
-\band{-4.90}{1.22}{fp}{5\enspace Exact\\[-1pt]\phantom{5}\enspace rescore}{%
+\band{-4.90}{1.50}{fp}{5\enspace Exact\\[-1pt]\phantom{5}\enspace rescore}{%
   Top 10: \textit{\wfTopATitle} \wfTopAExact, \ldots\\[2pt]
-  \stat{The same ten rows as a full FP32 scan. Whole query \textbf{\result{real.res.ms}\,ms}
-  on an \result{hw.gpu}; exact for \result{real.res.exactq} of \result{real.queries}
-  queries}}
+  \stat{The window's \texttt{fp32} rows are read from host memory and rescored in
+  \result{real.pcie.rescore.ms}\,ms: the same ten rows as a full \texttt{fp32} scan.
+  Whole query \textbf{\result{real.pcie.ms}\,ms} on one \result{hw.gpu}, exact for
+  \result{real.pcie.exactq} of \result{real.queries} queries}}
 % the flow between the steps
 \foreach \y in {-0.96,-2.34,-3.54,-4.72}
   \draw[-{Stealth[length=3.2pt,width=3pt]}, muted, line width=0.7pt]

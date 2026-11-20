@@ -1,6 +1,9 @@
 % Data Availability: where in the repository the data behind each result is. Added at the
 % author's request (2026-10-29). Paths are relative to results/ unless they start with docs/.
 % The results files are named by date and time; the paper names no run.
+% Camera-ready revision (Task 013): the rows follow what stays in the paper. The scan over
+% four GPUs (H7) and the index timing on a shared node left it; their files stay in the
+% repository. Labels in parentheses are those of the table of predictions.
 \section*{Data Availability}
 
 All data are at \url{https://github.com/tirandagan/cs.801c.hpc}. Every number in this paper
@@ -13,14 +16,13 @@ predictions and logged departures are in \code{docs/spec/midterm\_predictions.md
   \toprule
   Result & Files, under \code{results/} \\
   \midrule
-  Index accuracy (H8) & \code{offline/VERDICT\_H8.md}, \code{offline/ann\_rows1000000\_*} \\
-  Bound, window, compression (H3, H4, H5, H10) & \code{offline/VERDICT.md}, \code{offline/error\_*},
+  Index accuracy, laptop (H8b) & \code{offline/VERDICT\_H8.md}, \code{offline/ann\_rows1000000\_*} \\
+  Bound, window, code widths (H3, H4, H5, H10) & \code{offline/VERDICT.md}, \code{offline/error\_*},
     \code{window\_*}, \code{compress\_*} \\
-  Exact FP64 ground truth & \code{offline/oracle\_rows*} \\
-  GPU scan sweep, H100 SXM (H1, H2, H6) & \code{2026-10-15\_211139\_*}, job logs \code{slurm-*.out} \\
-  Four-GPU shard scan (H7) & \code{2026-10-15\_211725\_*} \\
-  Device pipeline, H100 NVL (H11, H12, H14) & \code{2026-10-28\_123615\_*} \\
-  Index time, dedicated and shared node & \code{2026-10-29\_044034\_*}, \code{2026-10-27\_230027\_*} \\
+  Exact 64-bit ground truth & \code{offline/oracle\_rows*} \\
+  Scan against bytes, H100 SXM (H1) & \code{2026-10-15\_211139\_*}, job logs \code{slurm-*.out} \\
+  Whole query, H100 NVL (H12) & \code{2026-10-28\_123615\_*} \\
+  Index time and accuracy, one CPU core & \code{2026-10-29\_044034\_*} \\
   Sample query of Fig.~\ref{fig:workflow} & \code{offline/workflow\_sample\_*} \\
   Rescoring HNSW's candidates & \code{docs/research/}\newline\code{2026-10-27\_hnsw\_window\_check/} \\
   \bottomrule

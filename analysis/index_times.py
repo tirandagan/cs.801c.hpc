@@ -34,6 +34,8 @@ class EffortTime:
     p99_query_ms: float  # over queries, of each query's median across its passes
     miss_queries: int
     queries: int
+    recall: float  # mean over queries of hits / K, under H8's tie rule
+    vectors_read: float  # median over queries of the vectors scored, centroids included
 
     @property
     def miss_share(self) -> float:
@@ -59,6 +61,9 @@ def effort_times(run: IndexTiming) -> list[EffortTime]:
                 (accuracy["family"] == family) & (accuracy["effort"] == effort)
             ]
             hits = scored["tol_hits"].to_numpy(dtype=np.int64)
+            read = scored["ndis"].to_numpy(dtype=np.float64) + scored[
+                "coarse_ndis"
+            ].to_numpy(dtype=np.float64)
             found.append(
                 EffortTime(
                     family=family,
@@ -72,6 +77,8 @@ def effort_times(run: IndexTiming) -> list[EffortTime]:
                     p99_query_ms=float(np.percentile(per_query, 99)) / NS_PER_MS,
                     miss_queries=int((hits < config.TOP_K).sum()),
                     queries=int(hits.size),
+                    recall=float(hits.mean()) / config.TOP_K,
+                    vectors_read=float(np.median(read)),
                 )
             )
     return found

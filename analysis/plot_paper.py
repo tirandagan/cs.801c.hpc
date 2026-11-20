@@ -23,6 +23,11 @@ From the GPU jobs, each drawn only when its results file is in results/:
                                  against the oracle) in place of the references
   results-6-phases.pdf           C4 part 1: the median phases of the frozen
                                  two_stage and the two device pipelines, stacked
+  results-9-wrong-vs-time.pdf    results-5 redrawn for the camera-ready paper
+                                 (Task 013): the hardware in every label, the
+                                 pipeline with only the codes on the GPU as the
+                                 lead mark, and no axis, band or table that ranks
+                                 the GPU against the CPU core
 
 A model line is drawn only from the calibration file of the job that wrote the
 measurements beside it (<stamp>_c1cal, <stamp>_c2cal). Without that file the
@@ -937,6 +942,19 @@ GPU_INDEX_TEN_PERCENT: Final = 10.0
 GPU_INDEX_HEIGHT_RATIOS: Final = (3.4, 1.4)
 GPU_INDEX_DEFAULT_EF: Final = 40
 GPU_INDEX_TABLE_ARMS: Final = ("two_stage_gpu_res", "two_stage_gpu")
+# The camera-ready drawing of results-5 (Task 013). The same curves and marks, with
+# the hardware in every label and nothing that ranks the two kinds of hardware: no
+# axis in multiples of the GPU time, no shaded bands, no cold point and no table
+# (the paper's comparison table holds those rows). results-5 stays as submitted.
+WRONG_TIME_FIGURE: Final = "results-9-wrong-vs-time.pdf"
+WRONG_TIME_FIGURE_HEIGHT_IN: Final = 2.6
+# label, marker, colour token, filled; the first is the pipeline the paper leads with
+WRONG_TIME_ARMS: Final[dict[str, tuple[str, str, str, bool]]] = {
+    "two_stage_gpu": ("8-bit, vectors on the host, 1 GPU", "D", "reduced", True),
+    "two_stage_gpu_res": ("8-bit, vectors on the GPU, 1 GPU", "D", "reduced", False),
+    "gpu_warp_topk": ("full-precision scan, 1 GPU", "^", "fp32", True),
+}
+WRONG_TIME_LEAD: Final = "two_stage_gpu"
 PHASES_FIGURE: Final = "results-6-phases.pdf"
 RULE_FIGURE: Final = "results-7-window-rule.pdf"
 PHASES_FIGURE_HEIGHT_IN: Final = 2.4
@@ -1285,6 +1303,166 @@ def plot_gpu_vs_index(
             cell.PAD = 0.02
         if row == 0:
             cell.get_text().set_fontweight("bold")
+    save(fig, out_path)
+    return fig
+
+
+def plot_wrong_vs_time(
+    efforts: Sequence[EffortTime],
+    arms: Sequence[C4Arm],
+    index_where: str,
+    gpu: str,
+    out_path: Path,
+) -> Figure:
+    """The share of queries with a wrong top 10 against the median time per query:
+    FAISS HNSW and IVF on one CPU core (job C3 or C3b) and the GPU pipelines of job
+    C4 on the same queries. Every label names its hardware. The index settings named
+    on the chart are the rows of the paper's comparison table: the default, the
+    largest no slower than the lead pipeline, the first under 10% wrong, and the
+    widest tried."""
+    plt.style.use(config.STYLE_PATH)
+    tokens = style_tokens()
+    colours = {"hnsw": tokens.accent, "ivf": tokens.neutral}
+    lead_ms = next(arm.time.median_ms for arm in arms if arm.impl == WRONG_TIME_LEAD)
+    fig, _ = _band_figure(WRONG_TIME_FIGURE_HEIGHT_IN, rows=2)
+    ax = fig.add_subplot()
+    xs_all: list[float] = []
+    top = 0.0
+    families: dict[str, list[EffortTime]] = {}
+    for family, colour in colours.items():
+        rows = sorted(
+            (e for e in efforts if e.family == family), key=lambda e: e.effort
+        )
+        families[family] = rows
+        if not rows:
+            continue
+        xs = [e.median_ms for e in rows]
+        ys = [100.0 * e.miss_share for e in rows]
+        ax.plot(xs, ys, color=colour, linewidth=0.5, zorder=2)
+        for e, y in zip(rows, ys, strict=True):
+            ax.plot(
+                [e.lower_ms, e.upper_ms],
+                [y, y],
+                color=colour,
+                linewidth=INTERVAL_LINEWIDTH,
+                solid_capstyle="butt",
+                zorder=2,
+            )
+        ax.add_line(
+            Line2D(
+                xs,
+                ys,
+                linestyle="none",
+                marker=INDEX_MARKERS[family],
+                markersize=FIRST_RUN_MARK_PT if family == "hnsw" else 2.0,
+                color=colour,
+                markerfacecolor=colour,
+                zorder=4,
+            )
+        )
+        xs_all.extend(e.lower_ms for e in rows)
+        xs_all.extend(e.upper_ms for e in rows)
+        top = max(top, *ys)
+
+    handles = [
+        _mark_handle(colours[f], INDEX_MARKERS[f], FIRST_RUN_MARK_PT, filled=True)
+        for f in colours
+    ]
+    labels = [INDEX_LABELS[f] for f in colours]
+    drawn = {arm.impl: arm for arm in arms}
+    for impl, (label, marker, token, filled) in WRONG_TIME_ARMS.items():
+        arm = drawn[impl]
+        colour = _token(tokens, token)
+        ax.add_line(
+            Line2D(
+                [arm.time.median_ms],
+                [100.0 * arm.wrong_share],
+                linestyle="none",
+                marker=marker,
+                markersize=REFERENCE_MARK_PT,
+                color=colour,
+                markeredgecolor=colour,
+                markerfacecolor=colour if filled else tokens.surface,
+                zorder=7 if filled else 6,
+            )
+        )
+        xs_all.extend([arm.time.lower_ms, arm.time.upper_ms])
+        handles.append(_mark_handle(colour, marker, REFERENCE_MARK_PT, filled=filled))
+        labels.append(label)
+
+    ax.set_xscale("log")
+    low, high = _log_limits(xs_all)
+    ax.set_xlim(low, high)
+    ax.set_ylim(-0.07 * max(top, 10.0), 1.08 * max(top, 10.0))
+    ax.axhline(
+        GPU_INDEX_TEN_PERCENT,
+        color=tokens.neutral,
+        linewidth=0.5,
+        linestyle=(0, (1.0, 1.5)),
+        zorder=1,
+    )
+    ax.annotate(
+        f"{GPU_INDEX_TEN_PERCENT:.0f}% wrong",
+        (1.0, GPU_INDEX_TEN_PERCENT),
+        xycoords=("axes fraction", "data"),
+        xytext=(-2.0, 1.5),
+        textcoords="offset points",
+        ha="right",
+        va="bottom",
+        fontsize="x-small",
+        color=tokens.neutral,
+    )
+    if all(drawn[impl].wrong_share == 0.0 for impl in WRONG_TIME_ARMS):
+        ax.annotate(
+            "GPU pipelines: 0 wrong",
+            (lead_ms, 0.0),
+            xytext=(-5.0, 3.0),
+            textcoords="offset points",
+            ha="right",
+            va="bottom",
+            fontsize="x-small",
+            color=tokens.ink,
+        )
+    hnsw = families.get("hnsw", [])
+    named = [
+        next((e for e in hnsw if e.effort == GPU_INDEX_DEFAULT_EF), None),
+        max(
+            (e for e in hnsw if e.median_ms <= lead_ms),
+            key=lambda e: e.effort,
+            default=None,
+        ),
+        next((e for e in hnsw if 100.0 * e.miss_share < GPU_INDEX_TEN_PERCENT), None),
+        hnsw[-1] if hnsw else None,
+    ]
+    ivf = families.get("ivf", [])
+    if ivf:
+        named.append(ivf[-1])
+    for setting in named:
+        if setting is None:
+            continue
+        ax.annotate(
+            f"{setting.effort:,}",
+            (setting.median_ms, 100.0 * setting.miss_share),
+            xytext=(3.0, 3.0),
+            textcoords="offset points",
+            fontsize="x-small",
+            color=colours[setting.family],
+        )
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.grid(axis="both", which="major")
+    ax.set_xlabel(f"Median time per query (ms)\nGPU: {gpu}; indexes: {index_where}")
+    ax.set_ylabel("Queries with a wrong top 10 (%)")
+    legend = fig.legend(
+        handles=handles,
+        labels=labels,
+        loc="upper left",
+        bbox_to_anchor=(0.0, 1.0),
+        bbox_transform=_band_row(fig, ax, 0),
+        borderaxespad=0.0,
+        ncols=2,
+        fontsize="x-small",
+    )
+    legend.set_in_layout(False)
     save(fig, out_path)
     return fig
 
@@ -1666,11 +1844,14 @@ def draw_c4_figures(results_dir: Path, figures_dir: Path) -> list[str]:
     copy_ms = part_one(run.synthetic)[("scan8", config.C4_H11_N)].phases["h2d_ms"]
     cold_ms = copy_ms + arm_time(run.real, "two_stage_gpu").median_ms
     plot_gpu_vs_index(effort_times(index.run), arms, where, gpu, gpu_path, cold_ms)
-    said.append(
-        f"wrote {shown_path(gpu_path)} from {run.real.path.name} and "
-        f"{index.run.path.name}{when}"
-        + ("; the index run is PRELIMINARY" if index.preliminary else "")
-    )
+    wrong_path = figures_dir / WRONG_TIME_FIGURE
+    plot_wrong_vs_time(effort_times(index.run), arms, where, gpu, wrong_path)
+    for path in (gpu_path, wrong_path):
+        said.append(
+            f"wrote {shown_path(path)} from {run.real.path.name} and "
+            f"{index.run.path.name}{when}"
+            + ("; the index run is PRELIMINARY" if index.preliminary else "")
+        )
     return said
 
 

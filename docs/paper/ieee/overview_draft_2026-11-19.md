@@ -1,5 +1,17 @@
 # Overview draft for the camera-ready paper (title, abstract, Section I)
 
+**Status: approved by the author on 2026-11-19 and entered in the paper the same day (Task 013,
+Phase 4).** This file is the record of the approved text and its claims ledger. The paper's sources
+(`certified_rescore_windows_8bit_gpu_camera_ready-2026-11-19.tex`, `sections/01_introduction.tex`)
+are the current text. They depart from this file in five places, each listed with its reason in
+Task 013, Phase 4: "is increasingly used" for "has become a common way"; the example entry called
+held out, with the 1,000 held-out queries named; "synthetic rows" after "three million"; `fp32`
+defined at its first use; and contribution 1's model figure given "at K = 10". The three sources
+marked `[NEW: ...]` in the text below (`barnett2024seven`, `zhang2018highrecall`,
+`leto2024optimal`) were read at source on 2026-11-19 and are VERIFIED in
+`docs/literature/related_work.md` §15. The other five candidates listed at the end were not opened
+again and remain uncitable.
+
 Drafted 2026-11-19 and revised three times the same day on the author's notes. Length, by one word
 counter: abstract 249 words (submitted: 189; IEEE's limit: 250). Section I about 1,400 words including
 the contribution list, against 1,241 for the submitted Section I by the same counter. The last

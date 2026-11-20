@@ -1,39 +1,51 @@
 % II. Background and related work, merged to save space. Cite only VERIFIED entries of
 % docs/literature/related_work.md, for what their read depth supports. EAHR, the VA+-file
-% and Mackenzie and Moffat are recorded there but not yet VERIFIED: they are not cited, and
-% no claim here contradicts them.
+% and arXiv:1706.01449 are recorded or proposed there but not VERIFIED: they are not cited,
+% and no claim here contradicts them.
+% Camera-ready revision (Task 013, Phase 4): one clause on what the graph is (Reviewer 1);
+% Section II-A no longer repeats what Section I-B says about FAISS; the quantization stage
+% is named as uniform scalar quantization, older than SZ (Reviewer 1); a paragraph on
+% existing 8-bit practice (Reviewer 3), from the FAISS library paper, read for its
+% Sections 3.5 and 4.1 (related_work.md section 15); the sentence on Das et al. quotes
+% their phrase and no longer says what their stage "does not preserve"; the host baseline
+% and the streamed scan left the paper, and their three citations with them
+% (lee2010debunking, wilkinson2024offload, gregg2011where).
 \section{Background and Related Work}
 \label{sec:background}
 
 \subsection{Indexes and What They Return}
 \label{sec:bg-index}
 
-HNSW links the vectors in a layered proximity graph and answers a query by a greedy walk
-from an entry point~\cite{malkov2020hnsw}. Its build takes $M$, the number of links per
-node, and $\mathit{efConstruction}$, the size of the candidate list during insertion. Its
-search takes $\mathit{efSearch}$, the size of the candidate list during the walk, which
-trades time for recall. An inverted-file index (IVF) assigns each vector to the nearest of
-a set of centroids and scans the vectors of the $\mathit{nprobe}$ lists nearest to the
-query~\cite{johnson2021billion}. Both are approximate by design. The PostgreSQL extension
-pgvector documents $M = 16$, $\mathit{efConstruction} = 64$ and $\mathit{efSearch} = 40$ as
-its HNSW defaults and one probe as its IVF default. We use those values in FAISS's
-implementation, which is a different code base, so our numbers describe FAISS at those
-values and say nothing about pgvector itself.
+HNSW~\cite{malkov2020hnsw} keeps its links in layers that grow sparser toward the top and
+answers a query by a greedy walk along them from an entry point. Its build takes $M$, the
+number of links per node, and $\mathit{efConstruction}$, the size of the candidate list
+during insertion. Its search takes $\mathit{efSearch}$, the size of the candidate list
+during the walk. This is the search effort of Section~\ref{sec:intro-index}: a larger
+value visits more vectors and trades time for recall. An inverted-file index (IVF)
+assigns each vector to the nearest of a set of centroids and scans the vectors of the
+$\mathit{nprobe}$ lists nearest to the query~\cite{johnson2021billion}. Both are
+approximate by design. pgvector documents $M = 16$, $\mathit{efConstruction} = 64$ and
+$\mathit{efSearch} = 40$ as its HNSW defaults and one probe as its IVF default. FAISS's
+implementation is a different code base, so our numbers describe FAISS at those values
+and say nothing about pgvector itself.
 
 \subsection{Error-Bounded Quantization}
 \label{sec:bg-sz}
 
 Error-bounded lossy compressors of the SZ family guarantee that every reconstructed value
 lies within a user-set bound $\varepsilon$ of the original~\cite{di2016sz}. The quantizer of
-Tao et al.~\cite{tao2017sz} predicts each value, places intervals of width $2\varepsilon$
-around the prediction and stores the index of the interval that holds the value. A value
-outside the available indices is stored separately as unpredictable data, and an entropy
-coder then shortens the indices. SZ3 makes the predictor and the coder
+Tao et al.~\cite{tao2017sz} predicts each value and stores the index of the interval of
+width $2\varepsilon$ around the prediction that holds it. Values out of range are stored
+separately, and an entropy coder shortens the indices. SZ3 makes the predictor and the coder
 modular~\cite{liang2023sz3}, SZx trades ratio for speed with bitwise and additive
 operations only~\cite{yu2022szx}, and cuSZ~\cite{tian2020cusz} and FZ-GPU~\cite{zhang2023fzgpu}
-run quantization and encoding on the GPU. We keep SZ's quantizer and leave out the rest of its pipeline
-(step 2 of Fig.~\ref{fig:workflow}, and Table~\ref{tab:sz}), so that each vector has the
-same length and can be scored where it lies.
+run quantization and encoding on the GPU. Scalar operations have also been computed on
+SZ's quantized data without full decompression~\cite{agarwal2024szops}. Our code keeps one
+stage of this pipeline (Table~\ref{tab:sz}). Taken alone, that stage is uniform scalar
+quantization, a technique older than SZ. What we take from this line of work is the
+absolute error bound as the design parameter and the separate handling of values out of
+range. We leave out prediction and entropy coding, so that each vector has the same
+length and can be scored where it lies.
 
 \subsection{Filter and Refine With Bounds}
 \label{sec:bg-refine}
@@ -45,16 +57,20 @@ prunes exact top-$k$ inner-product retrieval on a CPU with integer approximation
 products give upper bounds. Exact inner-product retrieval with pruning has also run on GPUs,
 with norm bounds~\cite{xiang2019ipr}. RaBitQ~\cite{gao2024rabitq} chooses the vectors to
 re-rank from a probabilistic error bound, and recall against bits per dimension has been
-published for our dataset with a CPU index~\cite{gao2025extrabitq}. The system closest to
-ours in structure keeps an 8-bit floating-point matrix in GPU memory, over-fetches by a
-factor of eight and re-ranks 16-bit vectors gathered on the host~\cite{das2026gpuretrieval}.
-Its authors describe the first stage as an empirical candidate generator that does not
-preserve recall by a bound. Our pipeline has the same shape and adds a certificate.
+published for our dataset with a CPU index~\cite{gao2025extrabitq}.
+
+Storing embeddings in eight bits per element and re-ranking a shortlist at higher
+precision is existing practice. FAISS has uniform scalar quantizers of 8, 6 and 4 bits,
+with a scale and an offset that can be set for each dimension, and a refinement step that
+recomputes the results of a fast index for a shortlist only~\cite{douze2026faiss}. Our
+code is of this kind. The system closest to ours in structure keeps an 8-bit
+floating-point matrix in GPU memory, fetches eight times $K$ candidates and re-ranks
+16-bit vectors gathered on the host~\cite{das2026gpuretrieval}. In both, the shortlist
+has a length chosen in advance. Our pipeline has the same shape, and its bound sets the
+shortlist for each query, with a guarantee. Section~\ref{sec:res-window} sets fixed fetch
+sizes beside the certified window on our data.
 
 For exact search the standard GPU formulation is a matrix product followed by $k$-selection
 over a batch of queries~\cite{johnson2021billion}. With one query the scan does one
-multiply-add per four bytes it reads, so its time follows the bytes moved over each
-link~\cite{williams2009roofline}, and a comparison with the host depends on where the data
-resides~\cite{gregg2011where,wilkinson2024offload}. A GPU's advantage also shrinks once the
-host code is vectorized and threaded~\cite{lee2010debunking}, so our host baseline is built
-that way.
+multiply-add per element it reads, so we predicted its time from the bytes read and the
+read bandwidth, in the manner of the roofline model~\cite{williams2009roofline}.

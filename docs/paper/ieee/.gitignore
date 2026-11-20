@@ -11,3 +11,9 @@
 *.log
 *.out
 *.synctex.gz
+
+# The source archive (make archive).
+/*_source.zip
+/*_source.tar.gz
+# The upload package (make upload).
+/camera-ready-upload/

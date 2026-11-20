@@ -432,6 +432,12 @@ def add_reduction_keys(out: Definitions, inputs: Inputs) -> None:
         out.add(f"red.b{bits}.wcert", NO_VALUE if vacuous else tex_median(w_cert))
         w_99 = tables.w99_from_queries(inputs.per_query, bits, config.TOP_K)
         out.add(f"red.b{bits}.w99", tex_median(w_99))
+        # Task 013: the fetch that would have been exact for every query with no
+        # certificate (rows in coarse order down to the last member of the top K).
+        needed = inputs.per_query.where(
+            family=tables.code_family(bits), bits=bits, k=config.TOP_K
+        ).numbers("w_needed")
+        out.add(f"red.b{bits}.wneeded", tex_count(max(needed)))
     ratios = {
         "sz3": max(sz_ratios(inputs.sz[large], "SZ3")),
         "szx": max(sz_ratios(inputs.sz[large], "SZx")),
@@ -564,6 +570,11 @@ def add_ann_keys(out: Definitions, inputs: Inputs) -> list[str]:
     out.add("ann.hnsw.max.ef", tex_count(top_effort))
     out.add("ann.hnsw.max.recall", tex_fixed(top.number("recall_tol"), 3))
     out.add("ann.hnsw.max.missq", tex_count(top.number("miss_queries_tol")))
+    # Task 013, Phase 4: the same count as a share of the queries, for the abstract.
+    out.add(
+        "ann.hnsw.max.missshare",
+        tex_percent(top.number("miss_queries_tol") / top.number("queries"), 1),
+    )
     out.add("ann.hnsw.max.ndis", tex_median(top.number("vectors_read_median")))
     # Task 013: build A at every search effort of the grid, for the accuracy table.
     for effort in config.ANN_HNSW_EF_SEARCH:
@@ -653,6 +664,9 @@ def add_effort_keys(out: Definitions, effort: EffortTime) -> None:
     out.add(f"{tag}.min", tex_significant(effort.min_ms, 3))
     out.add(f"{tag}.missq", tex_count(effort.miss_queries))
     out.add(f"{tag}.passes", tex_count(effort.passes))
+    # Task 013: the index table is read from the job that timed the index.
+    out.add(f"{tag}.recall", tex_fixed(effort.recall, 3))
+    out.add(f"{tag}.read", tex_median(effort.vectors_read))
 
 
 def add_clause_keys(
@@ -724,6 +738,42 @@ def add_alt_time_keys(
     ]
 
 
+def add_agreement_keys(
+    out: Definitions, inputs: Inputs, efforts: Sequence[EffortTime]
+) -> list[str]:
+    """ann.time.agree.*: does the job that timed the HNSW index count the same
+    misses, and read the same number of vectors, as the registered laptop study
+    of build A at every efSearch the two share? (Task 013: the paper takes its
+    index table from the timed job and says how it relates to the study.)"""
+    if inputs.ann is None:
+        return ["ann.time.agree.* left out: the laptop study's summary is missing"]
+    study = inputs.ann.where(family="hnsw", build="A")
+    timed = {e.effort: e for e in efforts if e.family == "hnsw"}
+    studied = sorted(round(e) for e in study.numbers("effort"))
+    shared = [effort for effort in studied if effort in timed]
+    if not shared:
+        return ["ann.time.agree.* left out: no efSearch shared with the laptop study"]
+    differing = 0
+    for effort in shared:
+        row, job = study.one(effort=effort), timed[effort]
+        same_misses = round(row.number("miss_queries_tol")) == job.miss_queries
+        same_read = row.number("vectors_read_median") == job.vectors_read
+        differing += not (same_misses and same_read)
+    out.add("ann.time.agree.settings", tex_count(len(shared)))
+    out.add("ann.time.agree.differing", tex_count(differing))
+    if differing:
+        sentence = f"different counts at {differing} of the settings the two share"
+    else:
+        sentence = (
+            "the same misses and the same vectors read at every setting the two share"
+        )
+    out.add("ann.time.agree.s", sentence)
+    return [
+        f"index accuracy, timed job against the laptop study: {len(shared)} shared "
+        f"efSearch, {differing} differ"
+    ]
+
+
 def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> list[str]:
     """H8 (c) from the run the registered rule names (predictions file, section 9)."""
     judged = judging_index_timing(results_dir)
@@ -763,6 +813,7 @@ def add_ann_time_keys(out: Definitions, inputs: Inputs, results_dir: Path) -> li
                 out.add(f"ann.time.{family}.build.s", tex_significant(seconds, 3))
     for effort in efforts:
         add_effort_keys(out, effort)
+    notes += add_agreement_keys(out, inputs, efforts)
     if judged.other is not None:
         notes += add_alt_time_keys(out, judged.other, efforts)
     notes.append(
@@ -976,6 +1027,8 @@ def add_h12_keys(out: Definitions, result: H12, judging: str | None) -> list[str
                 tag = ARM_TAGS[check.impl]
                 out.add(f"real.{tag}.exactq", tex_count(check.exact))
                 out.add(f"real.{tag}.unstable", tex_count(check.unstable))
+                # Task 013: the comparison table counts wrong answers for every method.
+                out.add(f"real.{tag}.wrongq", tex_count(check.queries - check.exact))
     notes = [f"H12 over {result.runs} run(s) -> {result.verdict}"]
     for check in result.arms:
         if check.impl in config.C4_H12_IMPLS and not check.passed:
@@ -1015,6 +1068,11 @@ def add_part_two_keys(out: Definitions, real: RealRun) -> dict[str, ArmTime]:
         rescore = arm_phase_median(real, impl, "rescore_ms")
         if rescore > 0.0:
             out.add(f"{tag}.rescore.ms", tex_significant(rescore, 2))
+        # The selection: one host thread in two_stage (select_ms), the selection
+        # span on the GPU in the others (kernel2_ms; their select_ms holds the
+        # host's prescale and final pick, not the selection).
+        column = "select_ms" if impl == "two_stage" else "kernel2_ms"
+        out.add(f"{tag}.select.ms", tex_ms(arm_phase_median(real, impl, column)))
     speedup = real_speedup(arms["two_stage"], arms["two_stage_gpu_res"])
     out.add("real.speedup", tex_significant(speedup.value, 3))
     out.add("real.speedup.lo", tex_significant(speedup.lower, 3))
@@ -1079,6 +1137,14 @@ def add_h14_keys(
         if fits is not None:
             out.add(f"{tag}.ef", tex_count(fits.effort))
             out.add(f"{tag}.missshare", tex_percent(fits.miss_share, 1))
+            # Task 013: the comparison table's row at this setting, and IVF's.
+            out.add(f"{tag}.ef.ms", tex_ms(fits.median_ms))
+            out.add(f"{tag}.ef.missq", tex_count(fits.miss_queries))
+        probes = matched_effort(efforts, "ivf", arm.median_ms)
+        if probes is not None:
+            out.add(f"{tag}.np", tex_count(probes.effort))
+            out.add(f"{tag}.np.ms", tex_ms(probes.median_ms))
+            out.add(f"{tag}.np.missq", tex_count(probes.miss_queries))
         if result.best is not None:
             out.add(
                 f"{tag}.ratio",
@@ -1344,6 +1410,12 @@ def add_rows_keys(out: Definitions, gpu: Sources) -> list[str]:
             out.add(f"rows.cpu.over.query.{tag}", tex_times(host / query.time.median))
         scan = query.phases["kernel1_ms"]
         out.add(f"rows.scanshare.{tag}", tex_percent(scan / query.time.median, 0))
+        # Task 013: the same share for the pipeline the camera-ready leads with.
+        lead = parts[("pcie", n)]
+        out.add(
+            f"rows.pcie.scanshare.{tag}",
+            tex_percent(lead.phases["kernel1_ms"] / lead.time.median, 0),
+        )
     for fmt in config.FORMATS:
         cpu = gpu.c1_a.find("cpu_simd_omp", fmt, config.C4_H11_N, threads=threads)
         warp = gpu.c1_a.find("gpu_warp", fmt, config.C4_H11_N)

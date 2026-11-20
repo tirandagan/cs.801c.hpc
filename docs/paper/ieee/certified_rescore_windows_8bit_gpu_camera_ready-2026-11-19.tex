@@ -5,15 +5,27 @@
 % Full paper, at most 10 pages including references, no appendix, single-blind.
 %
 % Build:  make pdf      Checks:  make check
-% Rules that bind the text (CLAUDE.md, Task 010 section 2):
+% Rules that bind the text (Task 013 section 6):
 %   - A number enters the paper only through \result{key}; never type one. The keys come
 %     from ../midterm/generated/results.tex, which both papers share.
-%   - Job C3 (HNSW time) and job C4 (selection on the device) numbers appear only as keys.
-%     Until those runs land, their keys print PENDING or hold C3b's preliminary values.
-%   - H8 (a) is invalid. Any H8 paragraph meets the five conditions of Task 010 section 2,
-%     and no sentence says that (a) holds.
-%   - No new algorithm is claimed, and neither is the exactness of the answer.
-%   - The index is FAISS's, at pgvector's default parameter values; never "pgvector".
+%   - No new algorithm is claimed, and neither is the exactness of the answer. "To our
+%     knowledge" keeps the words "1,536-dimensional text embeddings".
+%   - The lead pipeline keeps only the codes on the GPU (two_stage_gpu). Its time and the
+%     fp32 scan's are given as two medians; no ratio is formed between them, because the
+%     pipelines ran in a fixed order on the real corpus.
+%   - The index is FAISS's, at pgvector's default parameter values; never "pgvector". Its
+%     build and hardware are named wherever one of its numbers appears, and no sentence
+%     says the GPU query is faster than the index.
+%   - "Top K" for the guarantee and the window (K from 1 to 100, offline); "top ten" only
+%     for what ran at K = 10, the GPU timing and the index comparison.
+%   - Retrieval was measured and answers were not. No sentence claims a better RAG answer.
+%   - H8 (a) is invalid. No sentence says that it holds.
+
+% The conference's camera-ready instructions (Step 5.1) ask for Acrobat 5.0 compatibility,
+% which is PDF 1.4. Object streams belong to PDF 1.5, so they are off as well. The pages
+% render the same as at pdfTeX's default of PDF 1.7 (checked on 2026-11-20).
+\pdfminorversion=4
+\pdfobjcompresslevel=0
 
 \documentclass[conference]{IEEEtran}
 
@@ -26,7 +38,12 @@
 % Every author of a work with fewer than six is named (bstctl.bib).
 \bstctlcite{ieee:BSTcontrol}
 
-\title{Error-Bounded 8-Bit Codes for Certified Top-10 Embedding Search on a GPU}
+% Title changed for the camera-ready version (author, 2026-11-19). The workshop chairs
+% approved the change (reported by the author on 2026-11-20; the request is
+% title_change_request_2026-11-19.md). Submitted title: "Error-Bounded 8-Bit Codes for
+% Certified Top-10 Embedding Search on a GPU".
+\title{Certified Rescore Windows From Error-Bounded 8-Bit Quantization for Exact
+Embedding Search on a GPU}
 
 % Authors in the order the first author gave on 2026-10-28. IEEE's block carries name,
 % department, organization, city and e-mail; home pages are not part of it.
@@ -51,21 +68,30 @@ xyu38@stevens.edu}
 
 \maketitle
 
+% Abstract: the text of overview_draft_2026-11-19.md, approved by the author on
+% 2026-11-19. 249 words by the draft's counter (IEEE's limit is 250). It does not say that
+% exact search is new, that answers improve, or that the one-byte form is what makes the
+% query fast.
 \begin{abstract}
-Graph indexes trade exactness for speed in retrieval-augmented generation (RAG). We built an
-exact query for a graphics processing unit (GPU) on error-bounded data reduction: eight-bit
-quantization cuts the bytes scanned fourfold and bounds each coarse score's error
-deterministically, so the rows rescored exactly provably contain the true top ten. On one
-million real text embeddings, with the codes in GPU memory, the query returned the
-exact top ten for \result{real.res.exactq} of \result{real.queries} queries in a median of
-\result{cmp.tgpu.ms}~ms, \result{rows.cpu.over.query.n1e6} times faster than an exact 8-bit scan
-on 16 CPU threads. A FAISS hierarchical navigable small world (HNSW) graph at pgvector's defaults,
-timed on one CPU core, got at least \result{cmp.faster.missshare} of the queries
-wrong at every setting faster than ours, and its most accurate setting still missed on
-\result{cmp.h14b.missshare} at \result{cmp.h14b.ratio} times our time. Re-ranking cannot recover
-neighbors an index never visits, so a graph index cannot guarantee the exact top ten. The
-takeaway for RAG is that, with 8-bit codes on a GPU, its retrieval step can return the exact top
-ten for every query, with no misses, faster than the index can approach that accuracy.
+Retrieval-augmented generation (RAG) answers a question by first retrieving the stored
+passages closest to it in meaning and handing them to a language model. Such systems usually
+search an approximate index, most often a graph, which can omit some of the closest passages
+with no sign in the result. An exact search omits none, and we show that over one million
+passages it runs on one graphics processing unit (GPU) in about a millisecond. It makes two
+passes. The first scans every vector in a one-byte form with a bounded error, as in
+error-bounded lossy compression. The second rescores at full precision only the rows the
+error bound cannot rule out, which provably contain the $K$ closest passages, the top $K$,
+for every query. On one million real 1{,}536-dimensional text embeddings, the bound was never
+violated, and for each $K$ we tested from \result{rule.k.min} to \result{rule.k.max} the
+second pass returned the exact top $K$ for all \result{rule.queries} queries from a median of
+\result{rule.n1e6.ratio.min} to \result{rule.n1e6.ratio.max} rows per requested passage. On
+an H100 GPU holding \result{real.pcie.gpu.gb}~GB of codes in place of
+\result{real.topk.gpu.gb}~GB of 32-bit vectors, a top-ten query took a median of
+\result{real.pcie.ms}~ms, of which the second pass took \result{real.pcie.rescore.ms}~ms, and
+was exact for all \result{real.pcie.exactq} queries. A 32-bit scan on the same GPU took
+\result{real.topk.ms}~ms. A FAISS graph index at pgvector's default settings missed at least
+one of the ten closest passages for \result{ann.hnsw.max.missshare} of those queries at
+sixteen times its default search effort.
 \end{abstract}
 
 \begin{IEEEkeywords}

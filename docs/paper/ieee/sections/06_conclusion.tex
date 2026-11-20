@@ -1,19 +1,22 @@
-% VI. Conclusion. No new number; every value is a key already used in Section V.
+% VI. Conclusion. Camera-ready revision (Task 013, Phase 4): it mirrors the abstract. No
+% new number; every value is a key already used in the abstract, Section I or Section V.
+% No sentence says the query is faster than the index, and none claims a better answer.
 \section{Conclusion}
 \label{sec:conclusion}
 
-An HNSW index at pgvector's default parameter values, in FAISS, was not exact at any effort
-we tried on one million real text embeddings: at sixteen times its default effort it still
-left out at least one of the ten true nearest neighbors for \result{ann.hnsw.max.missq} of
-\result{data.queries} queries.
-An exact scan avoids that, and an error-bounded 8-bit code, a quarter of the bytes of the
-full-precision vectors, makes it cheaper without changing the answer. On the real corpus the bound was never violated, and the certified window held a
-median of \result{rule.n1e6.k10.ratio} rows per answer. On an H100 NVL with the
-selection on the device, the whole query took \result{cmp.tgpu.ms}~ms and returned the exact
-top ten for \result{real.res.exactq} of \result{real.queries} real queries, while HNSW on one
-processor core missed on \result{cmp.h14a.missshare} of them at the same time per query. The
-difference is a bounded error on every row against misses among rows never visited.
-
-Exact retrieval suits uses where a missing passage changes an answer, and its cost matters
-where one corpus answers many questions, as in building training data from verified facts.
-We leave that use open, with batched queries and several nodes.
+We measured what it costs to make the retrieval step of a RAG system exact on one GPU. A
+first pass scans an 8-bit code of every vector, and a deterministic error bound chooses
+the rows that a second pass rescores at full precision. On one million real
+1{,}536-dimensional text embeddings the bound was never violated, and the window it
+certified held a median of \result{rule.n1e6.ratio.min} to \result{rule.n1e6.ratio.max}
+rows per requested answer for $K$ from \result{rule.k.min} to \result{rule.k.max} and
+returned the exact top $K$ for every query. With only the codes on an H100 GPU,
+\result{real.pcie.gpu.gb}~GB in place of \result{real.topk.gpu.gb}~GB, a top-ten query
+took a median of \result{real.pcie.ms}~ms, of which the second pass took
+\result{real.pcie.rescore.ms}~ms, and was exact for all \result{real.pcie.exactq} real
+queries. The \code{fp32} scan on the same GPU took \result{real.topk.ms}~ms. On the same
+queries an HNSW index built with FAISS at pgvector's default parameter values still
+missed a neighbor for \result{ann.hnsw.max.missq} of \result{data.queries} queries at
+sixteen times its default search effort. We measured one corpus, with queries drawn from
+it, and we measured retrieval and not answers. Harder queries, a second corpus, batched
+queries and several nodes are future work.
