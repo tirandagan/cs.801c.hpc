@@ -642,8 +642,14 @@ spare. One of the included figure files (`concept-3-window.pdf`, exported from t
 canvas) is itself PDF 1.7, and pdfTeX notes it while building; the page content it contributes
 uses nothing beyond PDF 1.4. If PDF eXpress objects to it, that figure is the first place to look.
 
-**Still for the author before the upload:** the copyright form (it must precede the camera-ready
-upload), the PDF eXpress check, the registration receipt and the in-person choice. The
+**Done by the author on 2026-11-20:** the copyright form (its receipt is in
+`camera-ready-upload/`, kept out of git) and the PDF eXpress check. The certified PDF,
+`… [IEEE Processed].pdf` in the same folder, has the same text and the same rendering of every
+page as the package's PDF (10 pages, PDF 1.4). The folder is tracked in git from that day,
+receipts excepted, so that the files reach the author's other computer.
+
+**Still for the author before the upload:** the final submission of the certified PDF and the
+source zip, the registration receipt and the in-person choice. The
 instructions name no first-page copyright line.
 
 The paper as packaged has not been through Phase 7 (the review against the revision map and the

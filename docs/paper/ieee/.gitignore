@@ -15,5 +15,8 @@
 # The source archive (make archive).
 /*_source.zip
 /*_source.tar.gz
-# The upload package (make upload).
-/camera-ready-upload/
+# The upload package (make upload, camera-ready-upload/) is tracked since 2026-11-20, so
+# that the exact files prepared for upload reach the author's other computers. Receipts
+# (copyright, registration) stay out of git: they are personal records, and this
+# repository is public.
+/camera-ready-upload/*[Rr]eceipt*
