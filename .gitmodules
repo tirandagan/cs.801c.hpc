@@ -1,0 +1,3 @@
+[submodule ".claude/skills/jarvis"]
+	path = .claude/skills/jarvis
+	url = https://github.com/tirandagan/stevens-jarvis.git
