@@ -25,7 +25,9 @@
 
 set -euo pipefail
 
-HOST=${JARVIS_HOST:-tdagan@jarvis.stevens.edu}
+# The user is whoever ran `jarvis.sh setup` (~/.jarvis.conf, JARVIS_USER); tdagan is the author.
+_u=${JARVIS_USER:-$(sed -n 's/^JARVIS_USER=//p' "$HOME/.jarvis.conf" 2>/dev/null | head -1)}
+HOST=${JARVIS_HOST:-${_u:-tdagan}@jarvis.stevens.edu}
 REMOTE_DIR=${JARVIS_DIR:-'~/cs801c'}
 NVCC_FALLBACK=/cm/shared/apps/cuda12.8/toolkit/12.8.1/bin/nvcc
 MAKE_ARGS=${MAKE_ARGS:-}

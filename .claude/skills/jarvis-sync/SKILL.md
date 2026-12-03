@@ -5,6 +5,13 @@ description: Push the benchmark tree to JARVIS (~/cs801c on the login node), bui
 
 # JARVIS sync
 
+> **Cluster knowledge lives in the `jarvis` skill** (`.claude/skills/jarvis/`, shared at
+> github.com/tirandagan/stevens-jarvis): login and key setup for any user, partitions and limits,
+> the wait budget and the shopping of alternatives when a job will not start in time, job-script
+> patterns, troubleshooting. This file keeps only what is specific to this repository: the
+> `BUILD_INFO` commit stamp, the C3 analysis push and the Python environment. For queue questions
+> use `jarvis.sh queue`, `why`, `estimate` and `shop` from the `jarvis` skill.
+
 The Mac has no CUDA. Every build and every run happens on JARVIS, Stevens' SLURM cluster, and the
 loop is always the same: edit here, push, compile on the login node, the user submits a job, pull
 what the job wrote. This skill owns that loop. It replaced the Phase 4 sync instructions of
@@ -16,7 +23,7 @@ what the job wrote. This skill owns that loop. It replaced the Phase 4 sync inst
 
 | Item | Value |
 |---|---|
-| Host | `tdagan@jarvis.stevens.edu`, SSH key, no password or MFA; VPN off campus |
+| Host | `jarvis.stevens.edu`; the user is `JARVIS_USER` (`~/.jarvis.conf`, written by `jarvis.sh setup`; this author is `tdagan`); SSH key, no password or MFA; VPN off campus. `sync.sh` reads `JARVIS_HOST` as `user@host` |
 | Remote directory | `~/cs801c` on `/mmfs1`. Not a git clone: `BUILD_INFO` (`git=<short>[-dirty]`, `pushed=<time>`) carries the commit into the binary's `git_commit` column |
 | Pushed | `Makefile`, `include/`, `src/`, `jobs/` (without `jobs/logs/`), `results/offline/golden_codes_cliprange.bin` |
 | Pushed for job C3 (`push-analysis`, added 2026-10-27 for Task 009) | `analysis/` (without `.venv/` and caches), `jobs/c3_hnsw_time.sbatch`, `data/shards/` (5.7 GB, sent once, then only changes), `results/offline/query_sample.json` and `oracle_rows1000000_top100.{npz,json}`, and `ANALYSIS_INFO` (`git=<short>[-dirty]` for `analysis/` and the C3 script; job C3 refuses a dirty or missing stamp) |

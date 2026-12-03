@@ -244,3 +244,27 @@ Reading the comparison:
 - **The clock ramp did not affect results.** Job 1187652 started from a 345 MHz idle GPU, job
   1187770 from a GPU already at 1,980 MHz, and the 1 MiB kernel took the same 12 µs in both. The
   GPU boosts faster than the 250 ms sampler can show; one warmup rep was sufficient here.
+
+## Re-probe (2026-12-02 23:13 ET, login node l001)
+
+Read-only, while building the `jarvis` skill. Differences from 2026-09-29:
+
+- Login landed on `l001` (155.246.125.23); the name is round-robin over several login nodes.
+- `gpu-h200` has `AllowGroups=xiss,jarvis-admins,jarvis-users-h100`: the H100 group opens it too.
+  SLURM accepts a job to a partition the user cannot use and leaves it pending with the reason
+  `uid N not in group permitted to use this partition` (six such jobs were in the SXM queue).
+- Priority weights: FairShare 100,000, Partition 10,000, Age 1,000 (`PriorityMaxAge` 7 days), QoS
+  1,000, JobSize 1,000. `OverTimeLimit=0`, `KillWait=30`, `MinJobAge=300`, `JobRequeue=1`,
+  `SchedulerParameters=preempt_youngest_first`. Association: no per-user limits; the caps are the
+  partition QoS (`QOSMaxWallDurationPerJobLimit` on a `--time` above the cap).
+- Load: gpu-h100 5 R / 55 PD, gpu-h100sxm 14 R / 119 PD, gpu-l40s 16 R / 52 PD (g201 drained,
+  "reseat"), gpu-h200 6 R / 156 PD, compute-short 0 R / 2 PD. Every H100 GPU in use; 16 to 20
+  idle cores and 125 to 290 GB free on each SXM node. This account's fairshare: 0.150.
+- `sbatch --test-only` of the 16-core, 1-GPU, 5-minute validate job: `gpu-h100sxm` 09:12 next day
+  (10 h), `gpu-h100` 03:49 (4.6 h), `gpu-l40s` 20:08 next day, `gpu-h200` two days; 4 cores, 2 h
+  or 8 h, `--time-min` and 64 cores all gave the same SXM time (the wait was GPU-bound); the same
+  script with no `--gres` started **now** on `compute-short` and on a `gpu-h100sxm` node.
+  `--test-only` with `--partition=gpu-h100sxm,gpu-h100` reported the SXM estimate only: it reports
+  the first partition of a list.
+- `/etc/profile.d/modules.sh` exists (the fix for `module: command not found` over ssh);
+  `numactl` is `/usr/bin/numactl`; `ssh-copy-id` works from macOS (OpenSSH 10.2).

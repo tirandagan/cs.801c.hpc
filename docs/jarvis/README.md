@@ -35,6 +35,16 @@ and NVIDIA GPUs (L40S, H100 NVL, H100 SXM, H200). 70+ servers, 4,000+ cores, 29 
 | Node-local scratch | `/local` (850 GB SSD per compute node) |
 | Support | support@stevens.edu · 201-216-5500 · https://support.stevens.edu/ · RCS lead Hammad Ali hali3@stevens.edu |
 
+## The operational companion: the `jarvis` skill
+
+`.claude/skills/jarvis/` (added 2026-12-02; shared at github.com/tirandagan/stevens-jarvis) turns
+these notes into a procedure and a tool: `jarvis.sh setup` (any user's key login), `check`,
+`queue`, `why`, `estimate`, `shop` (dry-run alternatives when a job will not start within the wait
+budget), `history`, and a job-script template. Its `references/` condense files 01 to 09 and add
+what the twelve jobs and the 2026-12-02 re-probe taught (priority weights, H200 access by the same
+group, the no-GPU lever, `--test-only` on a partition list). This folder stays the record with
+sources; the skill is what to run.
+
 ## Topic files
 
 1. [01_access_and_login.md](01_access_and_login.md) — prerequisites, access request, VPN/OKTA, SSH clients, login node

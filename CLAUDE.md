@@ -178,7 +178,7 @@ for quoted timings; it needs a CUDA toolkit of version 11 or later (`-std=c++17`
 `make ARCH=sm_XY MARCH=native`. Python work in `analysis/` is safe locally, including the whole
 offline study.
 The `jarvis-sync` skill (`.claude/skills/jarvis-sync/`) owns the rsync-push / remote-`make` /
-rsync-pull loop and never submits a job; `setup_environment.md`'s Phase 4 is its v1 predecessor.
+rsync-pull loop and never submits a job; the `jarvis` skill owns everything about the cluster itself; `setup_environment.md`'s Phase 4 is its v1 predecessor.
 The cluster knowledge base is `docs/jarvis/README.md` (partitions, job scripts, verified
 module names); read it before touching anything remote.
 
@@ -414,9 +414,13 @@ calibration, the CSV, interpretation against H1 to H7), `python` (`analysis/`), 
 `measurement-auditor` (read-only audit of the measurement invariants; run it before any job script
 goes to the user). Prefer them over generic exploration in their domains.
 
-**Skills** beside `task-creator`: `jarvis-sync` (push, build on the login node, pull logs and
-results; never submits) and `results-ingest` (job-log gates, typed readers, `results.tex`, figures,
-paper rebuild, PENDING count). Both live in `.claude/skills/`.
+**Skills** beside `task-creator`: `jarvis` (the general JARVIS skill, added 2026-12-02 and shared
+at github.com/tirandagan/stevens-jarvis: setup for any user, cluster facts, `jarvis.sh queue`, `why`,
+`estimate` and `shop` for getting a job to start within a wait budget; read its playbook before
+advising on a pending job), `jarvis-sync` (this project's push, build on the login node, pull logs
+and results with the `BUILD_INFO` stamp; never submits) and `results-ingest` (job-log gates, typed
+readers, `results.tex`, figures, paper rebuild, PENDING count). All live in `.claude/skills/`.
+Project settings for `jarvis` are in `.jarvis.conf` at the root; the username is in `~/.jarvis.conf`.
 
 **Commits** use Conventional Commits (`feat|fix|refactor|style|docs|chore|perf|test`), subject under
 50 chars, imperative, lowercase, no trailing period, body wrapped at 72 explaining what and why. One
